@@ -327,14 +327,24 @@ export async function deskPickInCell(
 ): Promise<void> {
   const cell = page.locator(deskLocators.node(grid)).first().locator(deskLocators.gridCell(row, column)).first();
   const wanted = text.toLowerCase();
-  for (let attempt = 0; attempt < 2; attempt += 1) {
+  // The cell's value as the grid holds it: a pick that was taken changes it, whatever the cell shows (a name, a count).
+  const valueOf = async () => {
+    const view = await client.read<DeskGridView>(grid, { offset: row, limit: 1 }).catch(() => null);
+    return JSON.stringify(view?.rows?.find((r) => r.index === row)?.cells?.[column]?.value ?? view?.rows?.[0]?.cells?.[column]?.value ?? null);
+  };
+  // A multi-select (serials, chips) ticks a row per pick and commits the cell when it is left: one pick, no retry (a
+  // second Enter on a ticked row would untick it).
+  const multiple = (await gridColumn(client, grid, column).catch(() => null))?.multiple === true;
+  for (let attempt = 0; attempt < (multiple ? 1 : 2); attempt += 1) {
+    const before = await valueOf();
     await deskClickCell(page, grid, row, column);
     // Typing on the cell opens its editor with the first key, as for a person; the rest follows the focus.
     await cell.pressSequentially(text, { delay: 20 });
     if (!(await pickWhenAnswered(page, client, wanted, timeoutMs, pickKey))) break;
-    // The pick must show in the cell: a key that came while the list was searching is not taken (on a slow machine).
-    if ((await cell.innerText()).toLowerCase().includes(wanted)) return;
-    // Not taken: leave the editor (its typing dropped) and pick again from a clean cell.
+    if (multiple) return;
+    // A single pick changes the cell's value: a key that came while the list was searching is not taken (on a slow
+    // machine), the value stays as it was, and the pick is made again from a clean cell.
+    if ((await valueOf()) !== before || (await cell.innerText()).toLowerCase().includes(wanted)) return;
     await page.keyboard.press('Escape');
     await client.waitIdle();
   }
