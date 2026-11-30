@@ -71,6 +71,39 @@ describe('a pick drops the search typed before it', () => {
   });
 });
 
+describe('the list says what it answers', () => {
+  /*
+   * `data-query` is the text the shown rows answer and `data-loading` is true while a search runs: an Enter during a
+   * search is not taken, so automation (the testkit's deskPickInCell) picks only once the list answers what was typed.
+   */
+  it('data-query follows the answered search; data-loading is true while it runs', async () => {
+    vi.useFakeTimers();
+    let release: (() => void) | null = null;
+    configureDesk({
+      presets: {},
+      presetLabels: [],
+      defaultPreset: '',
+      label: (id) => id,
+      searchLookup: (_lookup, query) =>
+        new Promise((resolve) => {
+          release = () => resolve(groups.filter((g) => g.name.toLowerCase().includes(query.toLowerCase())));
+        }),
+    });
+    const wrapper = mount(DeskLookupBox, {
+      props: { modelValue: '', variant: 'grid', lookup: { labelKey: 'name', valueKey: 'id', columns: [{ id: 'name', header: 'Group', field: 'name' }], minChars: 1 } },
+      attachTo: document.body,
+    });
+    await type(wrapper, 'Debtors');
+    await vi.advanceTimersByTimeAsync(250);
+    const list = () => document.body.querySelector('.desk-suggest') as HTMLElement;
+    expect(list().getAttribute('data-loading')).toBe('true');
+    release!();
+    await flushPromises();
+    expect({ query: list().getAttribute('data-query'), loading: list().getAttribute('data-loading') }).toEqual({ query: 'Debtors', loading: 'false' });
+    wrapper.unmount();
+  });
+});
+
 describe('clearAfterPick on a multiple pick (aliases, tags)', () => {
   function tags(clearAfterPick: boolean) {
     configureDesk({

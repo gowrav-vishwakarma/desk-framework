@@ -326,19 +326,42 @@ export async function deskPickInCell(
   pickKey = 'Enter',
 ): Promise<void> {
   const cell = page.locator(deskLocators.node(grid)).first().locator(deskLocators.gridCell(row, column)).first();
-  await deskClickCell(page, grid, row, column);
-  // Typing on the cell opens its editor with the first key, as for a person; the rest follows the focus.
-  await cell.pressSequentially(text, { delay: 20 });
   const wanted = text.toLowerCase();
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    await deskClickCell(page, grid, row, column);
+    // Typing on the cell opens its editor with the first key, as for a person; the rest follows the focus.
+    await cell.pressSequentially(text, { delay: 20 });
+    if (!(await pickWhenAnswered(page, client, wanted, timeoutMs, pickKey))) break;
+    // The pick must show in the cell: a key that came while the list was searching is not taken (on a slow machine).
+    if ((await cell.innerText()).toLowerCase().includes(wanted)) return;
+    // Not taken: leave the editor (its typing dropped) and pick again from a clean cell.
+    await page.keyboard.press('Escape');
+    await client.waitIdle();
+  }
+  throw new Error(`no lookup row showing ${JSON.stringify(text)} in ${grid} row ${row} ${column}`);
+}
+
+/**
+ * Wait until the open lookup answers the typed text (`data-query`, not `data-loading`; a list that never searches, such
+ * as local rows, is read after a short wait), then move the highlight to the row showing it and pick. False when no row
+ * showed it before the deadline.
+ */
+async function pickWhenAnswered(page: DeskUserPage, client: DeskClient, wanted: string, timeoutMs: number, pickKey: string): Promise<boolean> {
   const deadline = Date.now() + timeoutMs;
+  const answeredBy = Date.now() + Math.min(3000, timeoutMs);
+  const list = page.locator(deskLocators.lookupList).first();
   for (let moves = 0; Date.now() < deadline; ) {
+    const state = (await list.count())
+      ? await list.evaluate((el) => ({ query: (el.getAttribute('data-query') ?? '').toLowerCase(), loading: el.getAttribute('data-loading') === 'true' }))
+      : null;
+    const answered = state !== null && !state.loading && (state.query === wanted || Date.now() > answeredBy);
     const active = page.locator(deskLocators.lookupActive).first();
-    if (await active.count()) {
+    if (answered && (await active.count())) {
       const shown = (await active.innerText()).replace(/\s+/g, ' ').trim().toLowerCase();
       if (shown.includes(wanted) && !shown.includes('searching')) {
         await page.keyboard.press(pickKey);
         await client.waitIdle();
-        return;
+        return true;
       }
       if (moves < 20 && !shown.includes('searching')) {
         await page.keyboard.press('ArrowDown');
@@ -347,7 +370,7 @@ export async function deskPickInCell(
     }
     await new Promise((resolve) => setTimeout(resolve, 100));
   }
-  throw new Error(`no lookup row showing ${JSON.stringify(text)} in ${grid} row ${row} ${column}`);
+  return false;
 }
 
 /**

@@ -28,6 +28,8 @@
       v-if="open"
       ref="suggest"
       class="desk-suggest"
+      :data-query="answered"
+      :data-loading="loading ? 'true' : 'false'"
       :style="{ top: `${top}px`, left: `${left}px`, minWidth: `${width}px` }"
       @mousedown.prevent
     >
@@ -170,6 +172,9 @@ const seeded = props.variant === 'grid' && (props.seed ?? '') !== '';
 const draft = ref(seeded ? (props.seed ?? '') : text.value);
 const hits = ref<Record<string, unknown>[]>([]);
 const loading = ref(false);
+/** The text the shown rows answer ('' for the browse list): on the list as `data-query` with `data-loading`, so a
+ * test (or any automation) picks only once the list answers what was typed; Enter during a search is not taken. */
+const answered = ref('');
 const open = ref(false);
 const active = ref(0);
 const browsing = ref(seeded);
@@ -296,6 +301,7 @@ function queryIsEmpty(query: string): boolean {
 
 function showLocal(rows: readonly Record<string, unknown>[]): void {
   hits.value = [...rows];
+  answered.value = draft.value.trim();
   loading.value = false;
   open.value = true;
   place();
@@ -460,6 +466,7 @@ async function runSearch(query: string, prefix: readonly Record<string, unknown>
     const rows = search ? await search(props.lookup, query) : [];
     if (ticket !== generation) return;
     hits.value = mergeRows(prefix, rows);
+    answered.value = query.trim();
     const typed = query.trim();
     const searching = typed !== '' && typed !== text.value.trim();
     // Nothing found: rest on "+ New", so Enter keeps the typed text instead of clearing it with "---".

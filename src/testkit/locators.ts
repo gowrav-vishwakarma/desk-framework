@@ -50,6 +50,8 @@ export const deskLocators = {
   filterCell: (column: string): string => `td[data-filter="${column}"]`,
   /** The highlighted row of an open lookup list. */
   lookupActive: '.desk-suggest tr.hit.active',
+  /** An open lookup list: `data-query` the text its rows answer, `data-loading` while it searches. */
+  lookupList: '.desk-suggest',
   cellValue: '.desk-cell-value',
   /** A page toolbar button by its id (`form-layout`). */
   toolbar: (id: string): string => `[data-desk-toolbar="${id}"]`,
