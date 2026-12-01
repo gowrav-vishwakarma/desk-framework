@@ -162,7 +162,7 @@ import DeskContextMenu from '../menu/DeskContextMenu.vue';
 import { useDeskContextMenu, type DeskFieldMenu } from '../menu/fieldMenu';
 import { claimDeskKey, deskMoveDir, focusDeskToward, focusFormSaveForField, isClaimedDeskKey, resolveDeskJump } from '../focus/useDeskFocus';
 import type { DeskBox, DeskDir } from '../focus/jump';
-import { useDeskLayer } from '../keys/useDeskLayer';
+import { useDeskLateInitial, useDeskLayer } from '../keys/useDeskLayer';
 import { autoDeskFieldId } from '../keys/layers';
 import { parseEditorValue } from './display';
 import { formatDeskDate } from '../date/deskDate';
@@ -185,7 +185,10 @@ const props = withDefaults(
     fieldId?: string;
     /** Marks the grid as the page's first focus. */
     initial?: boolean;
-    /** Take focus when the grid is shown, for a tab that appears after its data loads. */
+    /**
+     * @deprecated Use `initial`: a grid marked `initial` that appears after its data loads takes the first focus
+     * itself, through the page's focus layer. Kept as an alias of `initial` so old pages keep working; desk guard tests refuse new uses.
+     */
     autofocus?: boolean;
     /** Where to put focus when Enter leaves the last cell. Return true when it took focus. */
     exitTo?: () => boolean;
@@ -224,7 +227,9 @@ function changed(key: string, value: unknown): void {
 const scroller = ref<HTMLElement | null>(null);
 const active = ref(false);
 const gridId = props.fieldId || autoDeskFieldId('settings');
-const focusAttrs = computed(() => (props.initial ? { 'data-desk-initial': '' } : {}));
+const isInitial = (): boolean => props.initial || props.autofocus;
+const focusAttrs = computed(() => (isInitial() ? { 'data-desk-initial': '' } : {}));
+useDeskLateInitial(() => gridId, isInitial);
 
 const current = ref<string | null>(null);
 const editingKey = ref<string | null>(null);
@@ -746,7 +751,6 @@ watch(
 
 onMounted(() => {
   moveTo(cells.value[0] ?? null);
-  if (props.autofocus) focus();
   void fillEmptyCurrency();
 });
 

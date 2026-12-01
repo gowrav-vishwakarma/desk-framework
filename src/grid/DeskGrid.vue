@@ -374,7 +374,7 @@ import { keyInputOf, toCombo } from '../keys/combo';
 import { deskActionsFor, deskComboFor } from '../keys/deskKeymap';
 import { deskActionsForGesture } from '../keys/pointerGestures';
 import { autoDeskFieldId } from '../keys/layers';
-import { useDeskFields, useDeskLayer } from '../keys/useDeskLayer';
+import { useDeskFields, useDeskLateInitial, useDeskLayer } from '../keys/useDeskLayer';
 import { readDeskPref, readDeskPrefOrLocal, writeDeskPref } from '../storage/deskPrefs';
 import { formatDeskDecimal, placesFor } from '../currency/money';
 import DeskHeaderColumnMenu from './DeskHeaderColumnMenu.vue';
@@ -3295,6 +3295,8 @@ useDeskFields(() => {
     },
   ];
 });
+
+useDeskLateInitial(() => gridId, () => props.initial && !displayOnly.value);
 
 let padObserver: ResizeObserver | null = null;
 

@@ -12,7 +12,7 @@
         :field-id="fieldId ?? ''"
         :rows="rows"
         :read="read"
-        autofocus
+        initial
         :exit-to="leaveGrid"
         @change="onChange"
       />

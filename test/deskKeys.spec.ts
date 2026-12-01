@@ -13,9 +13,11 @@ import {
 } from '../src/keys/layers';
 import { ALT_IDLE, altTapKeyDown, altTapKeyUp } from '../src/keys/altTap';
 import {
+  focusLateInitial,
   focusLayerInitial,
   focusNextDeskField,
   focusPrevDeskField,
+  rememberDeskFocus,
   resolveDeskEnter,
   resolveDeskPrev,
 } from '../src/focus/useDeskFocus';
@@ -256,6 +258,40 @@ describe('desk layer focus in the DOM', () => {
     page.root?.querySelector('[data-desk-field="grid-2"]')?.setAttribute('data-desk-initial', '');
     focusLayerInitial(page);
     expect(focused()).toBe('grid-2');
+  });
+
+  it('a grid marked initial that mounts after the page opened takes the first focus from where the pass put it', () => {
+    const page = mount('<div data-desk-field="tabs" tabindex="0"></div><div class="pane"></div>');
+    focusLayerInitial(page);
+    expect(focused()).toBe('tabs');
+    page.root?.querySelector('.pane')?.insertAdjacentHTML('beforeend', '<div data-desk-field="sheet" tabindex="0" data-desk-initial></div>');
+    expect(focusLateInitial(page, 'sheet')).toBe(true);
+    expect(focused()).toBe('sheet');
+  });
+
+  it('a late initial does not take focus once the user moved, nor under a dialog, nor over a named initialFocus', () => {
+    const page = mount('<input data-desk-field="name" /><input data-desk-field="code" /><div data-desk-field="sheet" tabindex="0"></div>');
+    focusLayerInitial(page);
+    expect(focused()).toBe('name');
+    // The user moved to Code (focusin reports it, as the dispatcher does).
+    const code = page.root!.querySelector<HTMLElement>('[data-desk-field="code"]')!;
+    code.focus();
+    rememberDeskFocus(code);
+    expect(focusLateInitial(page, 'sheet')).toBe(false);
+    expect(focused()).toBe('code');
+
+    const other = mount('<input data-desk-field="first" /><div data-desk-field="late" tabindex="0"></div>');
+    focusLayerInitial(other);
+    mount('<input data-desk-field="dialog-field" />', true);
+    expect(focusLateInitial(other, 'late')).toBe(false);
+  });
+
+  it('a late initial gives way to the initialFocus the page names', () => {
+    const page = mount('<input data-desk-field="email" /><div data-desk-field="sheet" tabindex="0"></div>');
+    page.initialFocus = 'email';
+    focusLayerInitial(page);
+    expect(focusLateInitial(page, 'sheet')).toBe(false);
+    expect(focused()).toBe('email');
   });
 
   it('skips a grid with auto focus disabled and honours disableInitialFocus', () => {

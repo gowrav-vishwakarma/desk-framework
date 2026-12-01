@@ -267,7 +267,7 @@ A screen of named fields is a `DeskSettingsGrid` (`grid/DeskSettingsGrid.vue`, r
 - `displayOnly` shows a dimmed, non-interactive grid (no tab stop, focus square, or desk field). Use it with `mode="report"` for embedded history or reference tables inside a dialog.
 - When settings appear or disappear, the cursor stays on its setting or the closest earlier one.
 - The sheet is as tall as its rows. A page that wants it to fill the pane sets `flex: 1` and `min-height: 0` on `.desk-settings`.
-- `initial` is the page's first focus, on the first editable cell. `autofocus` takes focus when the grid is shown. Before saving, the page calls the exposed `commitOpen()` so an open editor is written.
+- `initial` is the page's first focus, on the first editable cell. A grid marked `initial` that appears after the page opened (shown once its data loads, behind `v-if`) takes that first focus when it mounts, through the focus layer (`focusLateInitial`), unless the user has already moved or a dialog is on top; `DeskGrid` does the same. `autofocus` is deprecated: an alias of `initial`, never a focus call of its own. Before saving, the page calls the exposed `commitOpen()` so an open editor is written.
 
 ## Filter panel
 

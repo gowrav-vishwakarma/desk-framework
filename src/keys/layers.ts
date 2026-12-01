@@ -56,6 +56,11 @@ export interface DeskLayer {
   refocusOnEnter: boolean;
   /** The field that last had focus in this layer. */
   lastFieldId: string | null;
+  /**
+   * The field the initial-focus pass put focus on (null: none yet, or the user has moved since). A field marked
+   * `initial` that mounts later (a grid shown once its data loads) may take over only from this one.
+   */
+  autoFocusedId: string | null;
 }
 
 let nextId = 1;
@@ -83,6 +88,7 @@ export function createDeskLayer(modal = false): DeskLayer {
     onEscape: undefined,
     refocusOnEnter: true,
     lastFieldId: null,
+    autoFocusedId: null,
   };
   nextId += 1;
   return layer;

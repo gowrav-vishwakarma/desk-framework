@@ -8,7 +8,6 @@
           :read="read"
           field-id="desk-filter"
           initial
-          autofocus
           ctrl-arrows
           enter-jump
           @change="change"

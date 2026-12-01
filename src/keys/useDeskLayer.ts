@@ -1,5 +1,5 @@
 import { inject, nextTick, onMounted, onUnmounted, provide, watch, type InjectionKey, type Ref } from 'vue';
-import { focusLayerInitial } from '../focus/useDeskFocus';
+import { focusLateInitial, focusLayerInitial } from '../focus/useDeskFocus';
 import {
   addDeskFields,
   addDeskHandlers,
@@ -109,4 +109,18 @@ export function useDeskLayer(config: DeskLayerConfig = {}): DeskLayer | null {
     for (const dispose of disposers) dispose();
   });
   return layer;
+}
+
+/**
+ * A widget marked `initial` that may mount after its page or dialog opened (a grid shown once its data loads): once
+ * mounted it takes the first focus, unless the user has already moved (`focusLateInitial`). Already there at open,
+ * the layer's own pass placed it and this does nothing more.
+ */
+export function useDeskLateInitial(id: () => string, initial: () => boolean): void {
+  const layer = inject(DESK_LAYER, null);
+  if (!layer) return;
+  onMounted(() => {
+    if (!initial()) return;
+    void nextTick(() => focusLateInitial(layer, id()));
+  });
 }

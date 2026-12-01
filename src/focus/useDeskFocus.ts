@@ -512,7 +512,34 @@ export function focusLayerInitial(layer: DeskLayer | null = topDeskLayer()): boo
   const candidates = layerIds(layer).filter((id) => !skipsAutoFocus(layer, id));
   const can = (id: string): boolean => canFocusIn(layer, id);
   const id = pickInitialFieldId(candidates, layer.initialFocus, markedInitial(layer, candidates), can);
-  return id ? focusIn(layer, id) : false;
+  const placed = id ? focusIn(layer, id) : false;
+  layer.autoFocusedId = placed ? id : null;
+  return placed;
+}
+
+/** The field id that has focus now, when it is a field of `layer`. */
+function focusedIdIn(layer: DeskLayer): string | null {
+  const active = document.activeElement;
+  if (!(active instanceof Element) || !layer.root?.contains(active)) return null;
+  return active.closest('[data-desk-field]')?.getAttribute('data-desk-field') ?? null;
+}
+
+/**
+ * A field marked `initial` that mounts after its page or dialog opened (a settings grid shown once its data loads, a
+ * pane behind `v-if`): it takes focus while the layer is on top and focus is still where the initial pass put it, or
+ * nowhere. Once the user has moved, or the layer names another `initialFocus` that is there, it does nothing.
+ */
+export function focusLateInitial(layer: DeskLayer | null, id: string): boolean {
+  if (!layer || !id || layer.disableInitialFocus || topDeskLayer() !== layer) return false;
+  if (layer.initialFocus && layer.initialFocus !== id && canFocusIn(layer, layer.initialFocus)) return false;
+  const current = focusedIdIn(layer);
+  if (current === id) return true;
+  // Outside the layer (the menu that opened the page) counts as untouched only until a field of this layer had focus.
+  const untouched = current === null ? nothingFocused() || layer.lastFieldId === null : current === layer.autoFocusedId;
+  if (!untouched || !canFocusIn(layer, id)) return false;
+  const placed = focusIn(layer, id);
+  if (placed) layer.autoFocusedId = id;
+  return placed;
 }
 
 /** Remember the field that has focus, so a bare Enter after a stray click can return to it. */
@@ -523,7 +550,9 @@ export function rememberDeskFocus(target: EventTarget | null): void {
   if (!id) return;
   const root = field?.closest('[data-desk-layer]');
   const layer = root ? layerByRoot(root) : null;
-  if (layer) layer.lastFieldId = id;
+  if (!layer) return;
+  layer.lastFieldId = id;
+  if (layer.autoFocusedId !== id) layer.autoFocusedId = null;
 }
 
 /** Put focus back on the layer's last field, else on the first field that can take it. */
