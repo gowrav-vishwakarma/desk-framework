@@ -582,13 +582,13 @@ const props = withDefaults(
     /** At most this many rows picked ("Only 5 can be picked"). */
     pickMax?: number;
     /** Space picks from any cell of the row. Default: on when picking is all the grid does (`spacePicks`). */
-    pickOnSpace?: boolean;
+    pickOnSpace?: boolean | null;
   }>(),
   {
     mode: 'entry',
     displayOnly: false,
-    // Undefined, not false (Vue's default for an absent boolean): the grid then decides (`spacePicks`).
-    pickOnSpace: undefined,
+    // Null, not false (Vue's default for an absent boolean): not set, so the grid decides (`spacePicks`).
+    pickOnSpace: null,
     selection: 'cell',
     filterShortcut: true,
     fitWidth: false,

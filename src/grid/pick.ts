@@ -21,9 +21,9 @@ export function pickColumnOf(columns: readonly DeskColumn[]): DeskColumn | null 
  * Space picks from any cell unless the page says (`pickOnSpace`): on when picking is all the grid does (a list or report
  * grid, or an entry grid whose other columns are all read-only), off where Space may be typed into a cell.
  */
-export function spacePicks(mode: DeskGridMode, columns: readonly DeskColumn[], pick: DeskColumn | null, asked?: boolean): boolean {
+export function spacePicks(mode: DeskGridMode, columns: readonly DeskColumn[], pick: DeskColumn | null, asked?: boolean | null): boolean {
   if (!pick) return false;
-  if (asked !== undefined) return asked;
+  if (asked !== undefined && asked !== null) return asked;
   return mode !== 'entry' || columns.every((column) => column === pick || column.readonly === true);
 }
 
