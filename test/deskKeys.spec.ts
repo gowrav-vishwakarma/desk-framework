@@ -91,14 +91,14 @@ describe('desk layers', () => {
   it('runs the innermost handler for any of the combo ids', () => {
     const shell = layer(false, { 'nav-purchase-invoice-register-list': vi.fn() });
     const page = layer(false, { 'action-print': vi.fn() });
-    expect(resolveLayerHandler([shell, page], ['action-print', 'nav-purchase-invoice-register-list'])).toBe(page.handlers.get('action-print'));
-    expect(resolveLayerHandler([shell], ['action-print', 'nav-purchase-invoice-register-list'])).toBe(shell.handlers.get('nav-purchase-invoice-register-list'));
+    expect(resolveLayerHandler([shell, page], ['action-print', 'nav-purchase-invoice-register-list'])).toBe(page.handlers.get('action-print')?.[0]);
+    expect(resolveLayerHandler([shell], ['action-print', 'nav-purchase-invoice-register-list'])).toBe(shell.handlers.get('nav-purchase-invoice-register-list')?.[0]);
   });
 
   it('lets a page edit action win over the shell jump on the same keys', () => {
     const shell = layer(false, { 'desk-jump': vi.fn() });
     const page = layer(false, { 'action-edit': vi.fn() });
-    expect(resolveLayerHandler([shell, page], ['grid-cell-dialog', 'desk-jump', 'action-edit'])).toBe(page.handlers.get('action-edit'));
+    expect(resolveLayerHandler([shell, page], ['grid-cell-dialog', 'desk-jump', 'action-edit'])).toBe(page.handlers.get('action-edit')?.[0]);
   });
 
   it('blocks page and shell handlers below a dialog unless marked always', () => {
@@ -119,7 +119,24 @@ describe('desk layers', () => {
     const dispose = addDeskHandlers(page, { 'action-save': first });
     addDeskHandlers(page, { 'action-save': second });
     dispose();
-    expect(page.handlers.get('action-save')?.run).toBe(second);
+    expect(page.handlers.get('action-save')?.map((handler) => handler.run)).toEqual([second]);
+  });
+
+  it('two handlers for one action: the newest runs, one that does not apply now passes the key on, removing the newest gives it back', () => {
+    const page = createDeskLayer();
+    const panel = vi.fn();
+    const grid = vi.fn();
+    let gridSearch = false;
+    addDeskHandlers(page, { 'action-filter': panel });
+    const gone = addDeskHandlers(page, { 'action-filter': { run: grid, when: () => gridSearch } });
+    resolveLayerHandler([page], ['action-filter'])?.run();
+    expect([panel.mock.calls.length, grid.mock.calls.length]).toEqual([1, 0]);
+    gridSearch = true;
+    resolveLayerHandler([page], ['action-filter'])?.run();
+    expect([panel.mock.calls.length, grid.mock.calls.length]).toEqual([1, 1]);
+    gone();
+    resolveLayerHandler([page], ['action-filter'])?.run();
+    expect(panel.mock.calls.length).toBe(2);
   });
 });
 

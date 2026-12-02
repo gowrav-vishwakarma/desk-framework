@@ -2990,11 +2990,12 @@ function onRowKey(event: KeyboardEvent): boolean {
 
 /** Ctrl+F: the filter row of the cursor column. */
 function focusFilterRow(): void {
-  if (props.mode !== 'list' || !props.showFilter || !props.filterShortcut) return;
   const inputs = scroller.value?.querySelectorAll<HTMLInputElement>('td.column-filter input');
   inputs?.[Math.min(cursor.value.col, inputs.length - 1)]?.focus();
 }
-if (props.filterShortcut) useDeskLayer({ handlers: { 'action-filter': focusFilterRow } });
+// Ctrl+F is the grid's while it shows its search row (`filterShortcut` false leaves it to the page); otherwise the key
+// goes on to the page's filter panel.
+useDeskLayer({ handlers: { 'action-filter': { run: focusFilterRow, when: () => props.mode === 'list' && props.showFilter === true && props.filterShortcut } } });
 
 function focusFirstRow(): void {
   void moveTo(0, cursor.value.col, false).then(() => focusGrid());

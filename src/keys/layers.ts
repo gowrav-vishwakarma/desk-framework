@@ -33,6 +33,11 @@ export interface DeskKeyHandler {
   run: () => void;
   /** Still runs while a modal layer (a dialog) is open above this one. */
   always?: boolean;
+  /**
+   * Whether it applies now; when false the key goes on to the next handler for the action (a grid's Ctrl+F only while it
+   * shows its search row, else the page's filter panel).
+   */
+  when?: () => boolean;
 }
 
 export type DeskHandlerInput = (() => void) | DeskKeyHandler;
@@ -42,7 +47,8 @@ export interface DeskLayer {
   readonly id: number;
   modal: boolean;
   root: HTMLElement | null;
-  handlers: Map<string, DeskKeyHandler>;
+  /** Per action, every handler registered on the layer, newest last: the newest that applies runs. */
+  handlers: Map<string, DeskKeyHandler[]>;
   fields: Map<string, DeskFocusField>;
   initialFocus: string | undefined;
   disableInitialFocus: boolean;
@@ -132,12 +138,15 @@ function asHandler(input: DeskHandlerInput): DeskKeyHandler {
 export function addDeskHandlers(layer: DeskLayer, handlers: Record<string, DeskHandlerInput>): () => void {
   const added = Object.entries(handlers).map(([id, input]) => {
     const handler = asHandler(input);
-    layer.handlers.set(id, handler);
+    layer.handlers.set(id, [...(layer.handlers.get(id) ?? []), handler]);
     return [id, handler] as const;
   });
+  // Each registration removes only its own handler: another component's for the same action stays (it used to be lost).
   return () => {
     for (const [id, handler] of added) {
-      if (layer.handlers.get(id) === handler) layer.handlers.delete(id);
+      const left = (layer.handlers.get(id) ?? []).filter((item) => item !== handler);
+      if (left.length) layer.handlers.set(id, left);
+      else layer.handlers.delete(id);
     }
   };
 }
@@ -161,8 +170,11 @@ export function resolveLayerHandler(layers: readonly DeskLayer[], actionIds: rea
     const layer = layers[index];
     if (!layer) continue;
     for (const id of actionIds) {
-      const handler = layer.handlers.get(id);
-      if (handler && (!blocked || handler.always)) return handler;
+      const handlers = layer.handlers.get(id) ?? [];
+      for (let at = handlers.length - 1; at >= 0; at -= 1) {
+        const handler = handlers[at]!;
+        if ((!blocked || handler.always) && handler.when?.() !== false) return handler;
+      }
     }
     if (layer.modal) blocked = true;
   }

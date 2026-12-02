@@ -22,7 +22,7 @@
 </template>
 
 <script setup lang="ts" generic="V extends DeskFilterValues">
-import { computed, onUnmounted, ref } from 'vue';
+import { computed, ref } from 'vue';
 import DeskButton from '../form/DeskButton.vue';
 import { useDeskTask } from '../form/deskTask';
 import DeskForm from '../form/DeskForm.vue';
@@ -74,21 +74,9 @@ function onEscape(event: KeyboardEvent): void {
   cancel();
 }
 
-// This panel takes Ctrl+S and Escape from the page while it is open, and gives them back when it closes.
-const layer = useDeskLayer();
-const saved = {
-  save: layer?.handlers.get('action-save'),
-  cancel: layer?.handlers.get('action-cancel'),
-  form: layer?.handlers.get('action-form-save'),
-};
+// This panel takes Ctrl+S and Escape from the page while it is open (the newest handler runs); closed, the page's are back.
 /** The button, Ctrl+S and Enter share one run. */
 const applyTask = useDeskTask(apply);
 
 useDeskLayer({ handlers: { 'action-save': () => void applyTask.run(), 'action-form-save': () => void applyTask.run(), 'action-cancel': cancel } });
-onUnmounted(() => {
-  if (!layer) return;
-  if (saved.save) layer.handlers.set('action-save', saved.save);
-  if (saved.cancel) layer.handlers.set('action-cancel', saved.cancel);
-  if (saved.form) layer.handlers.set('action-form-save', saved.form);
-});
 </script>

@@ -429,6 +429,17 @@ editing; no filter row unless `showFilter`) or `mode="list"` (the same with sort
 row) locks just that column. A grid that only picks rows is a `report` / `list` grid with a pick column, never an
 entry grid made read-only column by column.
 
+## One key, several handlers on a page
+
+A page or dialog layer keeps every handler registered for an action, newest last; the newest that applies runs. A
+handler may say when it applies (`useDeskLayer({ handlers: { id: { run, when } } })`); when `when()` is false the key
+goes on to the next one. Each registration removes only its own handler, so a component that unmounts never takes
+another's key with it (a filter panel's Ctrl+S / Escape are its own while it is open, the page's again after).
+
+**Ctrl+F** (`action-filter`) is the grid's while it shows its search row (a `list` grid with `showFilter`); otherwise
+it reaches the page's `DeskFilterPanel`, which opens, and Escape closes it. A page with both that wants the panel even
+then sets `filterShortcut="false"` on the grid. Pages no longer set it only to free Ctrl+F for the panel.
+
 ## Grid corner menu
 
 `DeskGrid` puts `≡` in the top-left header cell when there is something to choose. The menu holds:
