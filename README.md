@@ -248,7 +248,7 @@ With `addButton` (on `DeskLookupBox` or `DeskField`), a lookup with an `editor` 
 
 ## Settings grid
 
-A screen of named fields is a `DeskSettingsGrid` (`grid/DeskSettingsGrid.vue`, rows from `grid/settings.ts`). It is not `DeskGrid`. Two settings to a row: label, value, label, value. The page builds `rows` with `sectionRows(id, title, settings)`, passes `read(key)`, and handles `change(key, value)`. The grid keeps no values. Do not add a second field layout, and do not restyle the grid for one page. A behavior every such form needs is added here once.
+A screen of named fields is a `DeskSettingsGrid` (`grid/DeskSettingsGrid.vue`, rows from `grid/settings.ts`). It is not `DeskGrid`. Two settings to a row: label, value, label, value. The page builds `rows` with `sectionRows(id, title, settings)`, passes `read(key)`, and handles `change(key, value)`. The grid keeps no values. Do not add a second field layout, and do not restyle the grid for one page. A behavior every such form needs is added here once. A `number` setting with `decimals` shows exactly that many places at rest (a price at the company's rate places: 1250.5 shows 1250.500); what is typed and stored is untouched.
 
 `DeskSetting` is `{ key, label, editor, required?, options?, lookup?, numeric?, readonly?, hint? }`. `key` is the field id the page's validation and server field map already use. `editor` is `check` (Yes/No), `select`, `number`, `text`, `date`, `lookup`, `file`, `chips`, or `currency`.
 

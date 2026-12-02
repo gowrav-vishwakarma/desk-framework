@@ -352,6 +352,9 @@ function chipKey(chip: Record<string, unknown>, index: number): string | number 
 /** Resting text, before it is shortened to fit the cell. */
 function fullText(setting: DeskSetting): string {
   const text = textOf(setting);
+  if (setting.editor === 'number' && setting.decimals !== undefined && text.trim() !== '' && Number.isFinite(Number(text))) {
+    return Number(text).toFixed(setting.decimals);
+  }
   if (setting.editor === 'date' && text) {
     ensureDatePrefs();
     return formatDeskDate(text, datePrefs.value.show);

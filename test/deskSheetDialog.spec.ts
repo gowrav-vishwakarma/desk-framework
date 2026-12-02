@@ -111,3 +111,25 @@ describe('settings sheet long values', () => {
     wrapper.unmount();
   });
 });
+
+describe('settings sheet number places', () => {
+  it('a number row with decimals shows exactly those places at rest; without, as stored; an empty value stays empty', () => {
+    const values: Record<string, unknown> = { price: 1250.5, plain: 1250.5, none: '' };
+    const wrapper = mount(DeskSettingsGrid, {
+      attachTo: document.body,
+      props: {
+        rows: sectionRows('s', 'Section', [
+          { key: 'price', label: 'Price', editor: 'number', decimals: 3 },
+          { key: 'plain', label: 'Plain', editor: 'number' },
+          { key: 'none', label: 'None', editor: 'number', decimals: 2 },
+        ]),
+        read: (key: string) => values[key],
+      },
+    });
+    expect(wrapper.get('[data-setting="price"]').text()).toContain('1250.500');
+    expect(wrapper.get('[data-setting="plain"]').text()).toContain('1250.5');
+    expect(wrapper.get('[data-setting="plain"]').text()).not.toContain('1250.50');
+    expect(wrapper.get('[data-setting="none"]').text().trim()).toBe('');
+    wrapper.unmount();
+  });
+});
