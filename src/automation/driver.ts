@@ -1,5 +1,6 @@
 import { plainText } from './text';
 import { deskHost } from '../host';
+import { whenDeskLeaveAsked } from '../form/leaveGuard';
 import { readDeskUi, replaceDeskUi, writeDeskPref, readDeskPref } from '../storage/deskPrefs';
 import { auditDesk } from './audit';
 import { pendingDeskWork, waitDeskIdle } from './busy';
@@ -176,10 +177,19 @@ export function createDeskDriver() {
       // anyway changed the route under the dialog, and later steps drove the dialog left on top.
       const top = topDeskNode();
       if (top?.kind === 'dialog') return { ok: false, error: `a dialog is open (${top.path()}): close it first, as a person would` };
-      const reached = await go(target);
-      deskEvent('navigate', reached);
-      await waitDeskIdle();
-      return { ok: true, reached };
+      // A page with unsaved changes asks before it is left, and the navigation waits for that answer. A person's click
+      // returns as the question shows; so does this, saying so: the caller answers the leave dialog (keep / lose / save),
+      // and the navigation then finishes or stays.
+      const leave = whenDeskLeaveAsked();
+      try {
+        const outcome = await Promise.race([go(target).then((reached) => ({ reached })), leave.asked.then(() => ({ asked: 'leave' as const }))]);
+        if ('asked' in outcome) return { ok: true, asked: outcome.asked, note: 'the page asks before it is left (unsaved changes): answer the leave dialog' };
+        deskEvent('navigate', outcome.reached);
+        await waitDeskIdle();
+        return { ok: true, reached: outcome.reached };
+      } finally {
+        leave.stop();
+      }
     },
     sets: {
       register(set: DeskSet) {

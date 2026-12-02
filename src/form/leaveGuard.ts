@@ -75,6 +75,18 @@ export function confirmDeskDiscard(options: { what?: string; save?: () => Promis
   return ask(options.what ?? 'This page', options.save ?? null);
 }
 
+/** Resolves when the leave question opens (the automation's navigate returns then); `stop` lets it go unwatched. */
+export function whenDeskLeaveAsked(): { asked: Promise<void>; stop: () => void } {
+  let stop = (): void => undefined;
+  const asked = new Promise<void>((resolve) => {
+    if (deskLeaveAsked.value) return resolve();
+    stop = watch(deskLeaveAsked, (open) => {
+      if (open) resolve();
+    }, { flush: 'sync' });
+  });
+  return { asked, stop: () => stop() };
+}
+
 /** The dialog's answer. `true` drops the changes and leaves, `false` keeps editing. */
 export function answerDeskLeave(leave: boolean): void {
   const resolve = pending;
