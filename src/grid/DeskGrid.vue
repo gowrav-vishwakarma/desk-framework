@@ -341,6 +341,7 @@
 </template>
 
 <script setup lang="ts">
+import { nextPicked, pickColumnOf, pickHeader, pickRefusal, rowIdOf, spacePicks, type DeskRowId } from './pick';
 import { computed, getCurrentInstance, inject, nextTick, onMounted, onUnmounted, reactive, ref, useSlots, watch } from 'vue';
 import { DESK_FORM_ISSUES } from '../form/issues';
 import { useVirtualizer } from '@tanstack/vue-virtual';
@@ -574,10 +575,20 @@ const props = withDefaults(
     displayOnly?: boolean;
     /** Name in the automation tree. Defaults to `fieldId`. A repeated grid on a page must have one of the two. */
     name?: string;
+    /** Picked row ids (`v-model:picked`, `pick.ts`); without it a pick lives on the row's pick-column field. */
+    picked?: DeskRowId[];
+    /** Whether a row may be picked: `true`, or the reason it may not (shown as a Delete refusal is). */
+    pickable?: (row: DeskGridRow) => true | string;
+    /** At most this many rows picked ("Only 5 can be picked"). */
+    pickMax?: number;
+    /** Space picks from any cell of the row. Default: on when picking is all the grid does (`spacePicks`). */
+    pickOnSpace?: boolean;
   }>(),
   {
     mode: 'entry',
     displayOnly: false,
+    // Undefined, not false (Vue's default for an absent boolean): the grid then decides (`spacePicks`).
+    pickOnSpace: undefined,
     selection: 'cell',
     filterShortcut: true,
     fitWidth: false,
@@ -645,6 +656,8 @@ const emit = defineEmits<{
   /** Hidden column ids, once after the saved choice loads and on each toggle. */
   'update:hidden': [ids: string[]];
   layout: [command: DeskGridLayoutCommand];
+  /** The picked row ids after a pick (`v-model:picked`). */
+  'update:picked': [ids: DeskRowId[]];
 }>();
 
 /** Keep the table foot at the bottom of the scroller, with a blank pad above it. */
@@ -1148,9 +1161,10 @@ function syncPad(): void {
   if (next !== padHeight.value) padHeight.value = next;
 }
 
-function headerLabel(header: { column: { columnDef: { header?: unknown } } }): string {
+function headerLabel(header: { column: { id: string; columnDef: { header?: unknown } } }): string {
   const value = header.column.columnDef.header;
-  return typeof value === 'string' ? value : '';
+  const label = typeof value === 'string' ? value : '';
+  return header.column.id === pickColumn.value?.id ? pickHeader(label, pickedCount.value) : label;
 }
 
 function columnHasDialog(id: string): boolean {
@@ -1210,6 +1224,7 @@ function markOf(column: DeskColumn, row: DeskGridRow | undefined): 'search' | 's
 }
 
 function cellCheckOf(column: DeskColumn, row: DeskGridRow | undefined): 'full' | 'partial' | null {
+  if (column.pick) return rowPicked(row) ? 'full' : null;
   if (!row || !column.cellCheck) return null;
   return column.cellCheck(row);
 }
@@ -1368,6 +1383,7 @@ function cellTextFull(column: DeskColumn, row: DeskGridRow | undefined): string 
 }
 
 function cellDisplay(column: DeskColumn, row: DeskGridRow | undefined): string {
+  if (column.pick) return '';
   const text = cellTextFull(column, row);
   if (!column.textLayoutMenu) return text;
   return formatCellTextForLayout(text, columnLayout.effectiveTextLayout(column.id), columnLayout.effectiveWidth(column.id));
@@ -2299,8 +2315,60 @@ watch(
   { immediate: true },
 );
 
-/** Why the last Delete kept its row (`rowDeletable`); cleared when the cursor moves to another row. */
+/** Why the last Delete kept its row (`rowDeletable`), or a pick was refused; cleared when the cursor moves to another row. */
 const refusal = ref('');
+
+/** Row picking (`pick.ts`): the pick column, whether Space picks from any cell, and how many rows are picked. */
+const pickColumn = computed(() => pickColumnOf(props.columns));
+const pickAnywhere = computed(() => spacePicks(props.mode, props.columns, pickColumn.value, props.pickOnSpace));
+const pickedCount = computed(() => {
+  const column = pickColumn.value;
+  if (!column) return 0;
+  return props.picked ? props.picked.length : rows.value.filter((row) => row[column.id] === true).length;
+});
+
+function pickIdOf(row: DeskGridRow): DeskRowId {
+  return rowIdOf(row, typeof row.id === 'string' || typeof row.id === 'number' ? 0 : orderedRows.value.indexOf(row));
+}
+
+function rowPicked(row: DeskGridRow | undefined): boolean {
+  const column = pickColumn.value;
+  if (!row || !column) return false;
+  return props.picked ? props.picked.includes(pickIdOf(row)) : row[column.id] === true;
+}
+
+/** Pick or unpick these rows (shown order); a row the page refuses (`pickable`, `pickMax`) stays as it is and says why. */
+function setPicks(indexes: readonly number[], value: boolean | 'toggle'): void {
+  const column = pickColumn.value;
+  if (!column) return;
+  let ids = props.picked ? [...props.picked] : null;
+  let count = pickedCount.value;
+  let refused = '';
+  for (const index of indexes) {
+    const row = orderedRows.value[index];
+    if (!row) continue;
+    const now = rowPicked(row);
+    const want = value === 'toggle' ? !now : value;
+    if (want === now) continue;
+    if (want) {
+      const why = pickRefusal(row, { ...(props.pickable ? { pickable: props.pickable } : {}), ...(props.pickMax !== undefined ? { pickMax: props.pickMax } : {}), pickedCount: count });
+      if (why) {
+        refused ||= why;
+        continue;
+      }
+    }
+    count += want ? 1 : -1;
+    if (ids) {
+      ids = nextPicked(ids, [pickIdOf(row)], want);
+    } else {
+      row[column.id] = want;
+      changed({ row: index, columnId: column.id, value: want, record: row });
+    }
+  }
+  // The first refusal is the one shown (Ctrl+A over rows refused for different reasons).
+  if (refused) refusal.value = refused;
+  if (ids) emit('update:picked', ids);
+}
 watch(
   () => cursor.value.row,
   () => {
@@ -2393,6 +2461,7 @@ function keyState() {
     newRowAt: props.newRowAt,
     tabFlow: props.tabFlow,
     dropdown: dropdownCell(),
+    ...(pickColumn.value ? { pick: { onColumn: activeColumn.value?.id === pickColumn.value.id, anywhere: pickAnywhere.value } } : {}),
     ...(showPagerLinks.value && pageCount > 1
       ? { pagination: { page: props.page ?? 1, pageCount, loading: props.loading } }
       : {}),
@@ -2468,6 +2537,12 @@ function onCellMouse(rowIndex: number, colIndex: number, event: MouseEvent): voi
 }
 
 function onCellDoubleClick(event: MouseEvent): void {
+  // A double-click on the pick column picks or unpicks the row (`pick.ts`); a single click only moves there.
+  if (activeColumn.value?.pick) {
+    event.preventDefault();
+    setPicks([cursor.value.row], 'toggle');
+    return;
+  }
   if (props.selection === 'row') {
     const row = rowAt(cursor.value.row);
     if (!row) return;
@@ -2508,6 +2583,16 @@ function leaveOnArrow(action: GridKeyAction, event: KeyboardEvent): boolean {
 
 function applyAction(action: GridKeyAction, event: KeyboardEvent): void {
   if (action.type === 'none') return;
+  if (action.type === 'pick' || action.type === 'pickRows' || action.type === 'pickMove') {
+    event.preventDefault();
+    if (action.type === 'pick') setPicks([cursor.value.row], action.value);
+    else if (action.type === 'pickRows') setPicks(orderedRows.value.map((_, index) => index), action.value);
+    else {
+      setPicks([cursor.value.row, action.row], true);
+      void moveTo(action.row, action.col, false);
+    }
+    return;
+  }
   // Escape with nothing to clear is left for the dialog or page around the grid.
   if (action.type === 'filterKey' && action.clear && !filterDraft.value && !filters[activeColumn.value?.id ?? '']) return;
   if (leaveOnArrow(action, event)) {
@@ -3629,6 +3714,20 @@ useDeskAutomationNode({
         selectedRows.value = next;
         return { ok: true, selected: [...next] };
       },
+    },
+    pick: {
+      description: 'Pick or unpick rows (the pick column), as Y / N do; a refused row says why',
+      args: { rows: { type: 'array' }, value: { type: 'boolean' } },
+      run: (args) => {
+        const indexes = ((args.rows ?? []) as unknown[]).map((spec) => automationRowIndex(spec)).filter((index) => index >= 0);
+        refusal.value = '';
+        setPicks(indexes, args.value !== false);
+        return refusal.value ? { ok: false, error: refusal.value } : { ok: true, picked: pickedCount.value };
+      },
+    },
+    picked: {
+      description: 'The picked rows: their ids and how many',
+      run: () => ({ ok: true, count: pickedCount.value, ids: orderedRows.value.filter((row) => rowPicked(row)).map((row) => pickIdOf(row)) }),
     },
     open: {
       description: 'Open a row, as Enter does in a list',

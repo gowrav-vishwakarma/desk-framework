@@ -402,6 +402,33 @@ In an entry grid, Delete removes the cursor row (under `minRows` it clears it in
 
 **Page size.** Pass `pageSizes` and `v-model:pageSizeChoice` on `DeskGrid`, or spread `gridPaging` from `useDeskList(source, { storageKey, sizes?, initial? })`. The select sits before the row count in the footer. Choices are `10`, `20`, `50`, `100`, `500`, `1000`, `dynamic`, `infinite`, and `all`; each page passes a subset with `sizes` or `deskPageSizesExcept('all', …)`. The choice is saved under `grid-page-size:<storageKey>`. Server lists send `limit` / `offset` through `buildDeskListBody`; `all` omits both. All is a null limit. A list with no page-size control still uses its default page, and that default must not replace the null. The grid op `pageSize` sets the same choice (`{ size: 1000 }` or `{ size: 'all' }`). The testkit wraps it: `deskPageSize`, `deskCountRows`, `deskFindRow`, `deskActions`. `dynamic` measures how many rows fit the body (minus one row so nothing is clipped), saves `grid-page-fit:<storageKey>`, reloads, and remeasures when the grid body is resized. `infinite` appends batches and shows `N of M rows` in the footer. Paged modes (fixed size, **Dynamic**, and so on) show a range and total (`1–20 of 1,234 items`) plus **Page X of Y** when Prev/Next are shown; `gridPaging` passes `itemCount` from the server `count`.
 
+## Picking rows
+
+A grid takes rows for an action (post these parties, link these lines) through one pick column: `pick: true` on a
+column (`grid/pick.ts`; two are refused). It shows a check mark for a picked row, and picking is a selection, not an edit,
+so it works in every mode, read-only `report` and `list` grids included.
+
+- Keys on the pick column: **Y** picks, **N** unpicks (any case), **Space** toggles; a **double-click** toggles (a single
+  click only moves there). **Shift+Up / Down** picks while moving. **Ctrl+A** picks the rows shown, **Ctrl+Shift+A**
+  unpicks them. Nothing picks while a cell is being typed into.
+- **Space on any cell** picks the row when picking is all the grid does (a `report` / `list` grid, or an entry grid
+  whose other columns are all `readonly`); in a grid with other editable cells Space keeps its meaning. `pickOnSpace`
+  (true / false) overrides it.
+- Where picks live: `v-model:picked` (row ids, `row.id`), kept across pages and sorting; without it, on the row's own
+  pick-column field (an entry grid that saves it; `change` is emitted as for any cell).
+- `pickable(row)` returns `true` or why the row may not be picked; `pickMax` caps the count ("Only 5 can be picked").
+  A refusal shows in the status line as a Delete refusal does (the first one when several rows are refused).
+- The header counts the picks (`Pick · 3`). Automation: the grid ops `pick` (`{ rows, value }`, refusals answered) and
+  `picked` (ids and count).
+
+## Read-only grids
+
+Use the mode, not per-column flags, for a grid nobody edits: `mode="report"` (cursor, keys, row actions, paging; no
+editing; no filter row unless `showFilter`) or `mode="list"` (the same with sorting and the list's type-to-filter).
+`displayOnly` is a plain table with no cursor or focus. In an entry grid, `readonly` on a column (or a function of the
+row) locks just that column. A grid that only picks rows is a `report` / `list` grid with a pick column, never an
+entry grid made read-only column by column.
+
 ## Grid corner menu
 
 `DeskGrid` puts `≡` in the top-left header cell when there is something to choose. The menu holds:

@@ -41,6 +41,8 @@ export interface GridKeyState {
   blockNewRow?: boolean;
   /** The gate column is a number and its value is empty or zero. */
   numberGateEmpty?: boolean;
+  /** The grid has a pick column (`pick.ts`): on it now, and whether Space picks from any cell. */
+  pick?: { onColumn: boolean; anywhere: boolean };
 }
 
 export type DeskNewRowAt = 'end' | 'start';
@@ -69,7 +71,27 @@ export type GridKeyAction =
   | { type: 'exitGrid'; via?: 'tab'; back?: boolean }
   | { type: 'filterKey'; seed?: string; backspace?: boolean; clear?: boolean }
   | { type: 'paginate'; page: number; row: number | 'last'; col: number }
+  | { type: 'pick'; value: boolean | 'toggle' }
+  | { type: 'pickRows'; value: boolean }
+  | { type: 'pickMove'; row: number; col: number }
   | { type: 'none' };
+
+/** The pick keys (`pick.ts`), when the grid has a pick column and no cell is being typed into. */
+function resolvePickKey(input: GridKeyInput, state: GridKeyState): GridKeyAction | null {
+  const pick = state.pick;
+  if (!pick || state.editing || input.alt) return null;
+  if (mod(input)) return input.key.toLowerCase() === 'a' ? { type: 'pickRows', value: !input.shift } : null;
+  if (input.shift && (input.key === 'ArrowDown' || input.key === 'ArrowUp')) {
+    const row = clamp(state.cursor.row + (input.key === 'ArrowDown' ? 1 : -1), Math.max(0, state.rowCount - 1));
+    return { type: 'pickMove', row, col: state.cursor.col };
+  }
+  if (input.key === ' ' && (pick.onColumn || pick.anywhere)) return { type: 'pick', value: 'toggle' };
+  if (!pick.onColumn) return null;
+  const key = input.key.toLowerCase();
+  if (key === 'y') return { type: 'pick', value: true };
+  if (key === 'n') return { type: 'pick', value: false };
+  return null;
+}
 
 function mod(input: GridKeyInput): boolean {
   return input.ctrl || input.meta;
@@ -187,6 +209,8 @@ export function resolveGridKey(input: GridKeyInput, state: GridKeyState): GridKe
     if (state.mode === 'list') return { type: 'filterKey', clear: true };
     return { type: 'none' };
   }
+  const picking = resolvePickKey(input, state);
+  if (picking) return picking;
   if (input.key === 'F2' && !state.editing) {
     if (state.mode === 'list') return { type: 'none' };
     return { type: 'startEdit' };

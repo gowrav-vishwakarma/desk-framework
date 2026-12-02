@@ -53,6 +53,7 @@ export { useDeskPage } from './page/pageContext';
 export { runLookupEditor } from './form/lookupEditor';
 export { deskActionClass } from './grid/actionClass';
 export { sectionRows } from './grid/settings';
+export { pickColumnOf, spacePicks, type DeskRowId } from './grid/pick';
 export { DESK_PAGE_SIZES, deskPageSizesExcept, pageSizeLabel, type DeskPageSize } from './grid/pageSize';
 export { default as DeskGridDesigner } from './grid/layout/DeskGridDesigner.vue';
 export { default as DeskGridLayoutMenu } from './grid/layout/DeskGridLayoutMenu.vue';

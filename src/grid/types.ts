@@ -222,6 +222,11 @@ export interface DeskColumn<T extends Record<string, unknown> = Record<string, u
   summary?: DeskSummary;
   editor?: DeskEditorKind;
   readonly?: boolean | ((row: T) => boolean);
+  /**
+   * The grid's row-pick column (one per grid, `grid/pick.ts`): shows ✓ for a picked row; Y / N / Space / a double-click pick
+   * and unpick, in every mode (a pick is a selection, not an edit). Picks live in `v-model:picked` or this row field.
+   */
+  pick?: boolean;
   visible?: () => boolean;
   /**
    * Fixed at the left or right when the grid allows column reorder.
