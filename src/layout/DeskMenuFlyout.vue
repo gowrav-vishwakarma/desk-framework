@@ -20,7 +20,7 @@
             <template v-else>{{ part.text }}</template>
           </template>
         </span>
-        <svg v-if="item.refused" class="desk-flyout-end desk-flyout-refused" viewBox="0 0 16 16" aria-hidden="true"><path :d="DESK_MENU_ICONS[item.refused === 'plan' ? 'plan' : 'lock']" /></svg>
+        <svg v-if="item.refused" class="desk-flyout-end desk-flyout-refused" viewBox="0 0 16 16" aria-hidden="true"><path :d="DESK_MENU_ICONS[DESK_MENU_REFUSAL_ICONS[item.refused]]" /></svg>
         <svg v-if="item.endIcon" class="desk-flyout-end" viewBox="0 0 16 16" aria-hidden="true"><path :d="DESK_MENU_ICONS[item.endIcon]" /></svg>
         <span v-if="item.children?.length" class="desk-flyout-more">▸</span>
       </button>
@@ -41,6 +41,7 @@
 import { computed, ref, watch } from 'vue';
 import { splitAccessLabel, type DeskMenuNode } from '../menu/deskMenu';
 import { DESK_MENU_ICONS } from '../menu/menuIcons';
+import { DESK_MENU_REFUSAL_ICONS } from '../menu/deskMenu';
 
 const props = withDefaults(
   defineProps<{
@@ -158,13 +159,17 @@ function choose(item: DeskMenuNode, index: number): void {
 .desk-flyout-end {
   color: var(--desk-muted, #6c757d);
 }
-/* Shown but refused: not permitted (denied colours, padlock) or not in the plan (alert tone, tag). */
+/* Shown but refused: not permitted (denied colours, padlock), not in the plan (alert tone, tag), not offered yet (muted, clock). */
 .desk-flyout-row > button.desk-menu-refused-permission,
 .desk-flyout-row > button.desk-menu-refused-permission .desk-flyout-refused {
   color: var(--desk-denied, #6b4fa0);
 }
 .desk-flyout-row > button.desk-menu-refused-plan .desk-flyout-refused {
   color: var(--desk-tone-alert, #b45309);
+}
+.desk-flyout-row > button.desk-menu-refused-unavailable,
+.desk-flyout-row > button.desk-menu-refused-unavailable .desk-flyout-refused {
+  color: var(--desk-muted, #6c757d);
 }
 .desk-flyout-more {
   color: var(--desk-muted, #6c757d);

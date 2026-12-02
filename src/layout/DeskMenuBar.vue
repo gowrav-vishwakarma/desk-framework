@@ -365,6 +365,9 @@ useDeskAutomationNode({
 .desk-menu-item > button.desk-menu-refused-permission {
   color: var(--desk-denied, #6b4fa0);
 }
+.desk-menu-item > button.desk-menu-refused-unavailable {
+  color: var(--desk-muted, #6c757d);
+}
 .desk-menu :slotted(button) {
   height: 26px;
   border: 0;

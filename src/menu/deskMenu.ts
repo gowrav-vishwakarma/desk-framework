@@ -1,6 +1,12 @@
 /** One row in the Desk menu. The host fills this from its own menu tree. */
 import type { DeskMenuIcon } from './menuIcons';
 
+/** Why a shown menu row is refused (see `DeskMenuNode.refused`). */
+export type DeskMenuRefusal = 'permission' | 'plan' | 'unavailable';
+
+/** The icon each refusal shows at the row's end. */
+export const DESK_MENU_REFUSAL_ICONS = { permission: 'lock', plan: 'plan', unavailable: 'clock' } as const satisfies Record<DeskMenuRefusal, DeskMenuIcon>;
+
 export interface DeskMenuNode {
   label: string;
   /** Drawn before the label. Rows of a submenu line up when any of them has one. */
@@ -20,10 +26,11 @@ export interface DeskMenuNode {
   /** A line between rows. Arrows step over it. */
   separator?: boolean;
   /**
-   * Shown but refused: `permission` (the user was not given the right; the theme's denied colours and a padlock) or
-   * `plan` (not in the company's plan; a tag). The row still opens, and the page says why; `hint` says it on hover.
+   * Shown but refused: `permission` (the user was not given the right; the theme's denied colours and a padlock),
+   * `plan` (not in the company's plan; a tag) or `unavailable` (the app does not offer the page yet; muted, a clock).
+   * The row still opens, and the page says why; `hint` says it on hover.
    */
-  refused?: 'permission' | 'plan';
+  refused?: DeskMenuRefusal;
 }
 
 export interface DeskMenuLetterResult {

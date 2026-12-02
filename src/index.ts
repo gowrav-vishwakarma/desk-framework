@@ -135,7 +135,8 @@ export type { DeskBindings } from './keys/keymap';
 export type { DeskTheme } from './theme/themes';
 export type { DeskFontSizePreset, DeskFontSizePresetId } from './theme/deskFontSize';
 export type { DeskPrefStore } from './storage/prefStore';
-export type { DeskMenuNode } from './menu/deskMenu';
+export type { DeskMenuNode, DeskMenuRefusal } from './menu/deskMenu';
+export { DESK_MENU_REFUSAL_ICONS } from './menu/deskMenu';
 export type { DeskFieldMenu, DeskMenuGroup, DeskMenuItem } from './menu/fieldMenu';
 export type { DeskChecklist, DeskChecklistItem, DeskChecklistOptions } from './menu/checklist';
 export type {

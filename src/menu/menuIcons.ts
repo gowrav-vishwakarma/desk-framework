@@ -21,6 +21,8 @@ export const DESK_MENU_ICONS = {
   lock: 'M4.5 7.5h7v6h-7zM5.75 7.5V5.25a2.25 2.25 0 0 1 4.5 0V7.5',
   /** A tag: not in the company's plan. */
   plan: 'M2.5 8.2V2.5h5.7l5.3 5.3-5.7 5.7zM5.25 5.25h.01',
+  /** A clock: not offered yet. */
+  clock: 'M8 2.5a5.5 5.5 0 1 0 0 11 5.5 5.5 0 0 0 0-11zM8 5v3.25l2 1.25',
 } as const;
 
 export type DeskMenuIcon = keyof typeof DESK_MENU_ICONS;
