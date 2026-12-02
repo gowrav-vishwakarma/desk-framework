@@ -12,7 +12,7 @@ export interface DeskClient {
   fillForm(path: string, values: Record<string, unknown>): Promise<DeskOutcome[]>;
   press(combo: string): Promise<{ combo: string; defaultPrevented: boolean }>;
   type(text: string): Promise<unknown>;
-  navigate(target: string): Promise<{ ok: boolean; reached?: string; error?: string }>;
+  navigate(target: string): Promise<{ ok: boolean; reached?: string; error?: string; asked?: 'leave'; note?: string }>;
   waitIdle(): Promise<unknown>;
   audit(): Promise<DeskAuditFinding[]>;
   events(since?: number): Promise<{ id: number; type: string; detail?: unknown }[]>;
