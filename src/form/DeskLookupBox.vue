@@ -522,7 +522,12 @@ function choose(hit: Record<string, unknown>): void {
   open.value = false;
   props.lookup.onPick?.(hit);
   emit('pick', hit);
-  void nextTick(() => box.value?.select());
+  void nextTick(() => {
+    // The box shows its model: a parent that has not taken the pick (a "Change …?" confirm still open or answered
+    // Cancel, a value refused) keeps the old one, so the old one shows; a pick taken later shows through the text watch.
+    if (!browsing.value && text.value !== label) draft.value = text.value;
+    box.value?.select();
+  });
 }
 
 /** A click on "---" or "+ New" settles the cell and, in a grid, moves on in the same gesture. */
