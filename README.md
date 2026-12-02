@@ -418,7 +418,7 @@ so it works in every mode, read-only `report` and `list` grids included.
   pick-column field (an entry grid that saves it; `change` is emitted as for any cell).
 - `pickable(row)` returns `true` or why the row may not be picked; `pickMax` caps the count ("Only 5 can be picked").
   A refusal shows in the status line as a Delete refusal does (the first one when several rows are refused).
-- The header counts the picks (`Pick · 3`). Automation: the grid ops `pick` (`{ rows, value }`, refusals answered) and
+- The pick cell shows a centred box, empty until the row is picked; a picked row takes the theme's `--desk-row-picked` colour (each theme defines it; the cursor row's colour stays on top). The header counts the picks (`Pick · 3`). Automation: the grid ops `pick` (`{ rows, value }`, refusals answered) and
   `picked` (ids and count).
 
 ## Read-only grids

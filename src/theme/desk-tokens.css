@@ -20,6 +20,8 @@
   --desk-cell-focus-outline: rgb(108, 143, 108);
   --desk-row-bg: #ffffff;
   --desk-row-selected: #bbbbbb;
+  /* A picked row (the grid's pick column): a tint of the accent, under the cursor row's colour. */
+  --desk-row-picked: #dcebd9;
   --desk-filter-bg: #fffff2;
   --desk-text: #212529;
   --desk-muted: dimgray;
@@ -68,6 +70,8 @@
   --desk-cell-focus-outline: #8fbc8f;
   --desk-row-bg: #1e2226;
   --desk-row-selected: #4a5158;
+  /* A picked row (the grid's pick column): a tint of the accent, under the cursor row's colour. */
+  --desk-row-picked: #2e3d33;
   --desk-filter-bg: #2a2e22;
   --desk-text: #e8eaed;
   --desk-muted: #9aa0a6;
@@ -99,6 +103,8 @@
   --desk-cell-focus-outline: #4a7eab;
   --desk-row-bg: #f7f9fc;
   --desk-row-selected: #c5d4e4;
+  /* A picked row (the grid's pick column): a tint of the accent, under the cursor row's colour. */
+  --desk-row-picked: #dbe7f4;
   --desk-filter-bg: #eef3f8;
   --desk-text: #1c3348;
   --desk-muted: #5c7084;
@@ -130,6 +136,8 @@
   --desk-cell-focus-outline: #5d8a56;
   --desk-row-bg: #f8f7f2;
   --desk-row-selected: #c9d4c4;
+  /* A picked row (the grid's pick column): a tint of the accent, under the cursor row's colour. */
+  --desk-row-picked: #dce8d5;
   --desk-filter-bg: #f4f3e4;
   --desk-text: #243024;
   --desk-muted: #5e6b58;
@@ -161,6 +169,8 @@
   --desk-cell-focus-outline: #b07a3c;
   --desk-row-bg: #fbf7f0;
   --desk-row-selected: #e0d2bc;
+  /* A picked row (the grid's pick column): a tint of the accent, under the cursor row's colour. */
+  --desk-row-picked: #eee2cc;
   --desk-filter-bg: #f8f1dc;
   --desk-text: #3d2e1e;
   --desk-muted: #7a6a56;
@@ -192,6 +202,8 @@
   --desk-cell-focus-outline: #5c6e80;
   --desk-row-bg: #f4f6f8;
   --desk-row-selected: #c5ced6;
+  /* A picked row (the grid's pick column): a tint of the accent, under the cursor row's colour. */
+  --desk-row-picked: #d9e1e8;
   --desk-filter-bg: #eef1f4;
   --desk-text: #1e2830;
   --desk-muted: #5c6872;
@@ -228,6 +240,8 @@
   --desk-cell-focus-outline: #4c9aff;
   --desk-row-bg: #0e1624;
   --desk-row-selected: #243656;
+  /* A picked row (the grid's pick column): a tint of the accent, under the cursor row's colour. */
+  --desk-row-picked: #1b2c46;
   --desk-filter-bg: #162033;
   --desk-text: #e7eef8;
   --desk-muted: #8ea0b8;
@@ -259,6 +273,8 @@
   --desk-cell-focus-outline: #3d6b56;
   --desk-row-bg: #f3f5f7;
   --desk-row-selected: #c9d0d6;
+  /* A picked row (the grid's pick column): a tint of the accent, under the cursor row's colour. */
+  --desk-row-picked: #d9e2e9;
   --desk-filter-bg: #eef2e8;
   --desk-text: #1c2428;
   --desk-muted: #4e5962;

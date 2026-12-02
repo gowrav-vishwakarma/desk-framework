@@ -116,7 +116,7 @@
           </tr>
           <template v-for="item in windowRows" :key="item.key">
           <tr
-            :class="[rowClass?.(item.row), { select: gridActive && selectedRows.has(item.index), 'row-cursor': selection === 'row' && gridActive && cursor.row === item.index, 'desk-block-start': item.index > 0 && repeatInfo?.blockStart.has(item.index) }]"
+            :class="[rowClass?.(item.row), { 'is-picked': pickColumn !== null && rowPicked(item.row), select: gridActive && selectedRows.has(item.index), 'row-cursor': selection === 'row' && gridActive && cursor.row === item.index, 'desk-block-start': item.index > 0 && repeatInfo?.blockStart.has(item.index) }]"
           >
             <td class="first-col" :class="{ focus: gridActive && cursor.row === item.index }">{{ shownRowNumber(item.row, item.index) }}</td>
             <template v-for="(column, colIndex) in visibleColumns" :key="column.id">
@@ -1223,14 +1223,16 @@ function markOf(column: DeskColumn, row: DeskGridRow | undefined): 'search' | 's
   return null;
 }
 
-function cellCheckOf(column: DeskColumn, row: DeskGridRow | undefined): 'full' | 'partial' | null {
-  if (column.pick) return rowPicked(row) ? 'full' : null;
+function cellCheckOf(column: DeskColumn, row: DeskGridRow | undefined): 'full' | 'partial' | 'empty' | null {
+  // The pick column always shows its box: empty until the row is picked, so a pickable row reads as one.
+  if (column.pick) return row ? (rowPicked(row) ? 'full' : 'empty') : null;
   if (!row || !column.cellCheck) return null;
   return column.cellCheck(row);
 }
 
 function cellClass(row: DeskGridRow | undefined, column: DeskColumn, rowIndex: number, colIndex: number): string[] {
   const classes = [alignClass(column)];
+  if (column.pick) classes.push('is-pick');
   if (column.textLayoutMenu) classes.push(textLayoutClass(columnLayout.effectiveTextLayout(column.id)));
   if (column.quiet) classes.push('is-quiet');
   if (column.repeats && repeatInfo.value?.repeated.get(column.id)?.has(rowIndex)) classes.push(`is-repeat-${column.repeats}`);

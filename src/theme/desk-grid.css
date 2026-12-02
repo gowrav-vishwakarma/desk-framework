@@ -276,6 +276,29 @@
   transform: rotate(45deg);
 }
 
+/* The pick column: a larger box in the middle of the cell, empty until the row is picked. */
+.desk-grid td.is-pick {
+  text-align: center;
+}
+.desk-grid td.is-pick .desk-cell-check {
+  left: 50%;
+  right: auto;
+  top: 50%;
+  width: 16px;
+  height: 16px;
+  transform: translate(-50%, -50%);
+  border-radius: 3px;
+}
+.desk-grid td.is-pick .desk-cell-check.is-empty {
+  background: var(--desk-row-bg);
+}
+.desk-grid td.is-pick .desk-cell-check.is-full::after {
+  left: 5px;
+  top: 1px;
+  width: 5px;
+  height: 9px;
+}
+
 .desk-grid .desk-cell-check.is-partial {
   background: var(--desk-row-bg);
 }
@@ -463,6 +486,11 @@ body.desk-col-dragging {
 
 .desk-grid .systable td.first-col.focus {
   border-right: 1px solid var(--desk-header-focus) !important;
+}
+
+/* A picked row (`grid/pick.ts`); the cursor row's colour stays on top. */
+.desk-grid .systable tr.is-picked td {
+  background: var(--desk-row-picked, #dcebd9);
 }
 
 .desk-grid .systable tr.select td {

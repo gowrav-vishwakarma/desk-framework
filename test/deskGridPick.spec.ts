@@ -134,6 +134,17 @@ describe('a report grid that picks (v-model:picked)', () => {
   });
 });
 
+describe('how a pick shows', () => {
+  it('the pick cell has its box (empty until picked, then full) and the picked row its own class for the theme colour', async () => {
+    const wrapper = grid({ picked: [12] });
+    const pickCells = wrapper.findAll('td.is-pick');
+    expect(pickCells).toHaveLength(3);
+    expect(pickCells.map((td) => td.find('.desk-cell-check').classes().find((c) => c.startsWith('is-')))).toEqual(['is-empty', 'is-full', 'is-empty']);
+    const rows = wrapper.findAll('tbody tr').filter((tr) => tr.find('td.is-pick').exists());
+    expect(rows.map((tr) => tr.classes().includes('is-picked'))).toEqual([false, true, false]);
+  });
+});
+
 describe('an entry grid that picks on the row field', () => {
   it('Y sets the row field and reports the change; Space in an editable cell is typed, not a pick', async () => {
     const rows = parties();
