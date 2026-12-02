@@ -2327,14 +2327,17 @@ const pickedCount = computed(() => {
   return props.picked ? props.picked.length : rows.value.filter((row) => row[column.id] === true).length;
 });
 
+/** The picked ids as a set, rebuilt once per change: each cell's check is then one lookup, not a scan of the list. */
+const pickedSet = computed(() => new Set<DeskRowId>(props.picked ?? []));
+
 function pickIdOf(row: DeskGridRow): DeskRowId {
-  return rowIdOf(row, typeof row.id === 'string' || typeof row.id === 'number' ? 0 : orderedRows.value.indexOf(row));
+  return rowIdOf(row);
 }
 
 function rowPicked(row: DeskGridRow | undefined): boolean {
   const column = pickColumn.value;
   if (!row || !column) return false;
-  return props.picked ? props.picked.includes(pickIdOf(row)) : row[column.id] === true;
+  return props.picked ? pickedSet.value.has(pickIdOf(row)) : row[column.id] === true;
 }
 
 /** Pick or unpick these rows (shown order); a row the page refuses (`pickable`, `pickMax`) stays as it is and says why. */

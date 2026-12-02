@@ -414,7 +414,7 @@ so it works in every mode, read-only `report` and `list` grids included.
 - **Space on any cell** picks the row when picking is all the grid does (a `report` / `list` grid, or an entry grid
   whose other columns are all `readonly`); in a grid with other editable cells Space keeps its meaning. `pickOnSpace`
   (true / false) overrides it.
-- Where picks live: `v-model:picked` (row ids, `row.id`), kept across pages and sorting; without it, on the row's own
+- Where picks live: `v-model:picked` (row ids: every row needs `row.id`, a row without one is refused at once), kept across pages and sorting, looked up as a set so a big page draws in one pass; without it, on the row's own
   pick-column field (an entry grid that saves it; `change` is emitted as for any cell).
 - `pickable(row)` returns `true` or why the row may not be picked; `pickMax` caps the count ("Only 5 can be picked").
   A refusal shows in the status line as a Delete refusal does (the first one when several rows are refused).

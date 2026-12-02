@@ -27,16 +27,11 @@ export function spacePicks(mode: DeskGridMode, columns: readonly DeskColumn[], p
   return mode !== 'entry' || columns.every((column) => column === pick || column.readonly === true);
 }
 
-/** The row's id for `v-model:picked` (`id`, else its position as a string). */
-export function rowIdOf(row: DeskGridRow, index: number): DeskRowId {
+/** The row's id for `v-model:picked`: rows picked by model need an `id` (without the model, picks live on the row). */
+export function rowIdOf(row: DeskGridRow): DeskRowId {
   const id = row.id;
-  return typeof id === 'string' || typeof id === 'number' ? id : `row-${index}`;
-}
-
-/** Whether a row is picked: in the model when the page keeps one, else the row's own field. */
-export function isRowPicked(row: DeskGridRow, index: number, pick: DeskColumn, picked?: readonly DeskRowId[]): boolean {
-  if (picked) return picked.includes(rowIdOf(row, index));
-  return row[pick.id] === true;
+  if (typeof id === 'string' || typeof id === 'number') return id;
+  throw new Error('v-model:picked needs an id on every row (row.id); without ids, keep the pick on the row field');
 }
 
 /** Why a row may not be picked now (null: it may): the page's `pickable`, then the `pickMax` cap. */

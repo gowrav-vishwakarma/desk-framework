@@ -2,7 +2,7 @@ import { flushPromises, mount } from '@vue/test-utils';
 import { describe, expect, it, vi } from 'vitest';
 import DeskGrid from '../src/grid/DeskGrid.vue';
 import { resolveGridKey, type GridKeyInput, type GridKeyState } from '../src/grid/keyboard';
-import { nextPicked, pickColumnOf, pickHeader, pickRefusal, spacePicks } from '../src/grid/pick';
+import { nextPicked, pickColumnOf, pickHeader, pickRefusal, rowIdOf, spacePicks } from '../src/grid/pick';
 import type { DeskColumn, DeskGridRow } from '../src/grid/types';
 
 /**
@@ -42,6 +42,11 @@ describe('pick rules', () => {
     expect(pickRefusal({ id: 2 }, { pickMax: 5, pickedCount: 5 })).toBe('Only 5 can be picked');
     expect(pickRefusal({ id: 2 }, { pickMax: 5, pickedCount: 4 })).toBeNull();
     expect([pickHeader('Pick', 0), pickHeader('Pick', 3)]).toEqual(['Pick', 'Pick · 3']);
+  });
+
+  it('picks by model need row ids: a row without one is a mistake named at once', () => {
+    expect(rowIdOf({ id: 'p-7' })).toBe('p-7');
+    expect(() => rowIdOf({ name: 'no id' })).toThrow('needs an id on every row');
   });
 });
 
