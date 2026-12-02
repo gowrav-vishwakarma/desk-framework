@@ -540,8 +540,13 @@ function toggle(hit: Record<string, unknown>): void {
     draft.value = '';
     hits.value = [];
     open.value = false;
+    box.value?.focus();
+    return;
   }
+  // Records picked from one search: the list stays for more picks, and the search is selected, so the next name typed
+  // replaces it instead of joining it ("Rep A" + "Rep B" searched for both and found none).
   box.value?.focus();
+  if (props.multiple) box.value?.select();
 }
 
 function pick(hit: Record<string, unknown>): void {

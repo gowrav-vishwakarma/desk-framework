@@ -120,7 +120,7 @@ describe('clearAfterPick on a multiple pick (aliases, tags)', () => {
     });
   }
 
-  it('empties the box after each pick, so a second value is typed fresh; without it the search stays', async () => {
+  it('empties the box after each pick, so a second value is typed fresh; without it the search stays, selected', async () => {
     vi.useFakeTimers();
     const cleared = tags(true);
     await type(cleared, 'ALONE');
@@ -138,7 +138,11 @@ describe('clearAfterPick on a multiple pick (aliases, tags)', () => {
     await type(kept, 'ALONE');
     await vi.advanceTimersByTimeAsync(250);
     await kept.get('input').trigger('keydown', { key: 'Enter' });
-    expect((kept.get('input').element as HTMLInputElement).value).toBe('ALONE');
+    const input = kept.get('input').element as HTMLInputElement;
+    expect(input.value).toBe('ALONE');
+    // The search stays for more picks, selected: the next name typed replaces it (a second record was searched as
+    // "ALONE" + the new text and found nothing: Ankpal auto-tester c2/12-1).
+    expect([input.selectionStart, input.selectionEnd]).toEqual([0, 'ALONE'.length]);
     kept.unmount();
   });
 });
