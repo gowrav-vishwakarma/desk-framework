@@ -12,7 +12,8 @@ import {
 import { ALT_IDLE, altTapKeyDown, altTapKeyUp, type AltTapState } from './altTap';
 import { isEditableTarget, keyInputOf, mayDispatch, toCombo } from './combo';
 import { deskActionsFor, deskComboFor, deskJumpPreview } from './deskKeymap';
-import { deskLayers, hasModalDeskLayer, resolveLayerHandler } from './layers';
+import { deskLayers, hasModalDeskLayer, resolveLayerAction } from './layers';
+import { agentCommitRefusal, isCommitAction } from '../automation/agent/gate';
 import { commitEditorsBefore } from '../form/openEditors';
 
 /** The one outline for a section jump. Null unless the jump key is being held. */
@@ -54,11 +55,13 @@ export function dispatchDeskKey(event: KeyboardEvent): DeskKeyVerdict {
   if (!mayDispatch(combo, isEditableTarget(event.target))) return 'blocked';
   const moveOff = isDeskMoveOff(event.target);
   const ids = deskActionsFor(combo).filter((id) => !(moveOff && isDeskMoveAction(id)));
-  const handler = ids.length > 0 ? resolveLayerHandler(deskLayers(), ids) : null;
-  if (handler) {
+  const found = ids.length > 0 ? resolveLayerAction(deskLayers(), ids) : null;
+  if (found) {
     event.preventDefault();
+    // An AI agent pressing a commit key (Save, delete…) is refused: the user commits (`automation/agent/gate.ts`).
+    if (isCommitAction(found.id) && agentCommitRefusal(found.id)) return 'blocked';
     commitEditorsBefore(ids);
-    handler.run();
+    found.handler.run();
     return 'handled';
   }
   return hasModalDeskLayer() ? 'blocked' : 'pass';

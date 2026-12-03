@@ -47,6 +47,7 @@ import type { DeskHandlerInput } from '../keys/layers';
 import DeskButton from './DeskButton.vue';
 import type { DeskButtonApi } from './deskTask';
 import DeskDialog from './DeskDialog.vue';
+import { agentCommitRefusal } from '../automation/agent/gate';
 
 /**
  * A datagrid form in a dialog: a title and close button, a settings sheet, and a pinned
@@ -95,6 +96,8 @@ function onChange(key: string, value: unknown): void {
 
 function onSave(): void {
   if (props.saving || props.readonly) return;
+  // An AI agent never saves for the user (`automation/agent/gate.ts`).
+  if (agentCommitRefusal('save the sheet')) return;
   grid.value?.commitOpen();
   emit('save');
 }

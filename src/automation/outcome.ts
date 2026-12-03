@@ -4,6 +4,7 @@ import { deskEventsSince, lastDeskEventId } from './events';
 import { liveDeskNodes, opsOf, resolveDeskPath, unreachableReason, type DeskResolved } from './registry';
 import { focusPath } from './visible';
 import type { DeskChange, DeskIssueView, DeskOutcome } from './types';
+import { agentCommitRefusal } from './agent/gate';
 
 interface Marks {
   paths: Set<string>;
@@ -106,6 +107,9 @@ export async function runDeskOp(
 ): Promise<DeskOutcome> {
   const checked = ready(resolved, op, args);
   if (!isReady(checked)) return checked;
+  // An op that commits is the user's: an AI agent is refused before it runs (`agent/gate.ts`).
+  const refused = checked.def.commits ? agentCommitRefusal(`${op} (${checked.node.path()})`) : null;
+  if (refused) return failure(refused.error, refused.reason);
   const begun = await start();
   let result: unknown;
   let thrown: string | null = null;

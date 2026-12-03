@@ -253,7 +253,7 @@ useDeskAutomationNode({
   }),
   brief: () => ({ open: open.value }),
   ops: () => ({
-    accept: { description: 'Accept the dialog, as Ctrl+S does', run: () => accept() },
+    accept: { description: 'Accept the dialog, as Ctrl+S does (a dialog that saves refuses an AI agent at its request)', run: () => accept() },
     cancel: { description: 'Cancel the dialog, as Escape does', run: () => close() },
     close: { description: 'Close the dialog', run: () => close() },
     press: { description: 'Press a button by its data-desk-field id', args: { id: { type: 'string' } }, run: (args) => press(String(args.id)), target: (args) => control(String(args.id)) },

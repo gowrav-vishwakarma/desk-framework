@@ -29,7 +29,7 @@ function describeNode(node: DeskNode): Record<string, unknown> {
     path: node.path(),
     kind: node.kind,
     name: node.name(),
-    ops: Object.entries(opsOf(node)).map(([name, def]) => ({ name, description: def.description, args: def.args ?? {} })),
+    ops: Object.entries(opsOf(node)).map(([name, def]) => ({ name, description: def.description, args: def.args ?? {}, ...(def.commits ? { commits: true } : {}) })),
     children: childrenOf(node).map((child) => child.path()),
   };
 }

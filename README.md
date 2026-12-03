@@ -71,6 +71,30 @@ A call returns `{ ok: false, error, reason }` when it cannot do what was asked. 
 
 **Readouts.** Figures a page shows that are not fields (a footer's totals, a running balance) are read, not filled: the page passes `DeskForm :readout` (a function returning a plain object), merged into the form node's `read()`. Ankpal's voucher form gives `footer`: `taxable`, `tax`, `roundOff`, `grandTotal`, `payable` (null when that line is not on screen) and `lines` (each footer line by id).
 
+## AI agents (`automation/agent`): the AI never commits
+
+An AI agent (an AI app in a panel's iframe, or a chat the page streams itself) works the open page through **client
+tools**: named as the AI side declares them, run here. The framework gives the page tools (`desk_snapshot`,
+`desk_describe`, `desk_read`, `desk_rows`, `desk_fields`, `desk_targets`, `desk_wait_idle`, `desk_audit`, `desk_events`,
+`desk_navigate`, `desk_act`, `desk_fill`, `desk_fill_form`, `desk_press`, `desk_type`: calls into `window.__desk`); an
+app adds its own (`deskAgentRuntime().register([...])`), a page adds tools while it is open (`useDeskAgentTools`).
+
+- **Never a commit.** An agent may read, navigate and fill; it never saves, posts, cancels, confirms, deletes or approves,
+  even after asking: the user presses the button. Every call runs as the agent (`runAsAgent`), and every commit is
+  refused while one runs, whatever led to it: an op marked `commits` (`desk_describe` shows the mark), the form's Save
+  (`DeskForm`), a sheet's save, a `DeskButton` marked `commits`, a commit key (Save, delete, the host's
+  `automation.commitActions`), a question's Yes (`answerDeskConfirm`), and **every write request** (`agentWriteRefusal`:
+  the host's HTTP client checks it before sending; reads that POST pass). A call that may change the page holds until the
+  page is idle, so what it set off is the agent's too. The agent gets `{ ok: false, reason: 'agent-commit', error }` and
+  tells the user what to press.
+- **Levels.** Each tool is `read`, `navigate` or `fill`; there is no commit level.
+- **A frame** (`connectAgentFrame` / `useDeskAgentFrame`): only that frame's window from the agent app's origin is heard.
+  It asks `hello?` and gets the handshake: protocol, driver version, the tools it may call now (the runtime's
+  `manifest`, narrowed by `allows`) and the session's credentials: **a token is never put in a frame's URL**. Then it
+  calls tools by name and gets each answer with the call's id (`AITALK_FRAME_MESSAGES`: aitalk's message names).
+- **Log.** `runtime.log()`: every call, its args, whether it worked and how long it took; `agent-call` and
+  `agent-refused` events.
+
 ## Public entry
 
 A new app imports only `@desk/framework` (`src/index.ts`). That import also loads the theme stylesheets. Ankpal pages keep the deep paths they already use (`@desk/framework/grid/...` once they import the package). A new host-facing symbol is added to `index.ts`. Form layout and spreadsheet export stay off that list until a host needs them. Pivot is on it as `PivotDesigner` and, for a page that shows a fixed pivot without the designer, `PivotTable` and `PivotChart`.

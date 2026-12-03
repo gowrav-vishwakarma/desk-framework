@@ -215,6 +215,7 @@ import ReportView from './ReportView.vue';
 import { deleteReport, listPivots, listReports, loadReportCatalog, saveReport, type ReportListItem } from './studioApi';
 import { refreshStudioMenu } from './studioMenu';
 import './designer/designer.css';
+import { agentCommitRefusal } from '../automation/agent/gate';
 
 const route = useRoute();
 const router = useRouter();
@@ -241,7 +242,7 @@ useDeskAutomationNode({
     undo: { description: 'Undo the last change', run: () => draft.undo() },
     redo: { description: 'Redo', run: () => draft.redo() },
     try: { description: 'Run the report with its starting inputs and return the first rows', run: () => testRun(JSON.parse(JSON.stringify(draft.report)) as Rdl2Report) },
-    save: { description: 'Save the report (the user must ask for this)', run: async () => ({ ok: await save() }) },
+    save: { description: 'Save the report (the user saves it; an AI agent may not)', commits: true, run: async () => agentCommitRefusal('save the report') ?? { ok: await save() } },
   }),
 });
 

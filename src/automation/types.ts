@@ -43,6 +43,8 @@ export interface DeskOpDef {
    * of calling `run`.
    */
   target?: (args: Record<string, unknown>) => HTMLElement | { ok: false; error: string; reason?: string } | null;
+  /** It commits (saves, accepts, confirms): an AI agent may never run it, only the user (`agent/gate.ts`). */
+  commits?: boolean;
 }
 
 export interface DeskReadOptions {
@@ -162,4 +164,6 @@ export interface DeskAutomationHost {
   localStorageKeys?: string[];
   /** Values for `{placeholders}` in sets. */
   setVars?: () => Record<string, string | number>;
+  /** The product's own key actions that commit (post, cancel a document…): an AI agent may never run them (`agent/gate.ts`). */
+  commitActions?: readonly string[];
 }

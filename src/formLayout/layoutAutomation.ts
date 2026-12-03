@@ -4,6 +4,7 @@ import { addGap, addSection, hideField, moveField, moveSection, removeSection, r
 import { layoutOptionsOnTab, shownLayoutOptions } from './options';
 import { locateField } from './resolve';
 import type { DeskFormLayout, DeskLayoutFieldInfo, DeskLayoutFieldRef, DeskLayoutOption, DeskLayoutPreset } from './types';
+import { agentCommitRefusal } from '../automation/agent/gate';
 
 /** What the page tells the layout node about its designer, so an agent can read it without the dialog open. */
 export interface DeskLayoutAutomation {
@@ -242,11 +243,13 @@ export function layoutOps(api: LayoutApi, extra: DeskLayoutAutomation): Record<s
           api.cancel();
           return result;
         }
-        if (args.save === true) await api.save();
-        return { ok: true, state: args.save === true ? 'saved' : 'draft' };
+        // Saving is the user's: an AI agent's apply stays a draft (`automation/agent/gate.ts`).
+        const refused = args.save === true ? agentCommitRefusal('save the layout') : null;
+        if (args.save === true && !refused) await api.save();
+        return { ok: true, state: args.save === true && !refused ? 'saved' : 'draft', ...(refused ? { refused: refused.error } : {}) };
       },
     },
-    save: { description: 'Save the draft', run: async () => { await api.save(); return { ok: true }; } },
+    save: { description: 'Save the draft (the user saves it; an AI agent may not)', commits: true, run: async () => agentCommitRefusal('save the layout') ?? (await api.save(), { ok: true }) },
     cancel: { description: 'Drop the draft', run: () => api.cancel() },
     reset: { description: 'Rebuild the draft from the page defaults', run: () => api.reset() },
     invalidate: { description: 'Drop the cached saved layout and read it again', run: () => api.invalidate() },

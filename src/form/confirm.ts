@@ -1,6 +1,7 @@
 import { ref, type Ref } from 'vue';
 import type { DeskActionTone } from '../grid/types';
 import type { DeskSelectOption } from '../grid/types';
+import { agentCommitRefusal } from '../automation/agent/gate';
 
 /** A value the question asks for (an action's input: a cancellation reason, a date, a choice), drawn by `DeskField`. */
 export interface DeskConfirmField {
@@ -58,6 +59,8 @@ export function askDeskConfirm(request: {
 
 /** The dialog's answer. `true` is OK, `false` is Cancel or Escape. */
 export function answerDeskConfirm(ok: boolean): void {
+  // An AI agent may say no (Cancel), never yes: confirming is the user's (`automation/agent/gate.ts`).
+  if (ok && agentCommitRefusal("confirm the question")) return;
   const resolve = pending;
   pending = null;
   deskConfirmAsked.value = null;

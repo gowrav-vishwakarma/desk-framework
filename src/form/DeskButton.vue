@@ -17,6 +17,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
 import { useDeskTask, type DeskButtonApi, type DeskFormDirtySource, type DeskTask, type DeskTaskAfter } from './deskTask';
+import { agentCommitRefusal } from '../automation/agent/gate';
 
 /**
  * A footer or toolbar button that runs once per click. While the work runs it shows a spinner and
@@ -42,8 +43,13 @@ const props = withDefaults(
     loading?: boolean;
     disabled?: boolean;
     label?: string;
+    /**
+     * It commits (saves, posts, deletes): only the user presses it, never an AI agent. A dialog's OK that only fills the
+     * open form (a split, a code list) does not; a write is refused at the request anyway (`agent/gate.ts`).
+     */
+    commits?: boolean;
   }>(),
-  { repeat: false, after: 'done', loading: false, disabled: false, label: '' },
+  { repeat: false, after: 'done', loading: false, disabled: false, label: '', commits: false },
 );
 const emit = defineEmits<{ click: [event: MouseEvent] }>();
 
@@ -68,6 +74,8 @@ defineExpose<DeskButtonApi>({ focus: () => root.value?.focus() });
 
 function onClick(event: MouseEvent): void {
   if (blocked.value) return;
+  // A button that commits (`commits`: saves, posts, deletes) is the user's to press, never an AI agent's (`automation/agent/gate.ts`).
+  if (props.commits && agentCommitRefusal(`press ${root.value?.textContent?.trim() || 'this button'}`)) return;
   const current = task.value;
   if (current) {
     void current.run();
