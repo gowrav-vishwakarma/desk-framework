@@ -39,6 +39,8 @@ export interface DeskCatalogField {
   filterAs?: DeskFieldType;
   /** Name looked up in the page's formatters. */
   format?: string;
+  /** What a blank value shows (a column's `emptyText`: `open` for an end date not set). */
+  emptyText?: string;
   /** Defaults to true. Always false under a `many` relation. */
   sortable?: boolean;
   /** Defaults to true, and to false under a `many` relation. */
