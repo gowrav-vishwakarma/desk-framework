@@ -1,5 +1,5 @@
 <template>
-  <q-layout view="hHh lpR fFf" class="desk-shell">
+  <q-layout view="hHh lpR fFf" class="desk-shell" :data-desk-tint="tint || undefined">
     <q-header class="desk-top" elevated>
       <slot name="header" />
     </q-header>
@@ -21,6 +21,15 @@ import '../theme/desk-form-layout.css';
 import '../theme/themes';
 import '../theme/deskFontSize';
 import { useDeskShellLayer } from './useDeskShellLayer';
+
+defineProps<{
+  /**
+   * A subtle tint naming which app part this shell is (an admin panel, a partner panel), so a user always knows
+   * where they are. The app gives each tint its colours: `--desk-tint-accent` (a line under the top bar) and
+   * `--desk-tint-wash` (a faint wash over the page), under `.desk-shell[data-desk-tint='<name>']`. No tint: as before.
+   */
+  tint?: string;
+}>();
 
 // The shell owns the field-move and section-jump keys, so any host that mounts it gets them.
 useDeskShellLayer();
@@ -50,6 +59,12 @@ useDeskShellLayer();
   flex-direction: column;
   overflow: hidden;
   box-sizing: border-box;
+}
+.desk-shell[data-desk-tint] {
+  background-image: linear-gradient(var(--desk-tint-wash, transparent), var(--desk-tint-wash, transparent));
+}
+.desk-shell[data-desk-tint] .desk-top {
+  box-shadow: inset 0 -3px 0 var(--desk-tint-accent, transparent);
 }
 .desk-body {
   flex: 1 1 0;

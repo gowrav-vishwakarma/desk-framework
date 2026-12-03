@@ -139,6 +139,13 @@ The shell is `layout/DeskShell.vue` (`q-layout`). It is one viewport tall. The h
 
 Enter and Tab move to the next field that is on screen and can be edited. A field that is hidden, read-only, or disabled is skipped. Shift+Tab skips those the same way, going back. A text input or textarea selects its value when it takes focus, so typing replaces it and Enter moves on.
 
+## Shell tint: which part of the app this is
+
+`<DeskShell tint="partner">` marks the shell (`data-desk-tint`) so a user always knows which part of the app they are
+in (an admin panel, a partner panel), in any theme. The app gives each tint two colours under
+`.desk-shell[data-desk-tint='<name>']`: `--desk-tint-accent` (a 3 px line under the top bar) and `--desk-tint-wash`
+(a faint wash over the page, use a low alpha). No tint: the shell looks as before.
+
 ## Shaping what is typed
 
 `DeskField` props for the typed kinds (text, number, password, textarea):
