@@ -82,7 +82,7 @@ const TEXT_PREFIXES: { prefix: string; mode: TextFilterMode }[] = [
 
 export function headerFilterKind(type: DeskEditorKind | undefined): HeaderFilterKind {
   if (type === 'number' || type === 'currency') return 'number';
-  if (type === 'date') return 'date';
+  if (type === 'date' || type === 'month') return 'date';
   return 'text';
 }
 

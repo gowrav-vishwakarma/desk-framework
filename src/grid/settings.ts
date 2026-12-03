@@ -4,7 +4,7 @@ import type { DeskLookupConfig, DeskSelectOption } from './types';
 export interface DeskSetting {
   key: string;
   label: string;
-  editor: 'check' | 'select' | 'number' | 'text' | 'date' | 'lookup' | 'file' | 'chips' | 'currency';
+  editor: 'check' | 'select' | 'number' | 'text' | 'date' | 'month' | 'lookup' | 'file' | 'chips' | 'currency';
   /** Paints a required mark on the label. The page still decides what “required” means. */
   required?: boolean;
   /** Choices for `select`. Option values are strings, so set `numeric` when the stored value is a number. */

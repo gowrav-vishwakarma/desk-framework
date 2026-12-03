@@ -165,7 +165,7 @@ import type { DeskBox, DeskDir } from '../focus/jump';
 import { useDeskLateInitial, useDeskLayer } from '../keys/useDeskLayer';
 import { autoDeskFieldId } from '../keys/layers';
 import { parseEditorValue } from './display';
-import { formatDeskDate } from '../date/deskDate';
+import { formatDeskDate, formatDeskMonth, parseDeskMonth } from '../date/deskDate';
 import { datePrefs, ensureDatePrefs } from '../date/datePrefs';
 import DeskCellEditor from './editors/DeskCellEditor.vue';
 import type { DeskCurrencyValue, DeskLookupConfig } from './types';
@@ -355,6 +355,7 @@ function fullText(setting: DeskSetting): string {
   if (setting.editor === 'number' && setting.decimals !== undefined && text.trim() !== '' && Number.isFinite(Number(text))) {
     return Number(text).toFixed(setting.decimals);
   }
+  if (setting.editor === 'month' && text) return formatDeskMonth(text);
   if (setting.editor === 'date' && text) {
     ensureDatePrefs();
     return formatDeskDate(text, datePrefs.value.show);
@@ -404,9 +405,10 @@ function commit(setting: DeskSetting): void {
     return;
   }
   editingKey.value = null;
-  if (setting.editor === 'number' || setting.editor === 'text' || setting.editor === 'date') {
+  if (setting.editor === 'number' || setting.editor === 'text' || setting.editor === 'date' || setting.editor === 'month') {
     const value = parseEditorValue(setting.editor === 'date' ? 'text' : setting.editor, draft.value);
     if (setting.editor === 'number' && typeof value === 'string') return;
+    if (setting.editor === 'month' && value !== null && parseDeskMonth(String(value)) === null) return;
     if ((value ?? '') !== (props.read(setting.key) ?? '')) changed(setting.key, value);
     return;
   }
@@ -515,8 +517,8 @@ function startEdit(seed?: string): void {
   const searching = setting.editor === 'lookup' || setting.editor === 'chips';
   lookupSeed.value = searching ? (seed ?? '') : '';
   if (setting.editor === 'chips') draft.value = seed ?? '';
-  else if (seed !== undefined && (setting.editor === 'text' || setting.editor === 'number' || setting.editor === 'lookup' || setting.editor === 'date')) draft.value = seed;
-  else draft.value = textOf(setting);
+  else if (seed !== undefined && (setting.editor === 'text' || setting.editor === 'number' || setting.editor === 'lookup' || setting.editor === 'date' || setting.editor === 'month')) draft.value = seed;
+  else draft.value = setting.editor === 'month' ? formatDeskMonth(textOf(setting)) : textOf(setting);
   // A typed first key stays and the caret follows it. Enter opens with the whole value selected.
   seeded.value = seed !== undefined;
   editingKey.value = setting.key;
@@ -689,7 +691,7 @@ function onKey(event: KeyboardEvent): void {
     default:
       if (event.key.length === 1) {
         const setting = current.value ? settings.value.get(current.value) : undefined;
-        if (setting && !setting.readonly && (setting.editor === 'text' || setting.editor === 'number' || setting.editor === 'date' || setting.editor === 'lookup' || setting.editor === 'chips')) {
+        if (setting && !setting.readonly && (setting.editor === 'text' || setting.editor === 'number' || setting.editor === 'date' || setting.editor === 'month' || setting.editor === 'lookup' || setting.editor === 'chips')) {
           claimDeskKey(event);
           event.preventDefault();
           startEdit(event.key);
@@ -829,6 +831,13 @@ async function setSetting(key: string, value: unknown): Promise<unknown> {
       const num = value === null || value === '' ? null : Number(value);
       if (num !== null && !Number.isFinite(num)) return { ok: false, error: `${key} needs a number` };
       changed(key, num);
+      return { ok: true };
+    }
+    case 'month': {
+      const text = value === null || value === undefined ? '' : plainText(value).trim();
+      const month = text === '' ? null : parseDeskMonth(text);
+      if (text !== '' && month === null) return { ok: false, error: `${key} needs a month and year, such as 03/2027 or Mar 2027` };
+      changed(key, month);
       return { ok: true };
     }
     case 'select': {

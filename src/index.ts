@@ -120,7 +120,7 @@ export { DESK_FORM_ISSUES, issuesFromErrors } from './form/issues';
 export { DESK_UNPLACED_ISSUES, type DeskUnplacedIssueDisplay } from './form/issueDisplay';
 export { YES_NO } from './form/yesNo';
 export { applyDeskMask } from './form/fieldMask';
-export { parseDeskDate, formatDeskDate } from './date/deskDate';
+export { parseDeskDate, formatDeskDate, parseDeskMonth, formatDeskMonth } from './date/deskDate';
 export { focusDeskField, focusNextDeskField, focusPrevDeskField } from './focus/useDeskFocus';
 
 export type { DeskFilterPeriod, DeskFilterSaved, DeskFilterSpec, DeskFilterValues, DeskPhraseRule, DeskPhraseContext } from './filter/types';

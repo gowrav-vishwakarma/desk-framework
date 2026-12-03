@@ -295,3 +295,47 @@ export function maskDateDigits(digits: string, show: DeskDateShow): string {
   }
   return parts.join(sep);
 }
+
+/** A year typed for a month: 1–2 digits are 20yy, 4 digits as typed; anything else is no year. */
+function monthYear(token: string): number | null {
+  if (/^\d{1,2}$/.test(token)) return 2000 + Number(token);
+  if (/^\d{4}$/.test(token)) return Number(token);
+  return null;
+}
+
+function firstOfMonth(year: number | null, month: number | null): string | null {
+  if (year === null || month === null || !Number.isInteger(month) || month < 1 || month > 12) return null;
+  return ymd(year, month, 1);
+}
+
+/**
+ * Read a month and year (a batch's manufacturing or expiry date, as medicine labels print it), stored as the 1st of
+ * the month (`YYYY-MM-01`). Takes `03/2027`, `3/27`, `3 27`, `mar 27`, `March 2027`, `27 mar`, `2027-03`, `0327`,
+ * `032027`, and a stored date (its month). Empty text is null; so is a month alone, a month over 12 or a 3-digit year.
+ */
+export function parseDeskMonth(text: string): string | null {
+  const raw = text.trim();
+  if (raw === '') return null;
+  const stored = splitIso(raw);
+  if (stored) return ymd(stored.y, stored.m, 1);
+  const word = raw.toLowerCase();
+  const isoMonth = /^(\d{4})-(\d{1,2})$/.exec(word);
+  if (isoMonth) return firstOfMonth(Number(isoMonth[1]), Number(isoMonth[2]));
+  if (/^\d{4}$/.test(word)) return firstOfMonth(fullYear(Number(word.slice(2))), Number(word.slice(0, 2)));
+  if (/^\d{6}$/.test(word)) return firstOfMonth(Number(word.slice(2)), Number(word.slice(0, 2)));
+  const glued = /^([a-z]+)(\d{2}|\d{4})$/.exec(word);
+  const tokens = glued ? [glued[1]!, glued[2]!] : tokensOf(word);
+  if (tokens.length !== 2) return null;
+  const [a, b] = tokens as [string, string];
+  const named = monthOf(a) !== null ? [monthOf(a), b] as const : monthOf(b) !== null ? [monthOf(b), a] as const : null;
+  if (named) return firstOfMonth(monthYear(named[1]), named[0]);
+  if (!/^\d+$/.test(a) || !/^\d+$/.test(b)) return null;
+  if (a.length === 4) return firstOfMonth(Number(a), Number(b));
+  return a.length <= 2 ? firstOfMonth(monthYear(b), Number(a)) : null;
+}
+
+/** Face for a stored month: `Mar 2027`. Text that is not a stored date is returned unchanged. */
+export function formatDeskMonth(iso: string): string {
+  const parts = splitIso(iso);
+  return parts ? `${MONTH_LABEL[parts.m - 1]} ${parts.y}` : iso;
+}

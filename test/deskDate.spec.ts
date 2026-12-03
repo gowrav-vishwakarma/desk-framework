@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatDeskDate, maskDateDigits, parseDeskDate } from '../src/date/deskDate';
+import { formatDeskDate, formatDeskMonth, maskDateDigits, parseDeskDate, parseDeskMonth } from '../src/date/deskDate';
 
 const today = '2026-10-12';
 const dmy = { order: 'dmy' as const, today };
@@ -88,5 +88,43 @@ describe('maskDateDigits', () => {
     expect(maskDateDigits('1209', 'dd/mm/yyyy')).toBe('12/09');
     expect(maskDateDigits('20260912', 'yyyy-mm-dd')).toBe('2026-09-12');
     expect(maskDateDigits('12092026', 'dd MMM yyyy')).toBe('12 09 2026');
+  });
+});
+
+describe('parseDeskMonth', () => {
+  it('reads a month and year typed any usual way, stored as the 1st of the month', () => {
+    const typed = ['03/2027', '3/27', '3 27', '3-2027', 'mar 27', 'Mar 2027', 'MARCH 2027', '27 mar', '2027 mar', 'mar27', 'march2027', '2027-03', '2027/3', '0327', '032027'];
+    for (const text of typed) expect(parseDeskMonth(text), text).toBe('2027-03-01');
+  });
+
+  it('a stored date or datetime keeps its month', () => {
+    expect(parseDeskMonth('2027-03-15')).toBe('2027-03-01');
+    expect(parseDeskMonth('2027-12-31T00:00:00.000Z')).toBe('2027-12-01');
+  });
+
+  it('empty is null; a month alone, a month over 12, a 3-digit year or a stray word is not a month', () => {
+    for (const text of ['', '   ', 'mar', '13/2027', '0/2027', '3/202', 'foo 27', '3/27/1', '1327', '2027-13', 'today']) expect(parseDeskMonth(text), text).toBeNull();
+  });
+});
+
+describe('formatDeskMonth', () => {
+  it('shows a stored month as `Mar 2027`; other text unchanged', () => {
+    expect(formatDeskMonth('2027-03-01')).toBe('Mar 2027');
+    expect(formatDeskMonth('2026-12-01T00:00:00.000Z')).toBe('Dec 2026');
+    expect(formatDeskMonth('3/27x')).toBe('3/27x');
+  });
+});
+
+describe('a month column (grid)', () => {
+  it('shows `Mar 2027` at rest and in its editor; a typed month is kept as the 1st; the header filter is a date filter', async () => {
+    const { cellText, editorText, parseEditorValue } = await import('../src/grid/display');
+    const { headerFilterKind } = await import('../src/grid/headerFilter');
+    const column = { id: 'expiry', header: 'Expiry', editor: 'month' } as const;
+    expect(cellText(column, { expiry: '2027-03-01' })).toBe('Mar 2027');
+    expect(editorText(column, { expiry: '2027-03-01' })).toBe('Mar 2027');
+    expect(parseEditorValue('month', 'mar 28')).toBe('2028-03-01');
+    expect(parseEditorValue('month', '  ')).toBeNull();
+    expect(parseEditorValue('month', '13/2027')).toBe('13/2027');
+    expect(headerFilterKind('month')).toBe('date');
   });
 });
