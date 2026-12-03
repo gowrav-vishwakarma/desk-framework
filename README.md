@@ -323,7 +323,9 @@ Lower-level pieces, for a page that wires it differently: `freezeDeskFilter` / `
 
 A list page whose filter is the grid's own column boxes uses `DeskLayoutGrid`: the tabs, note,
 grid and designer in one, given `layouts`, `designer`, the paging bind (`DeskGridPagingBind`) and
-row actions. `catalogFromColumns(columns)` gives such a list a catalog from its columns.
+row actions. `catalogFromColumns(columns)` gives such a list a catalog from its columns. A list whose rows are picked
+for an action passes `pick-column` (a `pick: true` column, drawn before the layout's columns) and `v-model:picked`
+(see Picking rows).
 
 ## Focus is the framework's job
 
