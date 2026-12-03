@@ -98,7 +98,7 @@ export function formatFieldValue(
 ): string {
   const named = field?.format ? formatters[field.format] : undefined;
   if (named) return named(value, row);
-  if (value === null || value === undefined) return '';
+  if (value === null || value === undefined || value === '') return field?.emptyText ?? '';
   if (field?.type === 'date' && typeof value === 'string') {
     ensureDatePrefs();
     return formatDeskDate(value, datePrefs.value.show);

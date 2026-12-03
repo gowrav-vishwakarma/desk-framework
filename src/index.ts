@@ -86,6 +86,7 @@ export { useDeskAutomationNode, deskAutomationEnabled } from './automation/regis
 export { trackDeskWork, beginDeskWork, waitDeskIdle } from './automation/busy';
 export { deskEvent } from './automation/events';
 export { applyDeskSet, captureDeskSet, diffDeskSet, mergeSets, deepMerge, substituteVars, invalidateDeskPref, onDeskPrefInvalidate } from './automation/sets';
+export * from './automation/agent';
 export type {
   DeskAutomationHost,
   DeskNodeKind,

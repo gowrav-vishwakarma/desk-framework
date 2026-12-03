@@ -1,3 +1,4 @@
+import { agentCommitRefusal, isCommitAction } from '../automation/agent/gate';
 import type { DeskBox, DeskDir, DeskJumpStop } from '../focus/jump';
 import { commitEditorsBefore } from '../form/openEditors';
 
@@ -164,7 +165,8 @@ export function addDeskFields(layer: DeskLayer, fields: DeskFocusField[]): () =>
  * First handler for any of the action ids, walking from the top layer down.
  * Below a modal layer only handlers marked `always` still run.
  */
-export function resolveLayerHandler(layers: readonly DeskLayer[], actionIds: readonly string[]): DeskKeyHandler | null {
+/** The handler a key's actions reach, and which action it answers. */
+export function resolveLayerAction(layers: readonly DeskLayer[], actionIds: readonly string[]): { id: string; handler: DeskKeyHandler } | null {
   let blocked = false;
   for (let index = layers.length - 1; index >= 0; index -= 1) {
     const layer = layers[index];
@@ -173,7 +175,7 @@ export function resolveLayerHandler(layers: readonly DeskLayer[], actionIds: rea
       const handlers = layer.handlers.get(id) ?? [];
       for (let at = handlers.length - 1; at >= 0; at -= 1) {
         const handler = handlers[at]!;
-        if ((!blocked || handler.always) && handler.when?.() !== false) return handler;
+        if ((!blocked || handler.always) && handler.when?.() !== false) return { id, handler };
       }
     }
     if (layer.modal) blocked = true;
@@ -181,10 +183,16 @@ export function resolveLayerHandler(layers: readonly DeskLayer[], actionIds: rea
   return null;
 }
 
+export function resolveLayerHandler(layers: readonly DeskLayer[], actionIds: readonly string[]): DeskKeyHandler | null {
+  return resolveLayerAction(layers, actionIds)?.handler ?? null;
+}
+
 /** Run an action through the same stack a key press uses. Used by toolbar buttons. */
 export function runDeskAction(actionId: string): boolean {
   const handler = resolveLayerHandler(stack, [actionId]);
   if (!handler) return false;
+  // An AI agent never commits for the user (`automation/agent/gate.ts`).
+  if (isCommitAction(actionId) && agentCommitRefusal(actionId)) return false;
   commitEditorsBefore([actionId]);
   handler.run();
   return true;

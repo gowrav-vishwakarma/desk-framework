@@ -220,6 +220,8 @@ export interface DeskColumn<T extends Record<string, unknown> = Record<string, u
   align?: DeskAlign;
   type?: DeskEditorKind;
   format?: (value: unknown, row: T) => string;
+  /** What a blank cell shows (`open` for an end date not set); a value shows as the column's type shows it. */
+  emptyText?: string;
   summary?: DeskSummary;
   editor?: DeskEditorKind;
   readonly?: boolean | ((row: T) => boolean);

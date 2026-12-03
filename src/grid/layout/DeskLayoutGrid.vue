@@ -8,8 +8,8 @@
     mode="list"
     show-filter
     :storage-key="layouts.gridStorageKey.value"
-    :columns="layouts.columns.value"
-    v-bind="gridPaging"
+    :columns="pickColumn ? [pickColumn, ...layouts.columns.value] : layouts.columns.value"
+    v-bind="picked === undefined ? gridPaging : { ...gridPaging, picked }"
     :sort-column="layouts.sortColumn.value"
     :sort-descending="layouts.sortDescending.value"
     :filter-values="layouts.filterValues.value"
@@ -21,6 +21,7 @@
     @sort="layouts.onSort"
     @action="emit('action', $event)"
     @update:hidden="layouts.onHidden"
+    @update:picked="picked = $event"
     @layout="designer.onCommand"
   />
   <DeskGridDesigner
@@ -48,7 +49,7 @@ import DeskGridLayoutTabs from './DeskGridLayoutTabs.vue';
 import DeskGridLayoutNote from './DeskGridLayoutNote.vue';
 import type { useDeskGridDesigner } from './useDeskGridDesigner';
 import type { DeskGridLayoutsApi } from './useDeskGridLayouts';
-import type { DeskGridApi, DeskGridRow, DeskRowAction } from '../types';
+import type { DeskColumn, DeskGridApi, DeskGridRow, DeskRowAction } from '../types';
 import type { DeskGridPagingBind } from '../pageSize';
 
 defineProps<{
@@ -56,9 +57,13 @@ defineProps<{
   designer: ReturnType<typeof useDeskGridDesigner>;
   gridPaging: DeskGridPagingBind;
   rowActions: (row: DeskGridRow) => DeskRowAction[];
+  /** A pick column (`pick: true`) drawn before the layout's columns: the list's rows can be picked for an action. */
+  pickColumn?: DeskColumn | null;
 }>();
 
 const rows = defineModel<DeskGridRow[]>('rows', { required: true });
+/** Picked row ids, as `DeskGrid`'s `v-model:picked` (kept across pages); left unbound, the grid keeps no picks list. */
+const picked = defineModel<Array<string | number>>('picked');
 
 const emit = defineEmits<{
   open: [row: DeskGridRow];

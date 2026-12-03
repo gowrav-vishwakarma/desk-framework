@@ -314,6 +314,7 @@ export async function deskClickCell(page: DeskUserPage, grid: string, row: numbe
 /**
  * Type into a grid cell's lookup as a person does and pick the row showing `text`: click the cell (row index, column
  * id), type (the first key opens the editor), wait for the list, move down to the row that shows `text`, Enter. Throws when the list has no such row.
+ * `exact`: only a row showing `text` as whole words ("SMEs" never picks "MSMEs"); by default a row containing it.
  */
 export async function deskPickInCell(
   page: DeskUserPage,
@@ -324,6 +325,7 @@ export async function deskPickInCell(
   text: string,
   timeoutMs = 8000,
   pickKey = 'Enter',
+  exact = false,
 ): Promise<void> {
   const cell = page.locator(deskLocators.node(grid)).first().locator(deskLocators.gridCell(row, column)).first();
   const wanted = text.toLowerCase();
@@ -340,7 +342,7 @@ export async function deskPickInCell(
     await deskClickCell(page, grid, row, column);
     // Typing on the cell opens its editor with the first key, as for a person; the rest follows the focus.
     await cell.pressSequentially(text, { delay: 20 });
-    if (!(await pickWhenAnswered(page, client, wanted, timeoutMs, pickKey))) break;
+    if (!(await pickWhenAnswered(page, client, wanted, timeoutMs, pickKey, exact))) break;
     if (multiple) return;
     // A single pick changes the cell's value: a key that came while the list was searching is not taken (on a slow
     // machine), the value stays as it was, and the pick is made again from a clean cell.
@@ -356,7 +358,8 @@ export async function deskPickInCell(
  * as local rows, is read after a short wait), then move the highlight to the row showing it and pick. False when no row
  * showed it before the deadline.
  */
-async function pickWhenAnswered(page: DeskUserPage, client: DeskClient, wanted: string, timeoutMs: number, pickKey: string): Promise<boolean> {
+async function pickWhenAnswered(page: DeskUserPage, client: DeskClient, wanted: string, timeoutMs: number, pickKey: string, exact = false): Promise<boolean> {
+  const shows = (shown: string): boolean => (exact ? showsWords(shown, wanted) : shown.includes(wanted));
   const deadline = Date.now() + timeoutMs;
   const answeredBy = Date.now() + Math.min(3000, timeoutMs);
   const list = page.locator(deskLocators.lookupList).first();
@@ -368,7 +371,7 @@ async function pickWhenAnswered(page: DeskUserPage, client: DeskClient, wanted: 
     const active = page.locator(deskLocators.lookupActive).first();
     if (answered && (await active.count())) {
       const shown = (await active.innerText()).replace(/\s+/g, ' ').trim().toLowerCase();
-      if (shown.includes(wanted) && !shown.includes('searching')) {
+      if (shows(shown) && !shown.includes('searching')) {
         await page.keyboard.press(pickKey);
         await client.waitIdle();
         return true;
@@ -381,6 +384,12 @@ async function pickWhenAnswered(page: DeskUserPage, client: DeskClient, wanted: 
     await new Promise((resolve) => setTimeout(resolve, 100));
   }
   return false;
+}
+
+/** Whether `shown` holds `wanted` as whole words (both lower case): "smes" in "smes 4800", not in "msmes 12000". */
+export function showsWords(shown: string, wanted: string): boolean {
+  const escaped = wanted.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return new RegExp(`(^|[\\s,;:|/()-])${escaped}($|[\\s,;:|/()-])`).test(shown);
 }
 
 /**

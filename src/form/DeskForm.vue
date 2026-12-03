@@ -27,6 +27,7 @@ import { useDeskDirty } from './leaveGuard';
 import { deskHost } from '../host';
 import { useDeskAutomationNode } from '../automation/registry';
 import { deskEvent } from '../automation/events';
+import { agentCommitRefusal } from '../automation/agent/gate';
 
 const props = withDefaults(
   defineProps<{
@@ -69,6 +70,8 @@ const emit = defineEmits<{ save: [] }>();
 
 /** A cell still being typed in (no Enter yet) counts as entered. */
 function onSubmit(): void {
+  // An AI agent never saves for the user (`automation/agent/gate.ts`).
+  if (agentCommitRefusal('save the form')) return;
   commitOpenEditors();
   emit('save');
 }
@@ -191,7 +194,7 @@ useDeskAutomationNode({
   }),
   brief: () => ({ dirty: tracker ? tracker.dirty.value : null, issue: shown.value[0]?.message ?? null }),
   ops: () => ({
-    save: { description: 'Save the form, as the Save key does', run: () => emit('save') },
+    save: { description: 'Save the form, as the Save key does', commits: true, run: () => agentCommitRefusal('save the form') ?? emit('save') },
     ...(tracker
       ? { isDirty: { description: 'Is one top-level key dirty', args: { key: { type: 'string' } }, run: (args: Record<string, unknown>) => tracker.isDirty(String(args.key)) } }
       : {}),

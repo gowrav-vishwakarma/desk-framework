@@ -71,6 +71,30 @@ A call returns `{ ok: false, error, reason }` when it cannot do what was asked. 
 
 **Readouts.** Figures a page shows that are not fields (a footer's totals, a running balance) are read, not filled: the page passes `DeskForm :readout` (a function returning a plain object), merged into the form node's `read()`. Ankpal's voucher form gives `footer`: `taxable`, `tax`, `roundOff`, `grandTotal`, `payable` (null when that line is not on screen) and `lines` (each footer line by id).
 
+## AI agents (`automation/agent`): the AI never commits
+
+An AI agent (an AI app in a panel's iframe, or a chat the page streams itself) works the open page through **client
+tools**: named as the AI side declares them, run here. The framework gives the page tools (`desk_snapshot`,
+`desk_describe`, `desk_read`, `desk_rows`, `desk_fields`, `desk_targets`, `desk_wait_idle`, `desk_audit`, `desk_events`,
+`desk_navigate`, `desk_act`, `desk_fill`, `desk_fill_form`, `desk_press`, `desk_type`: calls into `window.__desk`); an
+app adds its own (`deskAgentRuntime().register([...])`), a page adds tools while it is open (`useDeskAgentTools`).
+
+- **Never a commit.** An agent may read, navigate and fill; it never saves, posts, cancels, confirms, deletes or approves,
+  even after asking: the user presses the button. Every call runs as the agent (`runAsAgent`), and every commit is
+  refused while one runs, whatever led to it: an op marked `commits` (`desk_describe` shows the mark), the form's Save
+  (`DeskForm`), a sheet's save, a `DeskButton` marked `commits`, a commit key (Save, delete, the host's
+  `automation.commitActions`), a question's Yes (`answerDeskConfirm`), and **every write request** (`agentWriteRefusal`:
+  the host's HTTP client checks it before sending; reads that POST pass). A call that may change the page holds until the
+  page is idle, so what it set off is the agent's too. The agent gets `{ ok: false, reason: 'agent-commit', error }` and
+  tells the user what to press.
+- **Levels.** Each tool is `read`, `navigate` or `fill`; there is no commit level.
+- **A frame** (`connectAgentFrame` / `useDeskAgentFrame`): only that frame's window from the agent app's origin is heard.
+  It asks `hello?` and gets the handshake: protocol, driver version, the tools it may call now (the runtime's
+  `manifest`, narrowed by `allows`) and the session's credentials: **a token is never put in a frame's URL**. Then it
+  calls tools by name and gets each answer with the call's id (`AITALK_FRAME_MESSAGES`: aitalk's message names).
+- **Log.** `runtime.log()`: every call, its args, whether it worked and how long it took; `agent-call` and
+  `agent-refused` events.
+
 ## Public entry
 
 A new app imports only `@desk/framework` (`src/index.ts`). That import also loads the theme stylesheets. Ankpal pages keep the deep paths they already use (`@desk/framework/grid/...` once they import the package). A new host-facing symbol is added to `index.ts`. Form layout and spreadsheet export stay off that list until a host needs them. Pivot is on it as `PivotDesigner` and, for a page that shows a fixed pivot without the designer, `PivotTable` and `PivotChart`.
@@ -105,6 +129,7 @@ registerDeskTheme({ id, label, swatches }); // optional extra theme, CSS under :
 
 - `formatDeskDecimal(value, places)`: grouping from the host's `locale`, padded to `places`, and saved digits beyond it are kept up to 8 (`10.5` → `10.50`, `10.1256` → `10.1256`). `formatDeskNumber(value, 'qty' | 'money' | n)` reads the host's decimals.
 - A grid column with `decimals: 'qty' | 'money' | n` shows its number that way. The page footer sums in the column's places (money by default). Editors still open on the raw value, so focusing a cell does not rewrite it.
+- A column's `emptyText` is what a blank cell shows (`'open'` for an end date not set); a value still shows as the column's type and places show it. Prefer it to a `format` that only fills blanks, which skips the date and number formatting.
 - A currency column is `type: 'currency'` with the row's currency in `money` (values) or `moneyFrom` (row keys, such as `{ code: 'currency', rate: 'conversionRate' }`). Do not give it a `format`, which skips all of this.
 - A row in the company currency shows one plain amount. A row in another currency shows two lines. The company amount is `amount × rate`, rounded to money places; a missing or non-positive rate counts as 1. The document amount is the saved number. Each line carries its symbol, or the code when there is none.
 - Which line is on top is the **face**: `company` (default) or `document`. There is no per-person setting. A column sets it with `moneyView`: `{ face?: 'document', symbol?: 'auto' | 'always' | 'never', second?: false }`. `symbol: 'always'` adds the symbol to company rows too; `second: false` drops the second line.
@@ -114,6 +139,13 @@ The shell is `layout/DeskShell.vue` (`q-layout`). It is one viewport tall. The h
 `DeskMenuBar` draws a menu from `DeskMenuNode`. A node with `route` navigates. A node with `value` is picked instead: the bar emits `pick` and the host decides what to do. Enter picks a value. Right still opens that node's children. `checked` draws a tick. `icon` draws an icon before the label and `endIcon` one at the end of the row, as a mark (names in `menu/menuIcons.ts`, inline strokes in the text colour); rows of a submenu line up when any has an icon, and `hint` is the row's tooltip. `refused` shows a row the user cannot use yet, still opening its page (which says why): `permission` (denied colours, a padlock), `plan` (a tag) or `unavailable` (the app does not offer the page yet: muted, a clock; `DESK_MENU_REFUSAL_ICONS`). `up` opens the menus above the bar, which a footer menu needs. `open(index)` opens one top menu, for a shortcut.
 
 Enter and Tab move to the next field that is on screen and can be edited. A field that is hidden, read-only, or disabled is skipped. Shift+Tab skips those the same way, going back. A text input or textarea selects its value when it takes focus, so typing replaces it and Enter moves on.
+
+## Shell tint: which part of the app this is
+
+`<DeskShell tint="partner">` marks the shell (`data-desk-tint`) so a user always knows which part of the app they are
+in (an admin panel, a partner panel), in any theme. The app gives each tint two colours under
+`.desk-shell[data-desk-tint='<name>']`: `--desk-tint-accent` (a 3 px line under the top bar) and `--desk-tint-wash`
+(a faint wash over the page, use a low alpha). No tint: the shell looks as before.
 
 ## Shaping what is typed
 
@@ -323,7 +355,9 @@ Lower-level pieces, for a page that wires it differently: `freezeDeskFilter` / `
 
 A list page whose filter is the grid's own column boxes uses `DeskLayoutGrid`: the tabs, note,
 grid and designer in one, given `layouts`, `designer`, the paging bind (`DeskGridPagingBind`) and
-row actions. `catalogFromColumns(columns)` gives such a list a catalog from its columns.
+row actions. `catalogFromColumns(columns)` gives such a list a catalog from its columns. A list whose rows are picked
+for an action passes `pick-column` (a `pick: true` column, drawn before the layout's columns) and `v-model:picked`
+(see Picking rows).
 
 ## Focus is the framework's job
 

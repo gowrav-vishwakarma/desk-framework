@@ -61,6 +61,7 @@ export function catalogFromColumns(
       // A currency amount knows where its row's currency lives; a number keeps its decimals.
       if (index === 0 && column.moneyFrom && field.type === 'currency') field.moneyFrom = { ...column.moneyFrom };
       if (index === 0 && column.decimals !== undefined && field.type === 'number') field.decimals = column.decimals;
+      if (index === 0 && column.emptyText !== undefined) field.emptyText = column.emptyText;
       if (index === 0 && column.format) {
         field.format = column.id;
         const format = column.format;
