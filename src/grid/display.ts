@@ -21,6 +21,7 @@ export function cellText(column: DeskColumn, row: DeskGridRow): string {
   const raw = column.relation
     ? (row[column.relation.as] as Record<string, unknown> | undefined)?.[column.relation.field]
     : row[column.id];
+  if (column.emptyText !== undefined && (raw === null || raw === undefined || raw === '')) return column.emptyText;
   if (column.format) return column.format(raw, row);
   const money = currencyLines(column, row);
   if (money) return money.primary;
