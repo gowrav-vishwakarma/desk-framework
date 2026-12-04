@@ -2432,7 +2432,9 @@ body.desk-col-dragging {
 }
 
 /* Settings sheet and a line drawer share these cells: label, value, no column header. */
-.desk-settings-table {
+/* As wide as its box, never its longest text: `.desk-grid .systable` sizes other grids to their content, which would push
+   a long value (a version's notes) past a dialog's edge. Long values are cut with an ellipsis instead. */
+.desk-grid .systable.desk-settings-table {
   width: 100%;
   table-layout: fixed;
 }
