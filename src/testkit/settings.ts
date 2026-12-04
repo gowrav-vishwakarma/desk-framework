@@ -3,10 +3,16 @@ import type { DeskClient } from './client';
 /** One row of a settings sheet as the sheet reports it. */
 export interface DeskSettingsRowView {
   key: string;
+  label?: string;
   value: unknown;
   shown?: string;
   editor?: string;
   required?: boolean;
+  /** The cell cannot be changed now (a locked setting, such as a slot waiting for the one before). */
+  readonly?: boolean;
+  hint?: string;
+  /** A dropdown's choices, by label. */
+  options?: string[];
   issue?: string | null;
 }
 

@@ -1,6 +1,6 @@
 import type { DeskColumn, DeskGridRow, DeskLookupConfig, DeskSelectOption, DeskSummary } from './types';
 import { currencyLines, formatDeskNumber, placesFor, roundDeskDecimal } from '../currency/money';
-import { formatDeskDate, parseDeskDate } from '../date/deskDate';
+import { formatDeskDate, formatDeskMonth, parseDeskDate, parseDeskMonth } from '../date/deskDate';
 import { dateParseOptions, datePrefs, ensureDatePrefs } from '../date/datePrefs';
 import { blocksText } from './layout/compile';
 
@@ -26,6 +26,7 @@ export function cellText(column: DeskColumn, row: DeskGridRow): string {
   const money = currencyLines(column, row);
   if (money) return money.primary;
   if (column.decimals !== undefined) return formatDeskNumber(raw, column.decimals);
+  if ((column.type === 'month' || column.editor === 'month') && typeof raw === 'string') return formatDeskMonth(raw);
   if ((column.type === 'date' || column.editor === 'date') && typeof raw === 'string') {
     ensureDatePrefs();
     return formatDeskDate(raw, datePrefs.value.show);
@@ -53,6 +54,7 @@ export function editorText(column: DeskColumn, row: DeskGridRow): string {
   if (!column.editor) return cellText(column, row);
   const raw = row[column.id];
   if ((column.editor === 'date' || column.type === 'date') && typeof raw === 'string') return raw;
+  if ((column.editor === 'month' || column.type === 'month') && typeof raw === 'string') return formatDeskMonth(raw);
   if (typeof raw === 'number') return Number.isFinite(raw) ? String(raw) : '';
   if (typeof raw === 'string') return raw;
   // A lookup whose stored face is empty still opens on the formatted value (batch on `batch`).
@@ -143,6 +145,11 @@ export function parseEditorValue(kind: string | undefined, text: string): unknow
     return Number.isFinite(value) ? value : text;
   }
   if (kind === 'check') return text === 'Yes' || text === 'Y' || text === '1' || text.toLowerCase() === 'true';
+  if (kind === 'month') {
+    const trimmed = text.trim();
+    if (trimmed === '') return null;
+    return parseDeskMonth(trimmed) ?? trimmed;
+  }
   if (kind === 'date') {
     const trimmed = text.trim();
     if (trimmed === '') return null;

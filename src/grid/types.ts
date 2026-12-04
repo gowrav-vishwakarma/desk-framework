@@ -6,7 +6,8 @@ import type { DeskPageSaved } from '../page/pageContext';
 
 export type DeskGridMode = 'entry' | 'list' | 'report';
 export type DeskAlign = 'left' | 'right' | 'center';
-export type DeskEditorKind = 'text' | 'number' | 'date' | 'select' | 'lookup' | 'check' | 'currency';
+/** `month`: a month and year (`Mar 2027`), stored as the 1st of the month (`YYYY-MM-01`). */
+export type DeskEditorKind = 'text' | 'number' | 'date' | 'month' | 'select' | 'lookup' | 'check' | 'currency';
 export type DeskSummary = 'sum' | 'avg' | 'count' | 'min' | 'max';
 /** Colour of a total or a figure: green, blue, yellow, orange, red. */
 export type DeskTone = 'success' | 'info' | 'warning' | 'alert' | 'danger';

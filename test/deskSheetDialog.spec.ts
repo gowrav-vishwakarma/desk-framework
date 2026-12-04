@@ -4,6 +4,7 @@ import { flushPromises, mount } from '@vue/test-utils';
 import DeskSettingsGrid from '../src/grid/DeskSettingsGrid.vue';
 import DeskSheetDialog from '../src/form/DeskSheetDialog.vue';
 import { sectionRows } from '../src/grid/settings';
+import type { DeskSettingsRowView } from '../src/testkit/settings';
 
 describe('sheet dialog', () => {
   it('Enter on the last cell focuses Save, and Save emits save', async () => {
@@ -149,6 +150,85 @@ describe('settings sheet number places', () => {
     expect(wrapper.get('[data-setting="plain"]').text()).toContain('1250.5');
     expect(wrapper.get('[data-setting="plain"]').text()).not.toContain('1250.50');
     expect(wrapper.get('[data-setting="none"]').text().trim()).toBe('');
+    wrapper.unmount();
+  });
+});
+
+describe('settings sheet month rows', () => {
+  async function typeInto(wrapper: ReturnType<typeof mount>, typed: string): Promise<HTMLInputElement> {
+    const grid = wrapper.element.querySelector('.table-content') ?? wrapper.element;
+    grid.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    await nextTick();
+    const input = wrapper.element.querySelector('[data-setting="expiry"] input');
+    if (!(input instanceof HTMLInputElement)) throw new Error('editor missing');
+    const opened = input.value;
+    input.value = typed;
+    input.dispatchEvent(new Event('input'));
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    await flushPromises();
+    input.dataset.opened = opened;
+    return input;
+  }
+
+  function mountMonth(value: string) {
+    const changes: Array<[string, unknown]> = [];
+    const state = reactive<Record<string, unknown>>({ expiry: value });
+    const wrapper = mount(DeskSettingsGrid, {
+      attachTo: document.body,
+      props: {
+        rows: sectionRows('s', 'Section', [{ key: 'expiry', label: 'Expiry', editor: 'month' }]),
+        read: (key: string) => state[key],
+        onChange: (key: string, next: unknown) => {
+          changes.push([key, next]);
+          state[key] = next;
+        },
+      },
+    });
+    return { wrapper, changes, state };
+  }
+
+  it('shows a stored month as `Mar 2027`, opens with that face, and keeps a typed `3/28` as the 1st of the month', async () => {
+    const { wrapper, changes } = mountMonth('2027-03-01');
+    expect(wrapper.get('[data-setting="expiry"]').text()).toContain('Mar 2027');
+    const input = await typeInto(wrapper, '3/28');
+    expect(input.dataset.opened).toBe('Mar 2027');
+    expect(changes).toEqual([['expiry', '2028-03-01']]);
+    await nextTick();
+    expect(wrapper.get('[data-setting="expiry"]').text()).toContain('Mar 2028');
+    wrapper.unmount();
+  });
+
+  it('text that is not a month changes nothing; emptied, it is cleared to null', async () => {
+    const { wrapper, changes } = mountMonth('2027-03-01');
+    await typeInto(wrapper, '13/2027');
+    expect(changes).toEqual([]);
+    await typeInto(wrapper, '');
+    expect(changes).toEqual([['expiry', null]]);
+    wrapper.unmount();
+  });
+});
+
+describe('settings sheet automation rows', () => {
+  it('each row reports what the testkit row view declares: label, editor, value, shown, required, readonly, hint, options, issue', async () => {
+    const { configureDesk } = await import('../src/host');
+    const { liveDeskNodes } = await import('../src/automation/registry');
+    configureDesk({ presets: {}, presetLabels: [], defaultPreset: '', label: (id) => id, automation: { enabled: () => true } as never });
+    const wrapper = mount(DeskSettingsGrid, {
+      attachTo: document.body,
+      props: {
+        rows: sectionRows('s', 'Section', [
+          { key: 'on', label: 'On', editor: 'check' },
+          { key: 'kind', label: 'Kind', editor: 'select', readonly: true, hint: 'locked', options: [{ label: 'A', value: 'a' }] },
+        ]),
+        read: (key: string) => (key === 'on' ? true : 'a'),
+      },
+    });
+    await nextTick();
+    const sheet = liveDeskNodes().find((node) => node.kind === 'settings');
+    const rows = (sheet?.spec.read?.({} as never) as { rows: DeskSettingsRowView[] }).rows;
+    const byKey = Object.fromEntries(rows.map((row) => [row.key, row]));
+    expect(byKey.on).toMatchObject({ label: 'On', editor: 'check', value: true, readonly: false, required: false });
+    expect(byKey.kind).toMatchObject({ label: 'Kind', editor: 'select', value: 'a', readonly: true, hint: 'locked', options: ['A'] });
     wrapper.unmount();
   });
 });
