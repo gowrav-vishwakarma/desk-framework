@@ -403,8 +403,6 @@ const props = withDefaults(
     showFilter?: boolean;
     /** Prev / page / next, including an entry grid that pages its rows. */
     showPager?: boolean;
-    /** Report mode: Enter emits `open` for the row (a statement line opening its document), as a list does. */
-    openOnEnter?: boolean;
     /** Extra class for a body row, for example a band shared by one document's lines. */
     rowClass?: (row: DeskGridRow) => string;
     /** A lighter cell frame and no fill handle, for a read-only report that moves by cell. */
@@ -2468,7 +2466,6 @@ function keyState() {
     newRowAt: props.newRowAt,
     tabFlow: props.tabFlow,
     dropdown: dropdownCell(),
-    openOnEnter: props.openOnEnter === true,
     ...(pickColumn.value ? { pick: { onColumn: activeColumn.value?.id === pickColumn.value.id, anywhere: pickAnywhere.value } } : {}),
     ...(showPagerLinks.value && pageCount > 1
       ? { pagination: { page: props.page ?? 1, pageCount, loading: props.loading } }

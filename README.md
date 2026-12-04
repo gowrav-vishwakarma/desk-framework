@@ -462,8 +462,6 @@ editing; no filter row unless `showFilter`) or `mode="list"` (the same with sort
 `displayOnly` is a plain table with no cursor or focus. In an entry grid, `readonly` on a column (or a function of the
 row) locks just that column. A grid that only picks rows is a `report` / `list` grid with a pick column, never an
 entry grid made read-only column by column.
-A report whose rows lead somewhere (an account to its statement, a statement line to its document) sets `openOnEnter`:
-Enter emits `open` for the row, as in a list.
 
 ## One key, several handlers on a page
 
