@@ -43,6 +43,8 @@ export interface GridKeyState {
   numberGateEmpty?: boolean;
   /** The grid has a pick column (`pick.ts`): on it now, and whether Space picks from any cell. */
   pick?: { onColumn: boolean; anywhere: boolean };
+  /** Report mode: Enter opens the row (as in a list), for a report whose rows lead somewhere. */
+  openOnEnter?: boolean;
 }
 
 export type DeskNewRowAt = 'end' | 'start';
@@ -257,7 +259,7 @@ export function resolveGridKey(input: GridKeyInput, state: GridKeyState): GridKe
   if (input.key === 'Enter') {
     // Ctrl+Enter is the section jump. Alt+Enter (and the other presets' Edit keys) belong to the page.
     if (state.mode === 'list' && (mod(input) || input.alt)) return { type: 'none' };
-    if (state.mode === 'list' && !state.editing && !input.shift) {
+    if ((state.mode === 'list' || (state.mode === 'report' && state.openOnEnter)) && !state.editing && !input.shift) {
       return { type: 'openRecord' };
     }
     if (!state.editing && !input.shift && state.dropdown && state.mode === 'entry') {
