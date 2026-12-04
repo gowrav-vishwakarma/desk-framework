@@ -517,6 +517,9 @@ export async function deskEnterRow(
   },
 ): Promise<number> {
   const rowsNow = async () => (await client.read<DeskGridView>(grid, { offset: 0, limit: 500 })).rows ?? [];
+  // A grid inside a dialog (a bill opened over its list) has that dialog on top already: only a dialog opened after it
+  // is one the line's cell opened.
+  const host = (await client.describe('top')).path;
   const blank = (await rowsNow()).find((row) => String(row.cells?.[options.blankColumn]?.value ?? '') === '');
   if (!blank || typeof blank.index !== 'number') throw new Error(`${grid} has no blank row (empty ${options.blankColumn}) to enter a line in`);
   let index = blank.index;
@@ -529,7 +532,7 @@ export async function deskEnterRow(
     if (view.dialog && view.when !== 'never') await untilDialog(client, 1500);
     for (let answered = 0; answered < 4; answered += 1) {
       const top = await client.describe('top');
-      if (top.kind !== 'dialog') break;
+      if (top.kind !== 'dialog' || top.path === host) break;
       if (!options.onDialog) throw new Error(`${grid} ${column} opened ${top.path}; pass onDialog to answer it`);
       await options.onDialog(top.path, column);
       await client.waitIdle();
