@@ -371,8 +371,9 @@ function middleEllipsis(text: string): string {
   return `${text.slice(0, head)}…${text.slice(text.length - (keep - head))}`;
 }
 
+/** An editable value is cut in the middle (its editor keeps one line); a read-only one is shown whole and wraps. */
 function shown(setting: DeskSetting): string {
-  return middleEllipsis(fullText(setting));
+  return setting.readonly ? fullText(setting) : middleEllipsis(fullText(setting));
 }
 
 /** The same right-hand mark an editable grid cell shows: search for a lookup, chevron for a dropdown. */

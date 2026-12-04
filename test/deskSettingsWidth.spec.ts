@@ -11,4 +11,10 @@ describe('a settings grid fits its box (a version form in a dialog was cut off a
     expect(block('.desk-grid .systable.desk-settings-table')).toMatch(/width:\s*100%/);
     expect(block('.desk-grid .systable.desk-settings-table')).toMatch(/table-layout:\s*fixed/);
   });
+
+  it('a read-only value wraps (white-space normal, its row grows), as the label column does', () => {
+    expect(block('.desk-grid .systable td.desk-settings-value.desk-set-readonly')).toMatch(/white-space:\s*normal/);
+    expect(block('.desk-grid .systable td.desk-settings-value.desk-set-readonly')).toMatch(/height:\s*auto/);
+    expect(block('.desk-grid .systable td.desk-settings-value.desk-set-readonly .desk-cell-value')).toMatch(/white-space:\s*normal/);
+  });
 });

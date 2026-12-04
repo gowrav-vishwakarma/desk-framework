@@ -2471,6 +2471,18 @@ body.desk-col-dragging {
   color: var(--desk-muted, #6c757d);
   cursor: default;
 }
+/* A read-only value is text, as a label is: a long one wraps onto more lines rather than being cut (an editable cell
+   keeps one line for its editor). */
+.desk-grid .systable td.desk-settings-value.desk-set-readonly {
+  height: auto;
+  white-space: normal;
+  line-height: 1.35;
+  vertical-align: top;
+}
+.desk-grid .systable td.desk-settings-value.desk-set-readonly .desk-cell-value {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
 .desk-grid .systable td.desk-settings-value.desk-tone-ok .desk-cell-value {
   color: #2e7d32;
   font-weight: 600;

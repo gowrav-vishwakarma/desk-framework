@@ -110,6 +110,25 @@ describe('settings sheet long values', () => {
     expect(cell.attributes('title')).toBe(long);
     wrapper.unmount();
   });
+
+  it('a read-only value is shown whole (it wraps onto more lines), an editable one beside it still cut; the cell is marked read-only', async () => {
+    const long = `stock (buy and resell), below %: 5, above %: 5, if outside the range: refuse — its partner type`;
+    const wrapper = mount(DeskSettingsGrid, {
+      attachTo: document.body,
+      props: {
+        rows: sectionRows('s', 'Section', [
+          { key: 'shown', label: 'Price to the downline', editor: 'text', readonly: true },
+          { key: 'typed', label: 'Notes', editor: 'text' },
+        ]),
+        read: () => long,
+      },
+    });
+    await nextTick();
+    expect(wrapper.get('[data-setting="shown"]').text()).toBe(long);
+    expect(wrapper.get('[data-setting="shown"]').classes()).toContain('desk-set-readonly');
+    expect(wrapper.get('[data-setting="typed"]').text()).toContain('…');
+    wrapper.unmount();
+  });
 });
 
 describe('settings sheet number places', () => {
