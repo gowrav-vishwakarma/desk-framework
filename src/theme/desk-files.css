@@ -1,5 +1,16 @@
 /* File fields, thumbnails and the file viewer (src/files). */
 
+/* The input a pick opens the system picker from: in the page while the picker is open, never seen. */
+.desk-file-picker {
+  position: fixed;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  opacity: 0;
+  pointer-events: none;
+}
+
 .desk-file-thumb {
   display: inline-flex;
   align-items: center;

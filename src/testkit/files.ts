@@ -2,27 +2,23 @@ import type { DeskLocator } from './types';
 
 /** The file chooser a page opens; a Playwright `FileChooser` fits. */
 export interface DeskFileChooser {
-  setFiles(files: string | string[] | { name: string; mimeType: string; buffer: unknown } | Array<{ name: string; mimeType: string; buffer: unknown }>): Promise<void>;
-}
-
-/** A page that reports file choosers; a Playwright `Page` fits. */
-export interface DeskFileChooserPage {
-  waitForEvent(event: 'filechooser', options?: { timeout?: number }): Promise<DeskFileChooser>;
+  setFiles(files: string | readonly string[] | { name: string; mimeType: string; buffer: unknown } | ReadonlyArray<{ name: string; mimeType: string; buffer: unknown }>): Promise<void>;
 }
 
 /**
- * Picks files as a person does: runs `open` (a key press or a click that opens the picker, such as
- * `field.press('Control+Enter')`, Enter on a settings cell, or a click on the field's Choose file), answers the
- * browser's chooser with `files` (paths, or `{ name, mimeType, buffer }`), and waits until the field's uploads end.
+ * Picks files as a person does. `chooser` is the page's wait for its file chooser, made before the picker opens
+ * (`page.waitForEvent('filechooser')`); `open` is the key press or click that opens it (Enter or a click on a settings
+ * file cell, `field.press('Control+Enter')`, the field's Choose file); the chooser then takes `files` (paths, or
+ * `{ name, mimeType, buffer }`). Given the `field`, it waits until the field's uploads end.
  * The framework opens the picker from a detached input, so there is no input in the page to fill.
  */
 export async function deskPickFile(
-  page: DeskFileChooserPage,
+  chooser: Promise<DeskFileChooser>,
   open: () => Promise<void>,
   files: Parameters<DeskFileChooser['setFiles']>[0],
   field?: DeskLocator,
 ): Promise<void> {
-  const [chooser] = await Promise.all([page.waitForEvent('filechooser'), open()]);
-  await chooser.setFiles(files);
+  const [shown] = await Promise.all([chooser, open()]);
+  await shown.setFiles(files);
   if (field) await field.locator('.is-uploading').first().waitFor({ state: 'detached' });
 }

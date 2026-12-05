@@ -66,7 +66,7 @@ describe('split grid new row', () => {
 
   it('Enter on the last cell adds an empty row; Enter on its empty quantity moves to OK', async () => {
     vi.stubGlobal('ResizeObserver', ResizeObserverStub);
-    const rows = ref<Row[]>([{ ...filled, attributes: filled.attributes?.map((attr) => ({ ...attr })) }]);
+    const rows = ref<Row[]>([structuredClone(filled)]);
     const Harness = defineComponent({
       components: { DeskSplitDialog },
       setup() {

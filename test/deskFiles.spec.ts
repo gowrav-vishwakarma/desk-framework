@@ -20,10 +20,14 @@ import type { DeskFileHost } from '../src/files/fileHost';
 const plainHost = { presets: {}, presetLabels: [], defaultPreset: '', label: (id: string) => id };
 const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
 
+/** Whether each picker's input was in the page when it asked for the picker. */
+const inPageAtPick: boolean[] = [];
+
 /** The system picker answers `files` when an input asks for it (the person picked them). */
 function pickerAnswers(files: File[]) {
   return vi.spyOn(HTMLInputElement.prototype, 'click').mockImplementation(function (this: HTMLInputElement) {
     if (this.type !== 'file') return;
+    inPageAtPick.push(this.isConnected);
     Object.defineProperty(this, 'files', { value: files, configurable: true });
     this.dispatchEvent(new Event('change'));
   });
@@ -39,6 +43,7 @@ function uploadHost(): DeskFileHost & { upload: ReturnType<typeof vi.fn> } {
 beforeEach(() => configureDesk(plainHost));
 afterEach(() => {
   vi.restoreAllMocks();
+  inPageAtPick.length = 0;
   forgetDeskFileLinks();
 });
 
@@ -95,8 +100,11 @@ describe('a file setting in the settings grid', () => {
   const rows = sectionRows('s', 'Import', [{ key: 'file', label: 'File', editor: 'file', file: { accept: '.xlsx' } }]);
 
   async function openCell(wrapper: ReturnType<typeof mount>) {
-    // The only cell is the current one from the start, and a click on the current cell opens it.
-    await wrapper.get('[data-setting="file"]').trigger('mousedown', { button: 0 });
+    const cell = wrapper.get('[data-setting="file"]');
+    // A mousedown alone opens nothing (browsers refuse a picker from it); the click opens it, the first one.
+    await cell.trigger('mousedown', { button: 0 });
+    expect(HTMLInputElement.prototype.click).not.toHaveBeenCalled();
+    await cell.trigger('click', { button: 0 });
     await flush();
   }
 
@@ -108,6 +116,9 @@ describe('a file setting in the settings grid', () => {
     expect(click).toHaveBeenCalledTimes(1);
     expect(wrapper.emitted('change')).toEqual([['file', sheet]]);
     expect(wrapper.find('input[type="file"]').exists()).toBe(false);
+    // The picker's input was in the page while it was open (Safari opens none outside it), and is gone after.
+    expect(inPageAtPick).toEqual([true]);
+    expect(document.querySelector('.desk-file-picker')).toBeNull();
     wrapper.unmount();
   });
 
@@ -119,7 +130,7 @@ describe('a file setting in the settings grid', () => {
       attachTo: document.body,
       props: { rows: sectionRows('s', 'Company', [{ key: 'logo', label: 'Logo', editor: 'file', file: { accept: 'image/*' } }]), read: () => null },
     });
-    await wrapper.get('[data-setting="logo"]').trigger('mousedown', { button: 0 });
+    await wrapper.get('[data-setting="logo"]').trigger('click', { button: 0 });
     await flush();
     await flush();
     expect(files.upload).toHaveBeenCalledTimes(1);
@@ -134,7 +145,7 @@ describe('a file setting in the settings grid', () => {
       attachTo: document.body,
       props: { rows: sectionRows('s', 'Company', [{ key: 'logo', label: 'Logo', editor: 'file', file: { accept: 'image/*' } }]), read: () => null },
     });
-    await wrapper.get('[data-setting="logo"]').trigger('mousedown', { button: 0 });
+    await wrapper.get('[data-setting="logo"]').trigger('click', { button: 0 });
     await flush();
     await flush();
     expect(wrapper.emitted('change')).toBeUndefined();

@@ -51,6 +51,7 @@
                     :data-setting="setting.key"
                     :title="valueTitle(setting)"
                     @mousedown="onCell($event, setting)"
+                    @click="onFileCellClick($event, setting)"
                     @contextmenu="onChipsMenu($event, setting)"
                   >
                     <DeskLookupBox
@@ -630,7 +631,16 @@ function onCell(event: MouseEvent, setting: DeskSetting): void {
   const already = current.value === setting.key;
   current.value = setting.key;
   scroller.value?.focus();
+  // A file cell has no editor to keep a first click for: its click (below) opens the picker at once.
+  if (setting.editor === 'file') return;
   if (already && editingKey.value !== setting.key) startEdit();
+}
+
+/** A click on a file cell opens the picker: browsers show one only from a click or a key, never from a mousedown. */
+function onFileCellClick(event: MouseEvent, setting: DeskSetting): void {
+  if (event.button !== 0 || setting.editor !== 'file' || setting.readonly) return;
+  current.value = setting.key;
+  startEdit();
 }
 
 function onBlur(event: FocusEvent): void {
