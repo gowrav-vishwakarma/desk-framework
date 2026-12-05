@@ -58,6 +58,8 @@ list of either (`deskFilesOf` reads all of them, and comma-joined paths).
 - `DeskField kind="file"` (`v-model:files`, `file: { accept, maxSize, multiple, maxFiles }`) and `DeskFileBox`: Ctrl+Enter
   (`grid-cell-dialog`) picks, `file-view` (Space) opens the viewer, `file-remove` (Delete) takes the current file out,
   paste and drop add files; Enter and Tab move on as on every field.
+- `DeskFileBox layout="gallery"` shows large tiles; `reorder` lets `file-move-back` / `file-move-on` (Alt+Left / Alt+Right)
+  move the current file, `first-label` marks the first one (a product's cover image).
 - Settings grid `editor: 'file'` (`file: { accept, maxSize, multiple, upload }`): Enter or a click picks, Space views,
   Delete clears. `upload: false` keeps the picked `File` for a page that reads it in the browser (an import sheet).
 - `DeskFilePreview` (read only, `zoom: 'dialog' | 'tab' | 'none'`), `DeskFileThumb`, `DeskFileViewer` (+ / - / wheel

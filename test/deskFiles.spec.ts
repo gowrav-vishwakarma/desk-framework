@@ -190,6 +190,50 @@ describe('the file field', () => {
     wrapper.unmount();
   });
 
+  it('a gallery orders its files: Alt+Left / Alt+Right move the current one (keys claimed), the first carries its label', async () => {
+    const wrapper = mount(DeskFileBox, {
+      attachTo: document.body,
+      props: {
+        modelValue: [{ path: 'a.png' }, { path: 'b.png' }, { path: 'c.png' }],
+        fieldId: 'images',
+        multiple: true,
+        layout: 'gallery' as const,
+        reorder: true,
+        firstLabel: 'Cover',
+        'onUpdate:modelValue': (value: unknown) => wrapper.setProps({ modelValue: value as never }),
+      },
+    });
+    const box = wrapper.get('[data-desk-field="images"]');
+    expect(box.classes()).toContain('is-gallery');
+    const paths = () => deskFilesOf(wrapper.props('modelValue')).map((file) => file.path);
+    await box.trigger('keydown', { key: 'ArrowRight' });
+    await box.trigger('keydown', { key: 'ArrowRight' });
+    const back = new KeyboardEvent('keydown', { key: 'ArrowLeft', altKey: true, bubbles: true, cancelable: true });
+    box.element.dispatchEvent(back);
+    await nextTick();
+    expect(back.defaultPrevented).toBe(true);
+    expect(paths()).toEqual(['a.png', 'c.png', 'b.png']);
+    box.element.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', altKey: true, bubbles: true, cancelable: true }));
+    await nextTick();
+    expect(paths()).toEqual(['c.png', 'a.png', 'b.png']);
+    // At the front it stays; the current tile is the moved one, and only the first tile carries the label.
+    box.element.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', altKey: true, bubbles: true, cancelable: true }));
+    await nextTick();
+    expect(paths()).toEqual(['c.png', 'a.png', 'b.png']);
+    expect(wrapper.findAll('.desk-file-box-item')[0]!.classes()).toContain('is-current');
+    expect(wrapper.findAll('.desk-file-box-first').map((badge) => badge.text())).toEqual(['Cover']);
+    wrapper.unmount();
+  });
+
+  it('a field without reorder leaves Alt+Left to the page', async () => {
+    const wrapper = mount(DeskFileBox, { attachTo: document.body, props: { modelValue: [{ path: 'a.png' }, { path: 'b.png' }], fieldId: 'docs', multiple: true } });
+    const back = new KeyboardEvent('keydown', { key: 'ArrowLeft', altKey: true, bubbles: true, cancelable: true });
+    wrapper.get('[data-desk-field="docs"]').element.dispatchEvent(back);
+    expect(back.defaultPrevented).toBe(false);
+    expect(wrapper.emitted('update:modelValue')).toBeUndefined();
+    wrapper.unmount();
+  });
+
   it('a read-only field shows its files and takes no pick, paste or Delete', async () => {
     const click = pickerAnswers([]);
     const wrapper = mount(DeskFileBox, { attachTo: document.body, props: { modelValue: { path: 'a.pdf' }, fieldId: 'doc', readonly: true } });

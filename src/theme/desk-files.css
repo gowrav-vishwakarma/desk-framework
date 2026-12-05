@@ -127,6 +127,48 @@
   font-size: 0.8em;
 }
 
+/* Gallery: large tiles, the name under each (a product's images) */
+.desk-file-box.is-gallery {
+  gap: 8px;
+  padding: 8px;
+  align-items: flex-start;
+}
+
+.desk-file-box.is-gallery .desk-file-box-item,
+.desk-file-box.is-gallery .desk-file-box-add {
+  flex-direction: column;
+  width: 8.5rem;
+  max-width: none;
+  padding: 4px;
+}
+
+.desk-file-box.is-gallery .desk-file-thumb {
+  width: 8rem;
+  height: 8rem;
+}
+
+.desk-file-box.is-gallery .desk-file-box-name {
+  max-width: 100%;
+  font-size: 0.85em;
+}
+
+.desk-file-box.is-gallery .desk-file-box-add {
+  justify-content: center;
+  height: 8rem;
+  border: 1px dashed var(--desk-grid-line);
+}
+
+.desk-file-box-first {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  padding: 0 4px;
+  background: var(--desk-cursor);
+  color: var(--desk-row-bg);
+  font-size: 0.7rem;
+  font-weight: 600;
+}
+
 /* Read-only preview */
 .desk-file-preview {
   display: inline-flex;

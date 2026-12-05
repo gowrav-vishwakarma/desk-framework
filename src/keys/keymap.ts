@@ -13,6 +13,8 @@ export const DESK_EXTRA: DeskBindings = {
   'lookup-star': ['ctrl', 'd'],
   'file-view': ['space'],
   'file-remove': ['delete'],
+  'file-move-back': ['alt', 'arrowleft'],
+  'file-move-on': ['alt', 'arrowright'],
   'desk-jump': ['ctrl', 'enter'],
   'desk-move-up': ['ctrl', 'arrowup'],
   'desk-move-down': ['ctrl', 'arrowdown'],
