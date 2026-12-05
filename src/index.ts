@@ -230,6 +230,7 @@ export {
   deskFileName,
   deskFileRefusal,
   deskFileSize,
+  deskFilePath,
   deskFilesOf,
   deskFileValue,
   type DeskFile,

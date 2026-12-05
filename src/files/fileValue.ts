@@ -59,6 +59,11 @@ export function deskFilesOf(raw: unknown): DeskFile[] {
   return file ? [file] : [];
 }
 
+/** The path of a one-file value (what a record keeps and a body sends), or null when it holds none. */
+export function deskFilePath(raw: unknown): string | null {
+  return deskFilesOf(raw)[0]?.path ?? null;
+}
+
 /** The value to store for a field: the first file or null on a one-file field, the list on a several-file one. */
 export function deskFileValue(files: readonly DeskFile[], multiple: boolean): DeskFileValue {
   if (multiple) return [...files];

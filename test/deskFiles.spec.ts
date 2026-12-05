@@ -9,6 +9,7 @@ import {
   deskFileName,
   deskFileRefusal,
   deskFileSize,
+  deskFilePath,
   deskFilesOf,
   deskFileValue,
 } from '../src/files/fileValue';
@@ -59,6 +60,14 @@ describe('a stored file value', () => {
     expect(deskFileValue([{ path: 'a' }, { path: 'b' }], false)).toEqual({ path: 'a' });
     expect(deskFileValue([], false)).toBeNull();
     expect(deskFileValue([{ path: 'a' }], true)).toEqual([{ path: 'a' }]);
+  });
+
+  it('answers the path a body sends: the first file of a value, null for none', () => {
+    expect(deskFilePath({ path: 'tenants/t1/a.png', name: 'a.png' })).toBe('tenants/t1/a.png');
+    expect(deskFilePath(' /static/x.pdf ')).toBe('/static/x.pdf');
+    expect(deskFilePath([{ path: 'b.png' }, { path: 'c.png' }])).toBe('b.png');
+    expect(deskFilePath(null)).toBeNull();
+    expect(deskFilePath('null')).toBeNull();
   });
 
   it("shows a stored file by its human name: folders and the upload's company-time prefix dropped", () => {
