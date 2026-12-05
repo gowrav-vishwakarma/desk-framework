@@ -114,4 +114,15 @@ describe('system notices', () => {
     dismissDeskNotice();
     expect(deskNotices.value).toEqual([]);
   });
+
+  it('runs its onClose once closed (the latest one when merged)', async () => {
+    const { deskNotices, dismissDeskNotice, showDeskNotice } = await import('../src/form/notice');
+    deskNotices.value = [];
+    const ran: string[] = [];
+    showDeskNotice({ id: 'reload', title: 'Reload', message: 'm', onClose: () => ran.push('first') });
+    showDeskNotice({ id: 'reload', title: 'Reload', message: 'm', onClose: () => ran.push('latest') });
+    expect(ran).toEqual([]);
+    dismissDeskNotice();
+    expect(ran).toEqual(['latest']);
+  });
 });

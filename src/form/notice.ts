@@ -8,6 +8,8 @@ export interface DeskNotice {
   message: string;
   details?: readonly string[];
   okLabel?: string;
+  /** Runs once the person closes it (OK or Escape): reload the page, go to sign in. A merged notice keeps the latest. */
+  onClose?: () => void;
 }
 
 /** Shown first; the rest wait. `DeskNoticeHost` shows the first and calls `dismissDeskNotice`. */
@@ -27,5 +29,7 @@ export function showDeskNotice(notice: DeskNotice): void {
 
 /** OK (or Escape) on the shown notice: the next one shows. */
 export function dismissDeskNotice(): void {
-  deskNotices.value = deskNotices.value.slice(1);
+  const [closed, ...rest] = deskNotices.value;
+  deskNotices.value = rest;
+  closed?.onClose?.();
 }
