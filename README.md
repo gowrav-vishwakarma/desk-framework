@@ -160,6 +160,19 @@ The shell is `layout/DeskShell.vue` (`q-layout`). It is one viewport tall. The h
 
 Enter and Tab move to the next field that is on screen and can be edited. A field that is hidden, read-only, or disabled is skipped. Shift+Tab skips those the same way, going back. A text input or textarea selects its value when it takes focus, so typing replaces it and Enter moves on.
 
+## Realtime and system notices
+
+`src/realtime/deskRealtime.ts` (import it by path; needs `socket.io-client`) is the browser side of an ops realtime
+server (`@ops/framework/realtime`): `startDeskRealtime({ url, key, ticket })` opens one connection per browser and
+`key` (one tab holds it through the Web Locks API, the others hear it over a `BroadcastChannel`), with every namespace
+of its ticket on it, a fresh ticket for each connection and growing waits between tries. `ticket()` answering `null`
+stops it (signed out). `on(namespace, event, handler)` runs in every tab. The socket only pushes; reload over HTTP what
+a message names.
+
+`showDeskNotice({ id, title, message, details })` shows a system notice (OK only) through `DeskNoticeHost` (mount it
+once, beside `DeskConfirmHost`): one at a time, above pages and dialogs; a notice of the same id while one is shown
+merges into it (details added once), so a burst of changes is one dialog.
+
 ## Shell tint: which part of the app this is
 
 `<DeskShell tint="partner">` marks the shell (`data-desk-tint`) so a user always knows which part of the app they are

@@ -99,3 +99,19 @@ describe('askDeskInput', () => {
     host.unmount();
   });
 });
+
+describe('system notices', () => {
+  it('one at a time; a notice of the same id merges (message replaced, details added once); OK shows the next', async () => {
+    const { deskNotices, dismissDeskNotice, showDeskNotice } = await import('../src/form/notice');
+    deskNotices.value = [];
+    showDeskNotice({ id: 'settings', title: 'Settings changed', message: 'Meera changed 1 setting', details: ['Qty decimals'] });
+    showDeskNotice({ id: 'other', title: 'Other', message: 'x' });
+    showDeskNotice({ id: 'settings', title: 'Settings changed', message: 'Meera changed 2 settings', details: ['Qty decimals', 'Rate decimals'] });
+    expect(deskNotices.value.map((n) => n.id)).toEqual(['settings', 'other']);
+    expect(deskNotices.value[0]).toMatchObject({ message: 'Meera changed 2 settings', details: ['Qty decimals', 'Rate decimals'] });
+    dismissDeskNotice();
+    expect(deskNotices.value.map((n) => n.id)).toEqual(['other']);
+    dismissDeskNotice();
+    expect(deskNotices.value).toEqual([]);
+  });
+});
