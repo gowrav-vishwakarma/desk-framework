@@ -11,6 +11,9 @@
  * all copies or substantial portions of the Software.
  */
 
+/* File fields, thumbnails and the viewer: part of the desk sheet, so every host that loads it has them. */
+@import './desk-files.css';
+
 .desk-grid.component-content {
   display: flex;
   flex-flow: column;

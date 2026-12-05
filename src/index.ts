@@ -4,7 +4,6 @@
  */
 import './theme/desk-tokens.css';
 import './theme/desk-grid.css';
-import './theme/desk-files.css';
 import './theme/desk-form-layout.css';
 import './theme/themes';
 import './theme/deskFontSize';
