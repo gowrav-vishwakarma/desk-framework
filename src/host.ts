@@ -3,6 +3,7 @@ import type { DeskBindings } from './keys/keymap';
 import type { DeskPrefStore } from './storage/prefStore';
 import type { DeskDraftStore } from './storage/deskDrafts';
 import type { DeskAutomationHost } from './automation/types';
+import type { DeskFileHost } from './files/fileHost';
 
 /** A named shortcut preset shown in the keys dialog. */
 export interface DeskPresetChoice {
@@ -74,6 +75,8 @@ export interface DeskHost {
    * See `automation/` and the framework README.
    */
   automation?: DeskAutomationHost;
+  /** Uploads picked files and builds links to show stored ones (`files/`). File fields need it; nothing else does. */
+  files?: DeskFileHost;
 }
 
 const fallback: DeskHost = {

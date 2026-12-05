@@ -1,3 +1,4 @@
+import type { DeskFileCellOptions } from '../files/useDeskFileCell';
 import type { DeskLookupConfig, DeskSelectOption } from './types';
 
 /** One setting: a label cell and a value cell. `key` is how the page finds the value. */
@@ -12,6 +13,11 @@ export interface DeskSetting {
   /** Search list for `lookup` and `chips`. A chip stores the picked record on a list. */
   lookup?: DeskLookupConfig;
   numeric?: boolean;
+  /**
+   * A `file` setting: what it takes and whether a pick is uploaded (the default when the host has `files`) or kept
+   * as the picked `File`. Enter picks, Space opens the stored files in the viewer, Delete clears.
+   */
+  file?: DeskFileCellOptions;
   /** A `number` shown at rest with exactly these places (1250.5 → 1250.500 at 3); what is typed and stored is untouched. */
   decimals?: number;
   /** A readonly value is shown but the cursor never lands on it. */

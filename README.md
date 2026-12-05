@@ -47,6 +47,24 @@ Whenever you change a product that uses this framework, split the work. Enrich t
 
 If one change needs both, implement the mechanism in the framework and pass the product's rule in from the app. Update this README in the same change when that boundary moves.
 
+## Files
+
+`src/files`: file fields that upload on pick, thumbnails, and a viewer. The host gives `configureDesk({ files })`:
+`upload(file, { onProgress, signal })` answers what to store (`{ path }`, usually a temporary path the record's save
+keeps), and `urlOf(file)` answers a link to show a stored file (a public address, or a short-lived signed link, so it
+may be a promise; reused for `linkLifetime`, 60 s). A stored value is a path, `{ path, name?, size?, type? }`, or a
+list of either (`deskFilesOf` reads all of them, and comma-joined paths).
+
+- `DeskField kind="file"` (`v-model:files`, `file: { accept, maxSize, multiple, maxFiles }`) and `DeskFileBox`: Ctrl+Enter
+  (`grid-cell-dialog`) picks, `file-view` (Space) opens the viewer, `file-remove` (Delete) takes the current file out,
+  paste and drop add files; Enter and Tab move on as on every field.
+- Settings grid `editor: 'file'` (`file: { accept, maxSize, multiple, upload }`): Enter or a click picks, Space views,
+  Delete clears. `upload: false` keeps the picked `File` for a page that reads it in the browser (an import sheet).
+- `DeskFilePreview` (read only, `zoom: 'dialog' | 'tab' | 'none'`), `DeskFileThumb`, `DeskFileViewer` (+ / - / wheel
+  zoom, 0 fits, drag pans, PDFs in the browser's reader, Left / Right between files, D downloads).
+- The picker opens from a detached input (`pickDeskFiles`), straight from the key or click, so no editor has to stay
+  open while it has focus. Tests answer it with the testkit's `deskPickFile` (Playwright's file chooser).
+
 ## Driving a page
 
 Support AI and any other agent drive an open desk page through `window.__desk` (`automation/driver.ts`); an agent does not click grid cells. Tests use the testkit (`testkit/README.md`) both ways: a page's own test acts as a person (clicks and keys on the stable selectors the framework stamps: `data-desk-path`, `data-desk-field`, `data-setting`, `data-desk-action`, `data-desk-menu-item`), and later tests that only need the page as a step use the driver's ops (`…Direct` helpers) to go fast. Reading state always goes through the driver. Whatever a test does, it can do only what a person could do now: an op whose element a person clicks (a header, dialog or F-key button, a dialog's answer) declares it as its `target`, and the testkit clicks that element with a real pointer click (it fails when the button is hidden, disabled or covered); every other op is refused while an open modal dialog covers its node, and `navigate` is refused while a dialog is open (`automation/outcome.ts`, `registry.ts` `unreachableReason`). A `navigate` that makes a page with unsaved changes ask first returns as the question shows (`{ ok: true, asked: 'leave' }`), as a person's click does: answer the leave dialog (`answer` keep / lose / save) and the navigation then finishes or stays.
