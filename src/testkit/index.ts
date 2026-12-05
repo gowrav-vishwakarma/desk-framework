@@ -29,6 +29,7 @@ export {
   type DeskShownRow,
 } from './grid';
 export { deskLocators } from './locators';
+export { deskPickFile, type DeskFileChooser, type DeskFileChooserPage } from './files';
 export { deskMenuBarPick, type DeskMenuBarPickOptions } from './menuBar';
 export { deskChooseLayoutOptions, deskLayoutOption, deskLayoutOptions, type DeskLayoutOptionView } from './formLayout';
 export { deskOpenTab, deskOpenTabDirect, deskTabIds, type DeskTabsView } from './tabs';

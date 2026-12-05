@@ -11,6 +11,8 @@ export const DESK_EXTRA: DeskBindings = {
   'desk-theme': ['ctrl', 'alt', 't'],
   'grid-cell-dialog': ['ctrl', 'enter'],
   'lookup-star': ['ctrl', 'd'],
+  'file-view': ['space'],
+  'file-remove': ['delete'],
   'desk-jump': ['ctrl', 'enter'],
   'desk-move-up': ['ctrl', 'arrowup'],
   'desk-move-down': ['ctrl', 'arrowdown'],

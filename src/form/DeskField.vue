@@ -71,6 +71,20 @@
       @advance="(via) => focusNextDeskField(fieldId, via)"
       @back="focusPrevDeskField(fieldId)"
     />
+    <DeskFileBox
+      v-else-if="kind === 'file'"
+      v-model="fileValue"
+      :field-id="fieldId"
+      :label="label"
+      v-bind="{
+        ...(file ?? {}),
+        ...(initial ? { initial: true } : {}),
+        ...(readonly ? { readonly: true } : {}),
+        ...(hint ? { placeholder: hint } : {}),
+      }"
+      @advance="(via) => focusNextDeskField(fieldId, via)"
+      @back="focusPrevDeskField(fieldId)"
+    />
     <textarea
       v-else-if="kind === 'textarea'"
       :id="fieldId"
@@ -156,6 +170,9 @@ import DeskContextMenu from '../menu/DeskContextMenu.vue';
 import { useDeskContextMenu, type DeskFieldMenu } from '../menu/fieldMenu';
 import DeskCombo from './DeskCombo.vue';
 import DeskCurrencyInput from '../currency/DeskCurrencyInput.vue';
+import DeskFileBox from '../files/DeskFileBox.vue';
+import { deskFilesOf, deskFileValue, type DeskFileValue } from '../files/fileValue';
+import type { DeskFileCellOptions } from '../files/useDeskFileCell';
 import DeskDateInput from '../date/DeskDateInput.vue';
 import { dateParseOptions } from '../date/datePrefs';
 import { parseDeskDate } from '../date/deskDate';
@@ -165,10 +182,14 @@ import { applyDeskMask } from './fieldMask';
 const model = defineModel<string | number | null>({ required: true });
 /** Currency and factor. Used when `kind` is `currency`. The text model stays unused for that kind. */
 const currencyModel = defineModel<DeskCurrencyValue | null>('currency');
+/** Stored file or files. Used when `kind` is `file`; uploads happen on pick (`configureDesk` `files`). */
+const filesModel = defineModel<DeskFileValue>('files');
 const props = withDefaults(defineProps<{
   fieldId: string;
   label: string;
-  kind?: 'text' | 'number' | 'date' | 'select' | 'textarea' | 'lookup' | 'currency' | 'password';
+  kind?: 'text' | 'number' | 'date' | 'select' | 'textarea' | 'lookup' | 'currency' | 'password' | 'file';
+  /** File kind: what it takes (`accept`, `maxSize`), several files (`multiple`, `maxFiles`). */
+  file?: Omit<DeskFileCellOptions, 'upload'>;
   options?: DeskSelectOption[];
   lookup?: DeskLookupConfig;
   /** A select shows "---" first. Choosing it stores null. A lookup uses `lookup.blank`. */
@@ -252,6 +273,14 @@ const selectValue = computed({
 });
 const dateValue = computed(() => (model.value === null || model.value === undefined || model.value === '' ? null : String(model.value)));
 
+const fileValue = computed<DeskFileValue>({
+  get: () => filesModel.value ?? null,
+  set: (value) => {
+    form?.edited(props.fieldId);
+    filesModel.value = value;
+  },
+});
+
 function onCurrency(value: DeskCurrencyValue | null): void {
   form?.edited(props.fieldId);
   currencyModel.value = value;
@@ -265,6 +294,7 @@ const invalid = computed(() => {
   if (issue.value !== null) return true;
   if (props.required !== true || !touched.value) return false;
   if (props.kind === 'currency') return !(currencyModel.value?.code);
+  if (props.kind === 'file') return deskFilesOf(filesModel.value).length === 0;
   return shown.value.trim() === '';
 });
 
@@ -363,6 +393,7 @@ function masked(): string {
 
 function readValue(): unknown {
   if (props.kind === 'currency') return currencyModel.value ?? null;
+  if (props.kind === 'file') return filesModel.value ?? null;
   if (props.kind === 'password') return masked();
   return model.value ?? null;
 }
@@ -425,6 +456,13 @@ function setValue(value: unknown): unknown {
   }
   if (kind === 'currency') {
     onCurrency((value ?? null) as DeskCurrencyValue | null);
+    return { ok: true };
+  }
+  if (kind === 'file') {
+    // A stored file (a path or `{ path }`) can be set; a new file comes through the picker (testkit deskPickFile).
+    const files = deskFilesOf(value);
+    if (value !== null && value !== '' && files.length === 0) return { ok: false, error: `${props.fieldId} is a file: pick one with the testkit's deskPickFile, or set a stored path` };
+    fileValue.value = deskFileValue(files, props.file?.multiple === true);
     return { ok: true };
   }
   form?.edited(props.fieldId);

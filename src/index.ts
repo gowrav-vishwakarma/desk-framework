@@ -4,6 +4,7 @@
  */
 import './theme/desk-tokens.css';
 import './theme/desk-grid.css';
+import './theme/desk-files.css';
 import './theme/desk-form-layout.css';
 import './theme/themes';
 import './theme/deskFontSize';
@@ -218,3 +219,24 @@ export { deskGroupNumbers } from './grid/groupNumbers';
 export { deskCellMatches, useDeskLocalFilter, type DeskLocalFilter, type DeskLocalFilterOptions } from './grid/localFilter';
 export { useDeskColumnFilters, type DeskColumnFilters, type DeskColumnFiltersOptions } from './grid/columnFilters';
 export { default as DeskTestSetsDialog } from './automation/DeskTestSetsDialog.vue';
+export { default as DeskFileBox } from './files/DeskFileBox.vue';
+export { default as DeskFilePreview } from './files/DeskFilePreview.vue';
+export { default as DeskFileThumb } from './files/DeskFileThumb.vue';
+export { default as DeskFileViewer } from './files/DeskFileViewer.vue';
+export { deskFileUrl, forgetDeskFileLinks, type DeskFileHost } from './files/fileHost';
+export { pickDeskFiles } from './files/filePicker';
+export {
+  deskFileAccepted,
+  deskFileKind,
+  deskFileName,
+  deskFileRefusal,
+  deskFileSize,
+  deskFilesOf,
+  deskFileValue,
+  type DeskFile,
+  type DeskFileKind,
+  type DeskFileRules,
+  type DeskFileValue,
+} from './files/fileValue';
+export { useDeskFileCell, type DeskFileCellOptions } from './files/useDeskFileCell';
+export { useDeskFileUploads, type DeskFileUpload } from './files/useDeskFileUploads';

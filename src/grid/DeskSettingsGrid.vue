@@ -69,12 +69,6 @@
                       @cancel="cancel"
                       @editor="(mode, typed) => runSettingEditor(setting, mode, typed)"
                     />
-                    <input
-                      v-else-if="editingKey === setting.key && setting.editor === 'file'"
-                      ref="fileBox"
-                      type="file"
-                      @change="onFile(setting, $event)"
-                    />
                     <DeskCurrencyInput
                       v-else-if="editingKey === setting.key && setting.editor === 'currency'"
                       :model-value="currencyOf(setting)"
@@ -114,13 +108,17 @@
                         <span class="desk-currency-face-rate-value">{{ currencyParts(setting).rate }}</span>
                       </span>
                     </span>
+                    <span v-else-if="setting.editor === 'file' && storedFiles(setting).length > 0" class="desk-cell-value desk-set-files">
+                      <DeskFileThumb v-for="file in storedFiles(setting)" :key="file.path" :file="file" />
+                      <span class="desk-set-files-name">{{ fileFace(setting) }}</span>
+                    </span>
                     <span v-else class="desk-cell-value">{{ shown(setting) }}</span>
                     <DeskMark
                       v-if="editingKey !== setting.key && markKind(setting)"
                       decorative
                       :kind="markKind(setting) === 'search' ? 'search' : 'select'"
                     />
-                    <span v-if="editingKey !== setting.key && issueOf(setting)" class="desk-field-msg desk-set-msg">{{ issueOf(setting) }}</span>
+                    <span v-if="editingKey !== setting.key && (issueOf(setting) || fileRefusal(setting))" class="desk-field-msg desk-set-msg">{{ issueOf(setting) || fileRefusal(setting) }}</span>
                   </td>
                 </template>
                 <template v-else-if="row.cells[1]">
@@ -139,6 +137,14 @@
       :x="chipsCtx.state.value.x"
       :y="chipsCtx.state.value.y"
       @close="chipsCtx.close"
+    />
+    <DeskFileViewer
+      v-if="fileCell.viewer.value"
+      :open="true"
+      :index="fileCell.viewer.value.index"
+      :files="fileCell.viewer.value.files"
+      @update:open="(isOpen: boolean) => { if (!isOpen) fileCell.viewer.value = null; }"
+      @update:index="(at: number) => { if (fileCell.viewer.value) fileCell.viewer.value.index = at; }"
     />
   </div>
 </template>
@@ -168,6 +174,10 @@ import { parseEditorValue } from './display';
 import { formatDeskDate, formatDeskMonth, parseDeskMonth } from '../date/deskDate';
 import { datePrefs, ensureDatePrefs } from '../date/datePrefs';
 import DeskCellEditor from './editors/DeskCellEditor.vue';
+import DeskFileThumb from '../files/DeskFileThumb.vue';
+import DeskFileViewer from '../files/DeskFileViewer.vue';
+import { deskFileName, deskFilesOf } from '../files/fileValue';
+import { useDeskFileCell } from '../files/useDeskFileCell';
 import type { DeskCurrencyValue, DeskLookupConfig } from './types';
 import { editableCells, settleCell, stepCell, verticalCell, type DeskSetting, type DeskSettingsCell, type DeskSettingsRow } from './settings';
 
@@ -240,7 +250,7 @@ watch([draft, editingKey], ([text, key], [textBefore, keyBefore]) => {
   if (key !== null && key === keyBefore && text !== textBefore) formIssues?.edited(key);
 });
 const lookupSeed = ref('');
-const fileBox = ref<HTMLInputElement | null>(null);
+const fileCell = useDeskFileCell();
 /** Set when a lookup row was just chosen, so the following advance does not step twice. */
 let pickedJustNow = false;
 
@@ -507,8 +517,12 @@ function startEdit(seed?: string): void {
   const setting = current.value ? settings.value.get(current.value) : undefined;
   if (!setting || setting.readonly) return;
   if (setting.editor === 'file') {
-    editingKey.value = setting.key;
-    void nextTick(() => fileBox.value?.click());
+    // The picker opens from this key or click; no editor stays open while it has focus.
+    current.value = setting.key;
+    fileCell.pick(setting.key, fileOptions(setting), props.read(setting.key), (value) => {
+      changed(setting.key, value);
+      void leave(setting, 'next');
+    });
     return;
   }
   if (setting.editor === 'currency') {
@@ -566,12 +580,28 @@ function onLookupStep(setting: DeskSetting, step: 'next' | 'prev'): void {
   void finish(setting, step);
 }
 
-function onFile(setting: DeskSetting, event: Event): void {
-  const input = event.target;
-  const file = input instanceof HTMLInputElement ? (input.files?.[0] ?? null) : null;
-  editingKey.value = null;
-  if (file) changed(setting.key, file);
-  void leave(setting, 'next');
+/** A file setting uploads on pick when the host can store files, unless it asks to keep the picked `File`. */
+function fileOptions(setting: DeskSetting) {
+  return { ...setting.file, upload: setting.file?.upload ?? Boolean(deskHost().files) };
+}
+
+/** The stored files a file setting holds (a picked `File` that is kept as it is has none). */
+function storedFiles(setting: DeskSetting) {
+  return setting.editor === 'file' ? deskFilesOf(props.read(setting.key)) : [];
+}
+
+/** Whether a file setting holds anything: a stored file or a picked `File`. */
+function holdsFile(setting: DeskSetting): boolean {
+  return storedFiles(setting).length > 0 || props.read(setting.key) instanceof File;
+}
+
+function fileFace(setting: DeskSetting): string {
+  const files = storedFiles(setting);
+  return files.length === 1 && files[0] ? deskFileName(files[0]) : `${files.length} files`;
+}
+
+function fileRefusal(setting: DeskSetting): string {
+  return fileCell.refusal.value?.key === setting.key ? fileCell.refusal.value.text : '';
 }
 
 /** The multiple list adds a row that is not chosen yet and removes one that is. */
@@ -686,10 +716,22 @@ function onKey(event: KeyboardEvent): void {
         claimDeskKey(event);
         event.preventDefault();
         changed(setting.key, []);
+      } else if (setting?.editor === 'file' && !setting.readonly && holdsFile(setting)) {
+        claimDeskKey(event);
+        event.preventDefault();
+        changed(setting.key, setting.file?.multiple ? [] : null);
       }
       return;
     }
     default:
+      if (event.key === ' ') {
+        const setting = current.value ? settings.value.get(current.value) : undefined;
+        if (setting?.editor === 'file' && fileCell.view(props.read(setting.key))) {
+          claimDeskKey(event);
+          event.preventDefault();
+          return;
+        }
+      }
       if (event.key.length === 1) {
         const setting = current.value ? settings.value.get(current.value) : undefined;
         if (setting && !setting.readonly && (setting.editor === 'text' || setting.editor === 'number' || setting.editor === 'date' || setting.editor === 'month' || setting.editor === 'lookup' || setting.editor === 'chips')) {
@@ -866,8 +908,13 @@ async function setSetting(key: string, value: unknown): Promise<unknown> {
       else changed(key, hit);
       return { ok: true, value: label(hit) };
     }
-    case 'file':
-      return { ok: false, error: `${key} is a file: use setInputFiles on the node input` };
+    case 'file': {
+      // A stored file (a path or `{ path }`) can be set; a new file comes through the picker (testkit deskPickFile).
+      const files = deskFilesOf(value);
+      if (value !== null && value !== '' && files.length === 0) return { ok: false, error: `${key} is a file: pick one with the testkit's deskPickFile, or set a stored path` };
+      changed(key, setting.file?.multiple ? files : (files[0] ?? null));
+      return { ok: true };
+    }
     default:
       changed(key, value === null || value === undefined ? '' : plainText(value));
       return { ok: true };
