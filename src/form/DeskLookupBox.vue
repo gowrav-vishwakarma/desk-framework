@@ -64,7 +64,7 @@
               </template>
               <template v-else>
                 <td v-if="multiple" class="pick" aria-hidden="true">{{ isSelected(hit) ? '☑' : '☐' }}</td>
-                <td v-for="column in lookup.columns" :key="column.id" v-bind="cellHint(column, hit)">{{ lookupField(hit, column.field) }}</td>
+                <td v-for="column in lookup.columns" :key="column.id" :title="column.hint?.(hit) || undefined">{{ lookupField(hit, column.field) }}</td>
                 <td v-if="lookup.star" class="star">
                   <button
                     type="button"
@@ -98,7 +98,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
 import { deskHost } from '../host';
-import type { DeskLookupColumn, DeskLookupConfig } from '../grid/types';
+import type { DeskLookupConfig } from '../grid/types';
 import { claimDeskKey, isDeskNavKey } from '../focus/useDeskFocus';
 import { keyInputOf, toCombo } from '../keys/combo';
 import { deskActionsFor, deskKeyLabel } from '../keys/deskKeymap';
@@ -112,12 +112,6 @@ import DeskMark from './DeskMark.vue';
 
 const text = defineModel<string>({ required: true });
 const picked = defineModel<Record<string, unknown> | null>('picked', { default: null });
-/** A column's hover text as the cell's `title`; no attribute when the column has none or it is empty. */
-function cellHint(column: DeskLookupColumn, hit: Record<string, unknown>): Record<string, string> {
-  const hint = column.hint?.(hit);
-  return hint ? { title: hint } : {};
-}
-
 const props = withDefaults(
   defineProps<{
     lookup: DeskLookupConfig;
