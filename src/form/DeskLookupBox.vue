@@ -64,7 +64,7 @@
               </template>
               <template v-else>
                 <td v-if="multiple" class="pick" aria-hidden="true">{{ isSelected(hit) ? '☑' : '☐' }}</td>
-                <td v-for="column in lookup.columns" :key="column.id">{{ lookupField(hit, column.field) }}</td>
+                <td v-for="column in lookup.columns" :key="column.id" :title="column.hint?.(hit) || undefined">{{ lookupField(hit, column.field) }}</td>
                 <td v-if="lookup.star" class="star">
                   <button
                     type="button"

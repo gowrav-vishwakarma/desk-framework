@@ -40,6 +40,8 @@ export interface DeskLookupColumn {
   id: string;
   header: string;
   field: string;
+  /** Hover text for a row's cell (a total's breakdown, say); like a menu item's `hint`. */
+  hint?: (row: Record<string, unknown>) => string;
 }
 
 /**

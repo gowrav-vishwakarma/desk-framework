@@ -146,3 +146,22 @@ describe('clearAfterPick on a multiple pick (aliases, tags)', () => {
     kept.unmount();
   });
 });
+
+describe("a column's hint", () => {
+  it("is its cell's hover text (a total's breakdown); a row without one has no title", async () => {
+    vi.useFakeTimers();
+    const rows = [{ id: 1, name: 'Sundry Debtors', stock: { total: 5, where: 'Main 3, Cold 2' } }, { id: 2, name: 'Sundry Creditors', stock: { total: 0 } }];
+    configureDesk({ presets: {}, presetLabels: [], defaultPreset: '', label: (id) => id, searchLookup: async () => rows });
+    const hint = (row: Record<string, unknown>) => (row.stock as { where?: string }).where ?? '';
+    const wrapper = mount(DeskLookupBox, {
+      props: { modelValue: '', variant: 'grid', lookup: { labelKey: 'name', valueKey: 'id', columns: [{ id: 'name', header: 'Group', field: 'name' }, { id: 'stock', header: 'Stock', field: 'stock.total', hint }], minChars: 1 } },
+      attachTo: document.body,
+    });
+    await type(wrapper, 'Sundry');
+    await vi.advanceTimersByTimeAsync(250);
+    await flushPromises();
+    const cells = [...document.querySelectorAll('tr.hit td')].map((td) => [td.textContent?.trim(), td.getAttribute('title')]);
+    expect(cells).toEqual([['Sundry Debtors', null], ['5', 'Main 3, Cold 2'], ['Sundry Creditors', null], ['0', null]]);
+    wrapper.unmount();
+  });
+});
