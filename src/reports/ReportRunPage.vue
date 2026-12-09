@@ -8,7 +8,7 @@
       </template>
     </DeskPageHeader>
     <p v-if="message" class="desk-error">{{ message }}</p>
-    <ReportView v-if="item" :key="item.name" :report="item.definition" :initial="initial" />
+    <ReportView v-if="item" :key="`${item.name}|${passed}`" :report="item.definition" :initial="initial" />
   </div>
 </template>
 
@@ -27,10 +27,15 @@ const item = ref<ReportListItem | null>(null);
 const message = ref('');
 
 const name = computed(() => String(route.params.name ?? ''));
-/** Parameter values a drill-down passed in the URL. */
+/** The parameters a drill-down passed in the URL (`?p=`), as sent. */
+const passed = computed(() => (typeof route.query.p === 'string' ? route.query.p : ''));
+/**
+ * Their values. The view reads them when it opens, so other parameters on the report already open (a second
+ * drill-down into it) open it again (`:key`): the run is the one asked for, not the last.
+ */
 const initial = computed((): Record<string, unknown> | null => {
-  const raw = route.query.p;
-  if (typeof raw !== 'string' || !raw) return null;
+  const raw = passed.value;
+  if (!raw) return null;
   try {
     const parsed: unknown = JSON.parse(raw);
     return parsed && typeof parsed === 'object' ? (parsed as Record<string, unknown>) : null;
