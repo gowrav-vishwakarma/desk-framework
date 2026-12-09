@@ -680,6 +680,7 @@ const ITEM_FORMATTERS: DeskFieldFormatters = {
 - `locked` columns are written like a layout column, with `pin: 'start' | 'end'`. Every designed layout shows them as written. The user cannot edit, move, hide, or remove them, and the column picker does not list them.
 - `meta` on a field or relation is opaque. The framework hands it back to the adapter, so a project can store a model name or a join hint there.
 - `virtual` marks a field a formatter draws from other values on the row. The shipped layout can show it. The adapter does not select that key.
+- A column with `fields: []` becomes a virtual field (`catalogFromColumns`). It takes no filter unless the column says `filterable: true`; then the field keeps the column's type, and the page turns the typed text into a where of its own (a derived filter: the server knows the value, the model has no such column).
 
 The built-in Default layout is shipped from the page's visible `DeskColumn[]` (`shippedLayout`). It is always in the list. The user can edit it; that edit is saved under the id `default`. Reset throws the edit away and shows the shipped columns again. Delete does nothing to it. A column that formats a value puts the keys it reads in `DeskColumn.fields` (`fields: ['brand.name']`). Without that list the shipped layout cannot tell which catalog fields the column uses. A seed column with `textLayoutMenu` keeps that menu when the layout column uses the same id.
 

@@ -20,3 +20,16 @@ describe("a column's empty text", () => {
     expect([formatFieldValue(field, null, {}), formatFieldValue(field, '', {}), formatFieldValue(field, '2027-03-31', {})]).toEqual(['open', 'open', '31/03/2027']);
   });
 });
+
+describe('a derived column (no model fields)', () => {
+  it('takes no filter unless it says so; then its type comes along (a number filter on a count)', () => {
+    const { catalog } = catalogFromColumns([
+      { id: 'printStatus', header: 'Print status', fields: [], filterable: true },
+      { id: 'printCount', header: 'Print count', fields: [], filterable: true, type: 'number' },
+      { id: 'itemCount', header: 'Items', fields: [], type: 'number' },
+    ]);
+    const field = (key: string) => catalog.fields.find((f) => f.key === key);
+    expect([field('printStatus')?.filterable, field('printCount')?.filterable, field('itemCount')?.filterable]).toEqual([true, true, false]);
+    expect([field('printStatus')?.type, field('printCount')?.type, field('itemCount')?.type]).toEqual(['text', 'number', 'text']);
+  });
+});

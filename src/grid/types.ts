@@ -242,6 +242,11 @@ export interface DeskColumn<T extends Record<string, unknown> = Record<string, u
    */
   sortable?: boolean;
   /**
+   * A column with no model fields (`fields: []`, a value the row derives) takes a filter only when this is true: the page
+   * then turns its text into a where of its own (a derived filter). Other columns filter as their fields do.
+   */
+  filterable?: boolean;
+  /**
    * List header menu: wrap, clip, or ellipsis for cell text. Saved under `grid-text-layout:` with `storageKey`.
    */
   /** Extra lines may draw into the free rows below (`DeskGrid spillRows`) instead of growing the row. */

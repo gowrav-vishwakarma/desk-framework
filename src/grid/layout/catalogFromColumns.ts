@@ -28,10 +28,10 @@ export function catalogFromColumns(
       const field: DeskCatalogField = {
         key: column.id,
         label: column.header,
-        type: 'text',
+        type: column.filterable === true ? fieldType(column.type) : 'text',
         virtual: true,
         sortable: false,
-        filterable: false,
+        filterable: column.filterable === true,
       };
       if (column.format) {
         field.format = column.id;
