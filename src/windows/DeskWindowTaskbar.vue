@@ -141,7 +141,7 @@ useDeskLayer({
 .desk-taskbar-item {
   display: inline-flex;
   align-items: center;
-  max-width: 14rem;
+  max-width: 16rem;
   min-width: 0;
   border-radius: 4px;
 }
@@ -175,6 +175,7 @@ useDeskLayer({
 .desk-taskbar-item:hover {
   background: var(--desk-hover-bg, #e9ecef);
 }
+/* The reload: a pill of its own, apart from the tab, so a tab click never reads as a reload. */
 .desk-taskbar-age {
   display: inline-flex;
   align-items: center;
@@ -191,10 +192,6 @@ useDeskLayer({
   white-space: nowrap;
   cursor: pointer;
 }
-.desk-taskbar-age:hover {
-  background: var(--desk-hover-bg, #e9ecef);
-  color: var(--desk-text, #212529);
-}
 .desk-taskbar-age-icon {
   font-size: 1.05em;
   line-height: 1;
@@ -208,6 +205,9 @@ useDeskLayer({
   color: var(--desk-tone-danger, #c0392b);
   border-color: color-mix(in srgb, var(--desk-tone-danger, #c0392b) 45%, transparent);
   background: color-mix(in srgb, var(--desk-tone-danger, #c0392b) 10%, var(--desk-row-bg, #fff));
+}
+.desk-taskbar-age:hover {
+  border-color: currentColor;
 }
 .desk-taskbar-close {
   width: 1.4em;
@@ -222,41 +222,7 @@ useDeskLayer({
   line-height: 1;
   visibility: hidden;
 }
-.desk-taskbar-item:is(:hover, .is-active) .desk-taskbar-age {
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
-  margin: 0 2px;
-  padding: 0 6px;
-  height: 1.5em;
-  border: 1px solid var(--desk-grid-line, lightgray);
-  border-radius: 999px;
-  background: var(--desk-row-bg, #fff);
-  color: var(--desk-muted, dimgray);
-  font: inherit;
-  font-size: 0.85em;
-  white-space: nowrap;
-  cursor: pointer;
-}
-.desk-taskbar-age:hover {
-  background: var(--desk-hover-bg, #e9ecef);
-  color: var(--desk-text, #212529);
-}
-.desk-taskbar-age-icon {
-  font-size: 1.05em;
-  line-height: 1;
-}
-.desk-taskbar-age.is-warn {
-  color: var(--desk-tone-alert, #b45309);
-  border-color: color-mix(in srgb, var(--desk-tone-alert, #b45309) 45%, transparent);
-  background: color-mix(in srgb, var(--desk-tone-alert, #b45309) 10%, var(--desk-row-bg, #fff));
-}
-.desk-taskbar-age.is-stale {
-  color: var(--desk-tone-danger, #c0392b);
-  border-color: color-mix(in srgb, var(--desk-tone-danger, #c0392b) 45%, transparent);
-  background: color-mix(in srgb, var(--desk-tone-danger, #c0392b) 10%, var(--desk-row-bg, #fff));
-}
-.desk-taskbar-close {
+.desk-taskbar-item:is(:hover, .is-active) .desk-taskbar-close {
   visibility: visible;
 }
 .desk-taskbar-close:hover {
