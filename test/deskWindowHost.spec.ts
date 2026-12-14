@@ -3,7 +3,7 @@ import { mount, flushPromises, type VueWrapper } from '@vue/test-utils';
 import { defineComponent, h, onMounted, onUnmounted, ref, watch } from 'vue';
 import { RouterView, createMemoryHistory, createRouter, useRoute, type Router } from 'vue-router';
 import DeskWindowHost from '../src/windows/DeskWindowHost.vue';
-import { deskActiveWindowId, deskWindows, deskWindowsOn, installDeskWindows, openDeskWindow, refreshDeskWindow, resetDeskWindows } from '../src/windows/deskWindows';
+import { activateDeskWindow, deskActiveWindowId, deskWindows, deskWindowsOn, installDeskWindows, openDeskWindow, refreshDeskWindow, resetDeskWindows } from '../src/windows/deskWindows';
 import { useDeskFreshness } from '../src/windows/useDeskFreshness';
 
 let mounts: string[] = [];
@@ -156,5 +156,20 @@ describe('desk window host', () => {
     await router.push('/c1/items');
     await flushPromises();
     expect(deskWindows.value[0]!.freshness).toEqual({ warnAfter: 60_000, staleAfter: 300_000 });
+  });
+
+  it('brings an aged window back with its old data: a tab click never reloads', async () => {
+    await openDeskWindow('/c1/accounts');
+    await flushPromises();
+    await openDeskWindow('/c1/items');
+    await flushPromises();
+    const accounts = deskWindows.value[0]!;
+    const aged = Date.now() - 90_000;
+    accounts.loadedAt = aged;
+    await activateDeskWindow(accounts.id);
+    await flushPromises();
+    expect(mounts.filter((name) => name === 'accounts')).toHaveLength(1);
+    expect(mounts.filter((name) => name === 'items')).toHaveLength(1);
+    expect(accounts.loadedAt).toBe(aged);
   });
 });

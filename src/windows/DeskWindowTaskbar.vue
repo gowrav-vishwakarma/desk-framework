@@ -26,7 +26,7 @@
         :title="`Loaded ${ageLabel(win)}${ageLabel(win) === 'just now' ? '' : ' ago'}: reload (${deskKeyLabel('desk-window-refresh')})`"
         @click.stop="reload(win.id)"
       >
-        ({{ ageLabel(win) }})
+        <span class="desk-taskbar-age-icon" aria-hidden="true">⟳</span>{{ ageLabel(win) }}
       </button>
       <button
         type="button"
@@ -176,10 +176,15 @@ useDeskLayer({
   background: var(--desk-hover-bg, #e9ecef);
 }
 .desk-taskbar-age {
-  padding: 0 4px;
-  border: 0;
-  border-radius: 3px;
-  background: transparent;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  margin: 0 2px;
+  padding: 0 6px;
+  height: 1.5em;
+  border: 1px solid var(--desk-grid-line, lightgray);
+  border-radius: 999px;
+  background: var(--desk-row-bg, #fff);
   color: var(--desk-muted, dimgray);
   font: inherit;
   font-size: 0.85em;
@@ -190,13 +195,19 @@ useDeskLayer({
   background: var(--desk-hover-bg, #e9ecef);
   color: var(--desk-text, #212529);
 }
+.desk-taskbar-age-icon {
+  font-size: 1.05em;
+  line-height: 1;
+}
 .desk-taskbar-age.is-warn {
   color: var(--desk-tone-alert, #b45309);
-  font-weight: 600;
+  border-color: color-mix(in srgb, var(--desk-tone-alert, #b45309) 45%, transparent);
+  background: color-mix(in srgb, var(--desk-tone-alert, #b45309) 10%, var(--desk-row-bg, #fff));
 }
 .desk-taskbar-age.is-stale {
   color: var(--desk-tone-danger, #c0392b);
-  font-weight: 600;
+  border-color: color-mix(in srgb, var(--desk-tone-danger, #c0392b) 45%, transparent);
+  background: color-mix(in srgb, var(--desk-tone-danger, #c0392b) 10%, var(--desk-row-bg, #fff));
 }
 .desk-taskbar-close {
   width: 1.4em;
@@ -212,10 +223,15 @@ useDeskLayer({
   visibility: hidden;
 }
 .desk-taskbar-item:is(:hover, .is-active) .desk-taskbar-age {
-  padding: 0 4px;
-  border: 0;
-  border-radius: 3px;
-  background: transparent;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  margin: 0 2px;
+  padding: 0 6px;
+  height: 1.5em;
+  border: 1px solid var(--desk-grid-line, lightgray);
+  border-radius: 999px;
+  background: var(--desk-row-bg, #fff);
   color: var(--desk-muted, dimgray);
   font: inherit;
   font-size: 0.85em;
@@ -226,13 +242,19 @@ useDeskLayer({
   background: var(--desk-hover-bg, #e9ecef);
   color: var(--desk-text, #212529);
 }
+.desk-taskbar-age-icon {
+  font-size: 1.05em;
+  line-height: 1;
+}
 .desk-taskbar-age.is-warn {
   color: var(--desk-tone-alert, #b45309);
-  font-weight: 600;
+  border-color: color-mix(in srgb, var(--desk-tone-alert, #b45309) 45%, transparent);
+  background: color-mix(in srgb, var(--desk-tone-alert, #b45309) 10%, var(--desk-row-bg, #fff));
 }
 .desk-taskbar-age.is-stale {
   color: var(--desk-tone-danger, #c0392b);
-  font-weight: 600;
+  border-color: color-mix(in srgb, var(--desk-tone-danger, #c0392b) 45%, transparent);
+  background: color-mix(in srgb, var(--desk-tone-danger, #c0392b) 10%, var(--desk-row-bg, #fff));
 }
 .desk-taskbar-close {
   visibility: visible;
