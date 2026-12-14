@@ -41,6 +41,7 @@ export {
   deskWindowKey,
   deskWindowLocators,
   deskWindows,
+  deskWindowsMode,
   type DeskWindowView,
   type DeskWindowsView,
 } from './windows';

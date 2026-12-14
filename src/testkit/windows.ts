@@ -48,6 +48,16 @@ export async function deskWindow(desk: DeskClient, which: string | RegExp): Prom
   return hits[0]!;
 }
 
+/**
+ * Windows on or off for the page loaded now (`__desk.windows.mode`): on, the page on screen becomes the first window;
+ * off, the windows go and the page on screen stays. What a reload starts with is the runner's (`__DESK_WINDOWS__`).
+ */
+export async function deskWindowsMode(desk: DeskClient, on: boolean): Promise<DeskWindowsView> {
+  await desk.call('windows.mode', on);
+  await desk.waitIdle();
+  return deskWindows(desk);
+}
+
 async function settle(desk: DeskClient): Promise<void> {
   await desk.waitIdle();
 }
