@@ -1,5 +1,6 @@
 import type { Component } from 'vue';
 import type { DeskLookupConfig } from '../grid/types';
+import { todayIso } from '../date/deskDate';
 
 /** The studio's server actions (ops `ReportsModule`): what `call` sends. */
 export type ReportsAction = 'catalog' | 'list' | 'run' | 'lookup' | 'save' | 'delete';
@@ -73,7 +74,11 @@ export function useReportsPlace(): ReportsPlace {
   return reportsHost().use();
 }
 
-/** `today` and the financial year's first day, for date words and period choices. */
+/**
+ * `today` and the financial year's first day, for date words and period choices. Today is the user's own day (the
+ * vouchers' `todayIso`), never the UTC date: in India that is still yesterday until 05:30, and a report "till today"
+ * left out every voucher of the day.
+ */
 export function reportsPeriod(place: ReportsPlace): { yearStart: string; today: string } {
-  return { yearStart: place.yearStart(), today: new Date().toISOString().slice(0, 10) };
+  return { yearStart: place.yearStart(), today: todayIso() };
 }

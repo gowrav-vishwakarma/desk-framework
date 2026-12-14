@@ -264,6 +264,7 @@
 
 <script setup lang="ts">
 import { computed, ref } from 'vue';
+import { todayIso } from '../../date/deskDate';
 import type { Rdl2Param, Rdl2ParamType } from '../language';
 import type { Issue } from './checks';
 import { DATE_WORDS, PARAM_TYPES } from './inputs';
@@ -391,7 +392,7 @@ function setDefault(value: unknown): void {
 
 function setDateDefault(kind: string): void {
   setDefault(
-    kind === '' ? undefined : kind === 'fixed' ? new Date().toISOString().slice(0, 10) : kind,
+    kind === '' ? undefined : kind === 'fixed' ? todayIso() : kind,
   );
 }
 
