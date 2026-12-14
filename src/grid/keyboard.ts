@@ -319,6 +319,8 @@ export function resolveGridKey(input: GridKeyInput, state: GridKeyState): GridKe
     const pageAction = listPageKey(input, state);
     if (pageAction) return pageAction;
   }
+  // Alt+PageUp / PageDown belong to the desk (next / previous window), not to the grid.
+  if (input.alt && (input.key === 'PageDown' || input.key === 'PageUp')) return { type: 'none' };
   if (input.key === 'PageDown') {
     return move(state, cursor.row + state.pageSize, cursor.col, input.shift);
   }

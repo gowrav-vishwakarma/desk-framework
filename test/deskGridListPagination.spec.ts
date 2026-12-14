@@ -140,4 +140,10 @@ describe('desk grid list pagination keys', () => {
       }),
     ).toEqual({ type: 'move', row: 16, col: 1, extend: false });
   });
+
+  it('leaves Alt+PageUp and Alt+PageDown to the desk (window keys)', () => {
+    expect(resolveGridKey(key('PageUp', { alt: true }), list)).toEqual({ type: 'none' });
+    const { pagination: _unused, ...unpaged } = list;
+    expect(resolveGridKey(key('PageDown', { alt: true }), unpaged)).toEqual({ type: 'none' });
+  });
 });
