@@ -21,6 +21,7 @@
         <span v-if="theme.id === deskTheme" class="tick">✓</span>
       </button>
       <DeskThemeFontSizeSection />
+      <DeskThemeEffectsSection />
     </div>
   </span>
 </template>
@@ -29,6 +30,7 @@
 import { nextTick, onUnmounted, ref, watch } from 'vue';
 import { deskKeyLabel } from '../keys/deskKeymap';
 import DeskThemeFontSizeSection from './DeskThemeFontSizeSection.vue';
+import DeskThemeEffectsSection from './DeskThemeEffectsSection.vue';
 import { DESK_THEMES, applyDeskTheme, deskTheme } from '../theme/themes';
 
 const root = ref<HTMLElement | null>(null);

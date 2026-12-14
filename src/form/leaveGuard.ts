@@ -1,8 +1,9 @@
-import { onBeforeUnmount, ref, shallowRef, watch, type Ref } from 'vue';
+import { inject, onBeforeUnmount, ref, shallowRef, watch, type Ref } from 'vue';
 import { onBeforeRouteLeave, onBeforeRouteUpdate, type RouteLocationNormalized } from 'vue-router';
 import { inDeskPageDialog } from '../page/pageContext';
 import { TAB_QUERY_KEY } from './deskTabRoute';
 import { DESK_DRAFT_QUERY_KEY } from './draftQuery';
+import { DESK_WINDOW_ID, deskActiveWindowId, deskWindowSwitching } from '../windows/windowContext';
 
 /**
  * Unsaved-changes check shared by every desk page and both hosts. It only needs Vue, so the
@@ -22,6 +23,8 @@ type SaveOffer = () => (() => Promise<boolean>) | null;
 interface Entry {
   check: Check;
   save: SaveOffer | null;
+  /** The desk window the page sits in; pages in background windows are not the page on top. */
+  window: string | null;
 }
 
 const stack: Entry[] = [];
@@ -46,8 +49,8 @@ function ask(what: string, save: (() => Promise<boolean>) | null): Promise<boole
 }
 
 /** Put a check on top of the stack. The returned function takes it off again. */
-export function pushDeskDirty(check: Check, save: SaveOffer | null = null): () => void {
-  const entry: Entry = { check, save };
+export function pushDeskDirty(check: Check, save: SaveOffer | null = null, window: string | null = null): () => void {
+  const entry: Entry = { check, save, window };
   stack.push(entry);
   return () => {
     const at = stack.lastIndexOf(entry);
@@ -55,15 +58,29 @@ export function pushDeskDirty(check: Check, save: SaveOffer | null = null): () =
   };
 }
 
+/** The page on top: the last registered outside windows or in the window on screen. */
+function topEntry(): Entry | undefined {
+  for (let index = stack.length - 1; index >= 0; index -= 1) {
+    const entry = stack[index]!;
+    if (entry.window === null || entry.window === deskActiveWindowId.value) return entry;
+  }
+  return undefined;
+}
+
 /** True when the page on top has registered itself and has unsaved changes. */
 export function deskIsDirty(): boolean {
-  return stack[stack.length - 1]?.check() === true;
+  return topEntry()?.check() === true;
+}
+
+/** True when a page in desk window `id` has unsaved changes (the taskbar marks it). */
+export function deskWindowDirty(id: string): boolean {
+  return stack.some((entry) => entry.window === id && entry.check());
 }
 
 /** Resolves `true` when it is fine to leave. A dirty page waits for the user's answer. */
 export function askDeskLeave(): Promise<boolean> {
   if (!deskIsDirty()) return Promise.resolve(true);
-  return ask('This page', stack[stack.length - 1]?.save?.() ?? null);
+  return ask('This page', topEntry()?.save?.() ?? null);
 }
 
 /**
@@ -129,11 +146,12 @@ function warnOnUnload(event: BeforeUnloadEvent): void {
  * mounted, and the browser's reload and close warning is on only while the page is dirty.
  */
 export function useDeskDirty(isDirty: Check, save: SaveOffer | null = null): void {
-  const pop = pushDeskDirty(isDirty, save);
+  const pop = pushDeskDirty(isDirty, save, inject(DESK_WINDOW_ID, null));
 
+  // Switching desk windows leaves this page open in its own window: nothing is lost, so nothing to ask.
   if (!inDeskPageDialog()) {
-    onBeforeRouteLeave(() => askDeskLeave());
-    onBeforeRouteUpdate((to, from) => onlyTabChanged(to, from) || askDeskLeave());
+    onBeforeRouteLeave(() => deskWindowSwitching() || askDeskLeave());
+    onBeforeRouteUpdate((to, from) => onlyTabChanged(to, from) || deskWindowSwitching() || askDeskLeave());
   }
 
   let listening = false;

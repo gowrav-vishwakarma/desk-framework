@@ -68,6 +68,11 @@ export interface DeskLayer {
    * `initial` that mounts later (a grid shown once its data loads) may take over only from this one.
    */
   autoFocusedId: string | null;
+  /**
+   * In a kept-alive part that is not on screen (a background desk window): the layer keeps its place in the
+   * stack but no key, action or focus pass reaches it until it is shown again.
+   */
+  suspended: boolean;
 }
 
 let nextId = 1;
@@ -96,15 +101,22 @@ export function createDeskLayer(modal = false): DeskLayer {
     refocusOnEnter: true,
     lastFieldId: null,
     autoFocusedId: null,
+    suspended: false,
   };
   nextId += 1;
   return layer;
 }
 
+/** The layers in reach: the stack without suspended ones (background windows). Usually the stack itself. */
+function live(): readonly DeskLayer[] {
+  return stack.some((layer) => layer.suspended) ? stack.filter((layer) => !layer.suspended) : stack;
+}
+
 /** The layer whose root element is `root`. The stack is a few entries, so a scan is cheap. */
 export function layerByRoot(root: Element): DeskLayer | null {
-  for (let index = stack.length - 1; index >= 0; index -= 1) {
-    const layer = stack[index];
+  const layers = live();
+  for (let index = layers.length - 1; index >= 0; index -= 1) {
+    const layer = layers[index];
     if (layer?.root === root) return layer;
   }
   return null;
@@ -119,16 +131,18 @@ export function popDeskLayer(layer: DeskLayer): void {
   if (index >= 0) stack.splice(index, 1);
 }
 
+/** The layers keys and actions reach, bottom first. Suspended layers (background windows) are left out. */
 export function deskLayers(): readonly DeskLayer[] {
-  return stack;
+  return live();
 }
 
 export function topDeskLayer(): DeskLayer | null {
-  return stack[stack.length - 1] ?? null;
+  const layers = live();
+  return layers[layers.length - 1] ?? null;
 }
 
 export function hasModalDeskLayer(): boolean {
-  return stack.some((layer) => layer.modal);
+  return live().some((layer) => layer.modal);
 }
 
 function asHandler(input: DeskHandlerInput): DeskKeyHandler {
@@ -189,7 +203,7 @@ export function resolveLayerHandler(layers: readonly DeskLayer[], actionIds: rea
 
 /** Run an action through the same stack a key press uses. Used by toolbar buttons. */
 export function runDeskAction(actionId: string): boolean {
-  const handler = resolveLayerHandler(stack, [actionId]);
+  const handler = resolveLayerHandler(live(), [actionId]);
   if (!handler) return false;
   // An AI agent never commits for the user (`automation/agent/gate.ts`).
   if (isCommitAction(actionId) && agentCommitRefusal(actionId)) return false;

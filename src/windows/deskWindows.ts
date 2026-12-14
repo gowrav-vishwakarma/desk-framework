@@ -1,0 +1,356 @@
+import { computed, ref, shallowRef } from 'vue';
+import type { RouteLocationNormalized, Router } from 'vue-router';
+import { askDeskLeave, deskWindowDirty } from '../form/leaveGuard';
+import { deskActiveWindowId, setDeskWindowSwitching } from './windowContext';
+
+export { deskActiveWindowId, deskWindowSwitching } from './windowContext';
+
+/**
+ * Desk windows: every menu pick opens its own window in the page, as in a desktop program. Windows open
+ * maximized; the footer's taskbar lists them, a click (or a key) brings one back, and minimize or close puts
+ * it away. Moving inside a window (list to form and back) stays in that window. Only the window on screen
+ * is live: the others are kept alive off screen (state, scroll and unsaved edits stay), and their keys and
+ * automation nodes are suspended.
+ *
+ * The address bar always shows the window on screen, so a reload opens it again; the list of windows is
+ * kept per browser tab (sessionStorage) and per desk place (company, branch, year), so several browser
+ * tabs can hold different companies side by side.
+ */
+
+export interface DeskWindow {
+  /** Stable within this browser tab. */
+  readonly id: string;
+  /** Where the window was opened from (the menu's address, no query): a second pick of it brings it back. */
+  readonly origin: string;
+  /** Where the window is now (address with query). */
+  fullPath: string;
+  title: string;
+  minimized: boolean;
+  /** Its page is alive (it was shown since this load). Windows restored after a reload load when shown. */
+  kept: boolean;
+  /** Order of last use: higher is more recent. */
+  used: number;
+}
+
+/** Where an address sits on the desk: `scope` names the company, branch and year; `rest` '' is the desktop (home). */
+export interface DeskWindowPlace {
+  scope: string;
+  rest: string;
+}
+
+export interface DeskWindowsConfig {
+  /** Where `path` sits on the desk, or null for an address that is not a desk page (sign-in, company choice). */
+  place: (path: string) => DeskWindowPlace | null;
+  /** The desktop's address for a scope: where the desk goes when no window is left on screen. */
+  home: (scope: string) => string;
+  /** A window's title for its address; the page's own heading replaces it once shown. */
+  titleOf?: (path: string) => string;
+  /** How many windows stay alive off screen; older ones (without unsaved changes) reload when shown. */
+  maxKept?: number;
+}
+
+const STORAGE_PREFIX = 'desk-windows:';
+const PREF_KEY = 'desk-windows';
+const DEFAULT_MAX_KEPT = 8;
+
+/** Windows mode on (the default for people) or off (one page at a time, as before). */
+export const deskWindowsOn = ref(readWindowsPref());
+export const deskWindows = ref<DeskWindow[]>([]);
+export const deskActiveWindow = computed(() => deskWindows.value.find((win) => win.id === deskActiveWindowId.value) ?? null);
+/** Component names of windows alive off screen: the KeepAlive include list. */
+export const deskKeptWindowNames = computed(() => deskWindows.value.filter((win) => win.kept).map((win) => deskWindowComponentName(win.id)));
+
+let config: DeskWindowsConfig | null = null;
+let router: Router | null = null;
+const scope = shallowRef<string | null>(null);
+let counter = 0;
+let tick = 0;
+/** The window the navigation under way belongs to; set by open, activate, minimize and close. */
+let intended: { fullPath: string; windowId: string | null; newOrigin?: string | undefined } | null = null;
+
+function readWindowsPref(): boolean {
+  if (typeof window === 'undefined') return false;
+  const query = new URLSearchParams(window.location.search);
+  const forced = query.get('deskWindows');
+  if (forced === '1') return true;
+  if (forced === '0') return false;
+  // An automated run drives one page at a time until it asks for windows.
+  if (query.get('deskAutomation') === '1') return false;
+  try {
+    return localStorage.getItem(PREF_KEY) !== 'off';
+  } catch {
+    return true;
+  }
+}
+
+export function setDeskWindowsOn(on: boolean): void {
+  deskWindowsOn.value = on;
+  try {
+    localStorage.setItem(PREF_KEY, on ? 'on' : 'off');
+  } catch {
+    // A private window keeps it until reload.
+  }
+  if (!on) {
+    deskWindows.value = [];
+    deskActiveWindowId.value = null;
+    persist();
+    return;
+  }
+  // Turned on: the page on screen becomes the first window.
+  if (router) resolve(router.currentRoute.value);
+}
+
+export function deskWindowComponentName(id: string): string {
+  return `DeskWindow_${id}`;
+}
+
+function pathOf(fullPath: string): string {
+  return fullPath.split(/[?#]/)[0] ?? fullPath;
+}
+
+function titleFor(fullPath: string): string {
+  return config?.titleOf?.(pathOf(fullPath)) ?? pathOf(fullPath).split('/').filter(Boolean).pop() ?? 'Window';
+}
+
+interface Stored {
+  counter: number;
+  active: string | null;
+  windows: Pick<DeskWindow, 'id' | 'origin' | 'fullPath' | 'title' | 'minimized' | 'used'>[];
+}
+
+function storage(): Storage | null {
+  try {
+    return typeof sessionStorage === 'undefined' ? null : sessionStorage;
+  } catch {
+    return null;
+  }
+}
+
+function persist(): void {
+  if (!scope.value) return;
+  const stored: Stored = {
+    counter,
+    active: deskActiveWindowId.value,
+    windows: deskWindows.value.map(({ id, origin, fullPath, title, minimized, used }) => ({ id, origin, fullPath, title, minimized, used })),
+  };
+  try {
+    storage()?.setItem(STORAGE_PREFIX + scope.value, JSON.stringify(stored));
+  } catch {
+    // Full storage: the list lives until reload.
+  }
+}
+
+/** The windows of `next` (company, branch, year), as this browser tab left them. Their pages load when shown. */
+function load(next: string): void {
+  persist();
+  scope.value = next;
+  let stored: Stored | null = null;
+  try {
+    const raw = storage()?.getItem(STORAGE_PREFIX + next);
+    stored = raw ? (JSON.parse(raw) as Stored) : null;
+  } catch {
+    stored = null;
+  }
+  counter = Math.max(counter, stored?.counter ?? 0);
+  deskWindows.value = (stored?.windows ?? []).map((win) => ({ ...win, kept: false }));
+  tick = Math.max(0, ...deskWindows.value.map((win) => win.used));
+  deskActiveWindowId.value = null;
+}
+
+function newWindow(fullPath: string, origin: string): DeskWindow {
+  counter += 1;
+  return { id: `w${counter}`, origin, fullPath, title: titleFor(fullPath), minimized: false, kept: true, used: 0 };
+}
+
+/** Keep at most maxKept windows alive: the least recently used without unsaved changes reload when shown again. */
+function trimKept(): void {
+  const max = config?.maxKept ?? DEFAULT_MAX_KEPT;
+  const kept = deskWindows.value.filter((win) => win.kept && win.id !== deskActiveWindowId.value);
+  const over = kept.length - (max - 1);
+  if (over <= 0) return;
+  kept
+    .filter((win) => !deskWindowDirty(win.id))
+    .sort((a, b) => a.used - b.used)
+    .slice(0, over)
+    .forEach((win) => {
+      win.kept = false;
+    });
+}
+
+/** Which window `to` belongs to: decided before the page renders, so each window's page sees only its own route. */
+function resolve(to: RouteLocationNormalized): void {
+  const place = config?.place(to.path);
+  if (!place) return;
+  if (place.scope !== scope.value) load(place.scope);
+  const want = intended && intended.fullPath === to.fullPath ? intended : null;
+  intended = null;
+  if (place.rest === '') {
+    deskActiveWindowId.value = null;
+    persist();
+    return;
+  }
+  let win: DeskWindow | null = null;
+  if (want?.windowId) win = deskWindows.value.find((item) => item.id === want.windowId) ?? null;
+  if (!win && want?.newOrigin !== undefined) {
+    win = newWindow(to.fullPath, want.newOrigin);
+    deskWindows.value.push(win);
+  }
+  // A reload, or Back / Forward onto another window's page: that window.
+  if (!win) win = deskWindows.value.find((item) => item.fullPath === to.fullPath) ?? null;
+  // A move inside the page on screen (list to form): the same window.
+  if (!win) win = deskActiveWindow.value;
+  if (!win) {
+    win = newWindow(to.fullPath, to.path);
+    deskWindows.value.push(win);
+  }
+  win.fullPath = to.fullPath;
+  win.kept = true;
+  win.minimized = false;
+  tick += 1;
+  win.used = tick;
+  deskActiveWindowId.value = win.id;
+  trimKept();
+  persist();
+}
+
+/** The window list follows the router from now on. Returns the uninstall. */
+export function installDeskWindows(nextRouter: Router, nextConfig: DeskWindowsConfig): () => void {
+  router = nextRouter;
+  config = nextConfig;
+  const current = nextRouter.currentRoute.value;
+  if (deskWindowsOn.value) resolve(current);
+  const removeResolve = nextRouter.beforeResolve((to) => {
+    if (deskWindowsOn.value) resolve(to);
+  });
+  const removeAfter = nextRouter.afterEach(() => {
+    setDeskWindowSwitching(false);
+  });
+  return () => {
+    persist();
+    removeResolve();
+    removeAfter();
+    router = null;
+    config = null;
+  };
+}
+
+async function go(fullPath: string, windowId: string | null, newOrigin?: string): Promise<void> {
+  if (!router) return;
+  intended = { fullPath, windowId, newOrigin };
+  setDeskWindowSwitching(true);
+  try {
+    await router.push(fullPath);
+  } finally {
+    setDeskWindowSwitching(false);
+  }
+}
+
+/** Whether a desk host runs windows now (installed and on). */
+export function deskWindowsActive(): boolean {
+  return router !== null && deskWindowsOn.value;
+}
+
+/**
+ * Open `fullPath` as a window: a menu pick. An open window from the same menu address comes back instead
+ * (where it was left). With windows off, it is a plain navigation.
+ */
+export async function openDeskWindow(fullPath: string): Promise<void> {
+  if (!router) return;
+  if (!deskWindowsOn.value) {
+    await router.push(fullPath);
+    return;
+  }
+  const resolved = router.resolve(fullPath);
+  const place = config?.place(resolved.path);
+  if (!place || place.rest === '') {
+    await go(resolved.fullPath, null);
+    return;
+  }
+  const origin = resolved.path;
+  const open = deskWindows.value.find((win) => win.origin === origin);
+  if (open) {
+    await activateDeskWindow(open.id);
+    return;
+  }
+  await go(resolved.fullPath, null, origin);
+}
+
+export async function activateDeskWindow(id: string): Promise<void> {
+  const win = deskWindows.value.find((item) => item.id === id);
+  if (!win) return;
+  if (win.id === deskActiveWindowId.value) {
+    win.minimized = false;
+    return;
+  }
+  await go(win.fullPath, win.id);
+}
+
+/** The window to show when `leaving` goes away: the last used one still up, else the desktop. */
+function nextAfter(leaving: string): DeskWindow | null {
+  return [...deskWindows.value].filter((win) => win.id !== leaving && !win.minimized).sort((a, b) => b.used - a.used)[0] ?? null;
+}
+
+async function showNext(leaving: string): Promise<void> {
+  const next = nextAfter(leaving);
+  if (next) {
+    await go(next.fullPath, next.id);
+    return;
+  }
+  if (scope.value && config) await go(config.home(scope.value), null);
+}
+
+export async function minimizeDeskWindow(id = deskActiveWindowId.value): Promise<void> {
+  const win = deskWindows.value.find((item) => item.id === id);
+  if (!win) return;
+  win.minimized = true;
+  persist();
+  if (win.id === deskActiveWindowId.value) await showNext(win.id);
+}
+
+/** Close a window. One with unsaved changes is shown first and asks; resolves false when the user keeps it. */
+export async function closeDeskWindow(id = deskActiveWindowId.value): Promise<boolean> {
+  const win = deskWindows.value.find((item) => item.id === id);
+  if (!win) return false;
+  if (deskWindowDirty(win.id)) {
+    if (win.id !== deskActiveWindowId.value) await activateDeskWindow(win.id);
+    if (!(await askDeskLeave())) return false;
+  }
+  if (win.id === deskActiveWindowId.value) await showNext(win.id);
+  deskWindows.value = deskWindows.value.filter((item) => item.id !== win.id);
+  persist();
+  return true;
+}
+
+/** Alt+PageDown / PageUp: the next or previous window in taskbar order (a minimized one comes back). */
+export async function stepDeskWindow(delta: 1 | -1): Promise<void> {
+  const list = deskWindows.value;
+  if (list.length === 0) return;
+  const at = list.findIndex((win) => win.id === deskActiveWindowId.value);
+  const next = list[(at + delta + list.length) % list.length];
+  if (next) await activateDeskWindow(next.id);
+}
+
+/** Ctrl+Alt+1..9: the nth window on the taskbar. */
+export async function nthDeskWindow(n: number): Promise<void> {
+  const win = deskWindows.value[n - 1];
+  if (win) await activateDeskWindow(win.id);
+}
+
+/** The page's own heading names its window once shown ("Edit Account: Cash" over the menu's "Accounts"). */
+export function setDeskWindowTitle(id: string, title: string): void {
+  const win = deskWindows.value.find((item) => item.id === id);
+  if (!win || !title || win.title === title) return;
+  win.title = title;
+  persist();
+}
+
+/** Clears all state; for specs. */
+export function resetDeskWindows(): void {
+  deskWindows.value = [];
+  deskActiveWindowId.value = null;
+  scope.value = null;
+  counter = 0;
+  tick = 0;
+  intended = null;
+  setDeskWindowSwitching(false);
+}

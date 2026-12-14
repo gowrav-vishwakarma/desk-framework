@@ -173,6 +173,42 @@ a message names.
 once, beside `DeskConfirmHost`): one at a time, above pages and dialogs; a notice of the same id while one is shown
 merges into it (details added once), so a burst of changes is one dialog.
 
+## Effects levels: how much motion and glass
+
+`theme/deskEffects.ts` sets `data-desk-effects="off|light|full"` on the document. The user picks Auto (the default) or a level
+in the theme menu (`DeskThemeEffectsSection`). Auto follows a suggestion from the machine: processor cores, memory, a
+software-only GPU, the system's reduced-motion / reduced-transparency / data-saver settings and a short frame-time sample
+taken after the first screen settles; the reasons show as the row's tooltip.
+
+- **Off**: no transitions and no blur. Busy spinners still turn, because they are the only sign of work.
+- **Light**: short fades and soft shadows, no blur. `--desk-chrome-blur` is forced to 0 and `backdrop-filter` is off.
+- **Full**: themes may blur fixed chrome (menu bar, footer, menus, dialogs) through `--desk-chrome-blur`. Never blur grids, rows
+  or anything that scrolls.
+
+Themes key extra effects on the attribute and animate only `transform` and `opacity` for `var(--desk-motion)`.
+
+## Desk windows (opt-in)
+
+A host that wants each menu pick in its own window renders `DeskWindowHost` where it had its routed `DeskPageLayer`, calls
+`installDeskWindows(router, { place, home, titleOf })` in its layout, opens menu picks with `openDeskWindow(path)` and puts
+`DeskWindowTaskbar` in its footer. A host that does none of this works as before, one page at a time.
+
+- Windows open maximized. Moving inside a window (from a list to a form and back) stays in that window. A second pick of the same
+  menu address brings its window back where it was left.
+- Windows off screen are kept alive (`KeepAlive`, at most `maxKept`; the oldest without unsaved changes reload when shown).
+  Their key layers and automation nodes are suspended (`layer.suspended`, `node.suspended`), so keys, `__desk.top` and
+  snapshots see only the window on screen.
+- Each window gives its pages a route of their own (`windows/windowRoute.ts`), which follows the router only while that window
+  is on screen.
+- Switching windows never asks about unsaved changes, because the page stays open. Closing a window with changes shows it and asks.
+  `deskIsDirty` looks only at the window on screen; `deskWindowDirty(id)` marks a window on the taskbar.
+- The address bar is the window on screen, so a reload shows it again. The window list is kept per browser tab
+  (sessionStorage) and per place (`place(path).scope`: company, branch, year).
+- Keys: Alt+PageDown / Alt+PageUp next / previous, Ctrl+Alt+1..9 the nth window, Ctrl+Alt+M minimize, Ctrl+Alt+W close.
+- `__desk.windows`: `list()`, `open(target)` (as a menu pick), `activate(id)`, `minimize(id?)`, `close(id?)`, `mode(on?)`. With windows
+  on, `navigate` is a menu pick too. Automated runs (`?deskAutomation=1`) start with windows off unless `?deskWindows=1`.
+- The user turns windows on or off with `setDeskWindowsOn`, kept in localStorage.
+
 ## Shell tint: which part of the app this is
 
 `<DeskShell tint="partner">` marks the shell (`data-desk-tint`) so a user always knows which part of the app they are

@@ -1,4 +1,4 @@
-import { inject, nextTick, onMounted, onUnmounted, provide, watch, type InjectionKey, type Ref } from 'vue';
+import { inject, nextTick, onActivated, onDeactivated, onMounted, onUnmounted, provide, watch, type InjectionKey, type Ref } from 'vue';
 import { focusLateInitial, focusLayerInitial } from '../focus/useDeskFocus';
 import {
   addDeskFields,
@@ -66,6 +66,13 @@ export function provideDeskLayer(host: DeskLayerHost): DeskLayer {
     pushDeskLayer(layer);
     onMounted(focusOnOpen);
   }
+  // Kept alive but off screen (a background desk window): out of reach of keys until shown again.
+  onDeactivated(() => {
+    layer.suspended = true;
+  });
+  onActivated(() => {
+    layer.suspended = false;
+  });
   onUnmounted(() => popDeskLayer(layer));
   return layer;
 }

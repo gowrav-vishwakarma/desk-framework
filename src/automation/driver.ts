@@ -1,6 +1,7 @@
 import { plainText } from './text';
 import { deskHost } from '../host';
-import { whenDeskLeaveAsked } from '../form/leaveGuard';
+import { deskWindowDirty, whenDeskLeaveAsked } from '../form/leaveGuard';
+import { activateDeskWindow, closeDeskWindow, deskActiveWindowId, deskWindows, deskWindowsOn, minimizeDeskWindow, setDeskWindowsOn } from '../windows/deskWindows';
 import { readDeskUi, replaceDeskUi, writeDeskPref, readDeskPref } from '../storage/deskPrefs';
 import { auditDesk } from './audit';
 import { pendingDeskWork, waitDeskIdle } from './busy';
@@ -46,6 +47,32 @@ function fieldsUnder(form: DeskNode): DeskNode[] {
   return out;
 }
 
+function deskWindowList() {
+  return {
+    on: deskWindowsOn.value,
+    active: deskActiveWindowId.value,
+    windows: deskWindows.value.map((win, index) => ({
+      id: win.id,
+      index: index + 1,
+      title: win.title,
+      route: win.fullPath,
+      active: win.id === deskActiveWindowId.value,
+      minimized: win.minimized,
+      dirty: deskWindowDirty(win.id),
+    })),
+  };
+}
+
+async function windowStep(work: () => Promise<void>) {
+  try {
+    await work();
+    await waitDeskIdle();
+    return { ok: true, ...deskWindowList() };
+  } catch (error) {
+    return { ok: false, error: error instanceof Error ? error.message : String(error), ...deskWindowList() };
+  }
+}
+
 export function createDeskDriver() {
   const library: Record<string, DeskSet> = {};
   const hooks = { onStep: (step: { path: string; op: string; args: Record<string, unknown>; outcome: DeskOutcome }) => recordDeskAct(step.path, step.op, step.args, step.outcome) };
@@ -62,7 +89,8 @@ export function createDeskDriver() {
       version: DESK_DRIVER_VERSION,
       kinds: nodeKindsPresent(),
       paths: 'kind:name segments joined by /. A trailing part works when unique (grid:items). `top` is the topmost dialog or page. Trailing row:<key>/col:<id> become args.',
-      calls: ['snapshot', 'describe', 'act', 'click.prepare', 'click.finish', 'fill', 'fillForm', 'waitIdle', 'keys.press', 'keys.type', 'focus', 'audit', 'events.since', 'record.start', 'record.stop', 'sets.capture', 'sets.apply', 'sets.diff', 'navigate', 'targets', 'fields', 'rows', 'prefs.readAll', 'prefs.write', 'prefs.replaceAll'],
+      calls: ['snapshot', 'describe', 'act', 'click.prepare', 'click.finish', 'fill', 'fillForm', 'waitIdle', 'keys.press', 'keys.type', 'focus', 'audit', 'events.since', 'record.start', 'record.stop', 'sets.capture', 'sets.apply', 'sets.diff', 'navigate', 'targets', 'fields', 'rows', 'prefs.readAll', 'prefs.write', 'prefs.replaceAll', 'windows.list', 'windows.open', 'windows.activate', 'windows.minimize', 'windows.close', 'windows.mode'],
+      windows: 'With windows on, navigate opens a window as a menu pick does; top and snapshot see only the window on screen.',
     }),
     nodes: () => nodeList(),
     /** A person's click, made by the testkit: `prepare` marks the element (or refuses, or says there is none), `finish` reports what the click changed. */
@@ -229,6 +257,24 @@ export function createDeskDriver() {
       },
     },
     count: () => liveDeskNodes().length,
+    /** Desk windows: each menu pick opens a window; only the one on screen is live for every other call. */
+    windows: {
+      list: () => deskWindowList(),
+      mode: (on?: boolean) => {
+        if (on !== undefined) setDeskWindowsOn(on);
+        return { on: deskWindowsOn.value };
+      },
+      async open(target: string) {
+        const outcome = await driver.navigate(target);
+        return { ...outcome, windows: deskWindowList() };
+      },
+      activate: (id: string) => windowStep(() => activateDeskWindow(id)),
+      minimize: (id?: string) => windowStep(() => minimizeDeskWindow(id ?? deskActiveWindowId.value)),
+      close: (id?: string) => windowStep(async () => {
+        const closed = await closeDeskWindow(id ?? deskActiveWindowId.value);
+        if (!closed) throw new Error('the window was kept: it has unsaved changes and the user (or the leave dialog) kept it');
+      }),
+    },
   };
   return driver;
 }

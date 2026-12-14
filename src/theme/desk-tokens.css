@@ -297,3 +297,35 @@
   --desk-text-shadow: none;
   --desk-chrome-blur: 12px;
 }
+
+/*
+ * Effects levels (theme/deskEffects.ts sets data-desk-effects on the document element).
+ * Motion stays on transform and opacity at --desk-motion; blur is drawn only on fixed chrome and only at Full.
+ */
+:root {
+  --desk-motion: 140ms;
+  --desk-ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+:root:not([data-desk-effects='full']) {
+  --desk-chrome-blur: 0px !important;
+}
+:root:not([data-desk-effects='full']) *,
+:root:not([data-desk-effects='full']) *::before,
+:root:not([data-desk-effects='full']) *::after {
+  backdrop-filter: none !important;
+}
+:root[data-desk-effects='off'] {
+  --desk-motion: 0ms;
+}
+/* Off: nothing slides or fades. Busy spinners keep turning: they are the only sign of work. */
+:root[data-desk-effects='off'] *,
+:root[data-desk-effects='off'] *::before,
+:root[data-desk-effects='off'] *::after {
+  transition: none !important;
+  scroll-behavior: auto !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --desk-motion: 0ms;
+  }
+}

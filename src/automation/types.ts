@@ -80,6 +80,8 @@ export interface DeskNode {
   path: () => string;
   isOpen: () => boolean;
   ops: () => Record<string, DeskOpDef>;
+  /** Kept alive but off screen (a background desk window): not open until shown again. */
+  suspended?: boolean;
 }
 
 export interface DeskIssueView {

@@ -1,4 +1,4 @@
-import { inject, onMounted, onUnmounted, onUpdated, provide, toValue, type InjectionKey } from 'vue';
+import { inject, onActivated, onDeactivated, onMounted, onUnmounted, onUpdated, provide, toValue, type InjectionKey } from 'vue';
 import { deskHost } from '../host';
 import type { DeskNode, DeskNodeKind, DeskNodeSpec, DeskOpDef } from './types';
 
@@ -39,7 +39,7 @@ export function registerDeskNode(spec: DeskNodeSpec, parent: DeskNode | null): D
     name: () => clean(toValue(spec.name) || 'unnamed'),
     segment: () => `${spec.kind}:${node.name()}${siblingSuffix(node)}`,
     path: () => (parent ? `${parent.path()}/${node.segment()}` : node.segment()),
-    isOpen: () => (spec.open ? spec.open() && (parent ? parent.isOpen() : true) : parent ? parent.isOpen() : true),
+    isOpen: () => !node.suspended && (spec.open ? spec.open() : true) && (parent ? parent.isOpen() : true),
     ops: () => (typeof spec.ops === 'function' ? spec.ops() : (spec.ops ?? {})),
   };
   nodes.set(uid, node);
@@ -95,6 +95,12 @@ export function useDeskAutomationNode(spec: DeskNodeSpec): DeskNodeHandle {
   const doStamp = (): void => stamp(node);
   onMounted(doStamp);
   onUpdated(doStamp);
+  onDeactivated(() => {
+    node.suspended = true;
+  });
+  onActivated(() => {
+    node.suspended = false;
+  });
   onUnmounted(() => unregisterDeskNode(node));
   return { node, stamp: doStamp, path: () => node.path() };
 }

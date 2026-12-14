@@ -22,6 +22,12 @@ export const DESK_EXTRA: DeskBindings = {
   'desk-move-right': ['ctrl', 'arrowright'],
   'desk-tab-prev': ['ctrl', 'shift', 'arrowleft'],
   'desk-tab-next': ['ctrl', 'shift', 'arrowright'],
+  // Desk windows (windows/deskWindows.ts); unused while windows are off.
+  'desk-window-next': ['alt', 'pagedown'],
+  'desk-window-prev': ['alt', 'pageup'],
+  'desk-window-minimize': ['ctrl', 'alt', 'm'],
+  'desk-window-close': ['ctrl', 'alt', 'w'],
+  ...Object.fromEntries(Array.from({ length: 9 }, (_, index) => [`desk-window-${index + 1}`, ['ctrl', 'alt', String(index + 1)]])),
 };
 
 /** Framework keys, then the host's own action keys, then the preset, then the user's overrides. */

@@ -7,6 +7,7 @@ import './theme/desk-grid.css';
 import './theme/desk-form-layout.css';
 import './theme/themes';
 import './theme/deskFontSize';
+import './theme/deskEffects';
 
 export { default as DeskShell } from './layout/DeskShell.vue';
 export { default as DeskMenuBar } from './layout/DeskMenuBar.vue';
@@ -110,6 +111,16 @@ export {
   deskUiScale,
   DESK_FONT_SIZE_PRESETS,
 } from './theme/deskFontSize';
+export {
+  applyDeskEffects,
+  DESK_EFFECTS_LEVELS,
+  deskEffects,
+  deskEffectsChoice,
+  deskEffectsFromSignals,
+  deskEffectsSuggestion,
+  readDeskDeviceSignals,
+  refreshDeskEffectsSuggestion,
+} from './theme/deskEffects';
 export { createIndexedDbPrefStore } from './storage/indexedDbPrefStore';
 export { readDeskPref, writeDeskPref, readDeskUi, replaceDeskUi } from './storage/deskPrefs';
 export { mergeDeskMenus, useDeskContextMenu } from './menu/fieldMenu';
@@ -140,6 +151,7 @@ export type { DeskHandlerInput } from './keys/layers';
 export type { DeskBindings } from './keys/keymap';
 export type { DeskTheme } from './theme/themes';
 export type { DeskFontSizePreset, DeskFontSizePresetId } from './theme/deskFontSize';
+export type { DeskDeviceSignals, DeskEffectsChoice, DeskEffectsLevel, DeskEffectsOption, DeskEffectsSuggestion } from './theme/deskEffects';
 export type { DeskPrefStore } from './storage/prefStore';
 export type { DeskMenuNode, DeskMenuRefusal } from './menu/deskMenu';
 export { DESK_MENU_REFUSAL_ICONS } from './menu/deskMenu';
@@ -202,6 +214,23 @@ export { deskPresetId, setDeskPreset } from './keys/deskKeymap';
 export { dispatchDeskKey } from './keys/dispatcher';
 export { addDeskHandlers } from './keys/layers';
 export { default as DeskThemeFontSizeSection } from './layout/DeskThemeFontSizeSection.vue';
+export { default as DeskThemeEffectsSection } from './layout/DeskThemeEffectsSection.vue';
+export { default as DeskWindowHost } from './windows/DeskWindowHost.vue';
+export { default as DeskWindowTaskbar } from './windows/DeskWindowTaskbar.vue';
+export {
+  activateDeskWindow,
+  closeDeskWindow,
+  deskActiveWindow,
+  deskActiveWindowId,
+  deskWindows,
+  deskWindowsOn,
+  installDeskWindows,
+  minimizeDeskWindow,
+  openDeskWindow,
+  setDeskWindowsOn,
+  stepDeskWindow,
+} from './windows/deskWindows';
+export type { DeskWindow, DeskWindowPlace, DeskWindowsConfig } from './windows/deskWindows';
 export { default as DeskToolbarMenu } from './layout/DeskToolbarMenu.vue';
 export { useDeskToolbar } from './layout/toolbar';
 export { useDeskShellLayer } from './layout/useDeskShellLayer';
