@@ -18,6 +18,17 @@
         <span class="desk-taskbar-title">{{ win.title }}</span>
       </button>
       <button
+        v-if="win.loadedAt"
+        type="button"
+        class="desk-taskbar-age"
+        :class="`is-${ageState(win)}`"
+        :data-desk-field="`desk-window-reload-${win.id}`"
+        :title="`Loaded ${ageLabel(win)}${ageLabel(win) === 'just now' ? '' : ' ago'}: reload (${deskKeyLabel('desk-window-refresh')})`"
+        @click.stop="reload(win.id)"
+      >
+        ({{ ageLabel(win) }})
+      </button>
+      <button
         type="button"
         class="desk-taskbar-close"
         :data-desk-field="`desk-window-close-${win.id}`"
@@ -32,6 +43,7 @@
 </template>
 
 <script setup lang="ts">
+import { onBeforeUnmount, ref } from 'vue';
 import { deskKeyLabel } from '../keys/deskKeymap';
 import { useDeskLayer } from '../keys/useDeskLayer';
 import { deskWindowDirty } from '../form/leaveGuard';
@@ -40,13 +52,37 @@ import {
   closeDeskWindow,
   deskActiveWindowId,
   deskWindows,
+  deskAgeLabel,
+  deskAgeState,
   deskWindowsOn,
   minimizeDeskWindow,
+  refreshDeskWindow,
   nthDeskWindow,
   stepDeskWindow,
 } from './deskWindows';
 
-/** The footer's list of open windows: a click brings one up (or minimizes the one on screen), × closes it. */
+/**
+ * The footer's list of open windows: a click brings one up (or minimizes the one on screen), × closes it. Each shows
+ * how old its data is, "(5 min)": switching windows never reloads, so this is how a user knows; a click on it reloads
+ * that window. The age turns orange, then red, at the times its page set (`useDeskFreshness`).
+ */
+
+// One clock for every entry, ticking slowly: the label changes by the minute.
+const now = ref(Date.now());
+const clock = setInterval(() => {
+  now.value = Date.now();
+}, 15_000);
+onBeforeUnmount(() => clearInterval(clock));
+
+type Win = (typeof deskWindows.value)[number];
+
+function ageLabel(win: Win): string {
+  return deskAgeLabel(Math.max(0, now.value - win.loadedAt));
+}
+
+function ageState(win: Win): string {
+  return deskAgeState(Math.max(0, now.value - win.loadedAt), win.freshness);
+}
 
 function dirty(id: string): boolean {
   return deskWindowDirty(id);
@@ -54,6 +90,12 @@ function dirty(id: string): boolean {
 
 function tip(title: string, index: number): string {
   return index < 9 ? `${title} (${deskKeyLabel(`desk-window-${index + 1}`)})` : title;
+}
+
+function reload(id: string): void {
+  void refreshDeskWindow(id).then(() => {
+    now.value = Date.now();
+  });
 }
 
 function pick(id: string): void {
@@ -72,6 +114,14 @@ useDeskLayer({
     'desk-window-prev': { when: on, run: () => void stepDeskWindow(-1) },
     'desk-window-minimize': { when: on, run: () => void minimizeDeskWindow() },
     'desk-window-close': { when: on, run: () => void closeDeskWindow() },
+    'desk-window-refresh': {
+      when: on,
+      run: () => {
+        void refreshDeskWindow().then(() => {
+          now.value = Date.now();
+        });
+      },
+    },
     ...Object.fromEntries(
       Array.from({ length: 9 }, (_, index) => [`desk-window-${index + 1}`, { when: on, run: () => void nthDeskWindow(index + 1) }]),
     ),
@@ -125,6 +175,29 @@ useDeskLayer({
 .desk-taskbar-item:hover {
   background: var(--desk-hover-bg, #e9ecef);
 }
+.desk-taskbar-age {
+  padding: 0 4px;
+  border: 0;
+  border-radius: 3px;
+  background: transparent;
+  color: var(--desk-muted, dimgray);
+  font: inherit;
+  font-size: 0.85em;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.desk-taskbar-age:hover {
+  background: var(--desk-hover-bg, #e9ecef);
+  color: var(--desk-text, #212529);
+}
+.desk-taskbar-age.is-warn {
+  color: var(--desk-tone-alert, #b45309);
+  font-weight: 600;
+}
+.desk-taskbar-age.is-stale {
+  color: var(--desk-tone-danger, #c0392b);
+  font-weight: 600;
+}
 .desk-taskbar-close {
   width: 1.4em;
   height: 1.4em;
@@ -138,7 +211,30 @@ useDeskLayer({
   line-height: 1;
   visibility: hidden;
 }
-.desk-taskbar-item:is(:hover, .is-active) .desk-taskbar-close {
+.desk-taskbar-item:is(:hover, .is-active) .desk-taskbar-age {
+  padding: 0 4px;
+  border: 0;
+  border-radius: 3px;
+  background: transparent;
+  color: var(--desk-muted, dimgray);
+  font: inherit;
+  font-size: 0.85em;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.desk-taskbar-age:hover {
+  background: var(--desk-hover-bg, #e9ecef);
+  color: var(--desk-text, #212529);
+}
+.desk-taskbar-age.is-warn {
+  color: var(--desk-tone-alert, #b45309);
+  font-weight: 600;
+}
+.desk-taskbar-age.is-stale {
+  color: var(--desk-tone-danger, #c0392b);
+  font-weight: 600;
+}
+.desk-taskbar-close {
   visibility: visible;
 }
 .desk-taskbar-close:hover {

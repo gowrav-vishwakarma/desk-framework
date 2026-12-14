@@ -13,6 +13,8 @@ import {
   openDeskWindow,
   resetDeskWindows,
   stepDeskWindow,
+  deskAgeLabel,
+  deskAgeState,
 } from '../src/windows/deskWindows';
 import { deskWindowSwitching } from '../src/windows/windowContext';
 import { askDeskLeave, answerDeskLeave, deskIsDirty, deskLeaveAsked, pushDeskDirty } from '../src/form/leaveGuard';
@@ -194,5 +196,18 @@ describe('desk windows and the page on top', () => {
     expect(ran).toBe('page');
     popDeskLayer(page);
     popDeskLayer(shell);
+  });
+
+  it('says a window\u2019s age in plain words and colours it by the page\u2019s freshness', () => {
+    expect(deskAgeLabel(10_000)).toBe('just now');
+    expect(deskAgeLabel(5 * 60_000 + 5)).toBe('5 min');
+    expect(deskAgeLabel(2 * 3_600_000)).toBe('2 h');
+    expect(deskAgeLabel(3 * 86_400_000)).toBe('3 d');
+    const page = { warnAfter: 60_000, staleAfter: 300_000 };
+    expect(deskAgeState(59_000, page)).toBe('fresh');
+    expect(deskAgeState(60_000, page)).toBe('warn');
+    expect(deskAgeState(300_000, page)).toBe('stale');
+    const report = { warnAfter: 3_600_000, staleAfter: 21_600_000 };
+    expect(deskAgeState(300_000, report)).toBe('fresh');
   });
 });

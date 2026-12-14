@@ -11,16 +11,11 @@ const ROUTE_KEYS = ['path', 'fullPath', 'name', 'params', 'query', 'hash', 'matc
 export function provideDeskWindowRoute(active: Ref<boolean>): void {
   const router = useRouter();
   const own = shallowRef<RouteLocationNormalizedLoaded>(router.currentRoute.value);
-  watch(
-    () => router.currentRoute.value,
-    (route) => {
-      if (active.value) own.value = route;
-    },
-    { flush: 'sync' },
-  );
-  watch(active, (on) => {
-    if (on) own.value = router.currentRoute.value;
-  }, { flush: 'sync' });
+  // The route and the window on screen change in the same tick; by the time this runs both are settled, so a
+  // window left behind never takes the next window's route.
+  watch([() => router.currentRoute.value, active], ([route, on]) => {
+    if (on) own.value = route;
+  });
   const fields = Object.fromEntries(ROUTE_KEYS.map((key) => [key, computed(() => (own.value as unknown as Record<string, unknown>)[key])]));
   provide(routeLocationKey, reactive(fields) as unknown as RouteLocationNormalizedLoaded);
   provide(routerViewLocationKey, own);

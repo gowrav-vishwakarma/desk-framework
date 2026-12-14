@@ -3,7 +3,7 @@
     <template v-if="deskWindowsOn">
       <KeepAlive :include="deskKeptWindowNames">
         <component :is="frameOf(deskActiveWindowId)" v-if="Component && deskActiveWindowId" :key="deskActiveWindowId" :window-id="deskActiveWindowId">
-          <DeskPageLayer :key="route.path" v-bind="nameOf(route.path)">
+          <DeskPageLayer :key="`${route.path}#${generationOf(deskActiveWindowId)}`" v-bind="nameOf(route.path)">
             <component :is="Component" />
           </DeskPageLayer>
         </component>
@@ -22,7 +22,7 @@
 import { defineComponent, h, type Component as VueComponent } from 'vue';
 import DeskPageLayer from '../layout/DeskPageLayer.vue';
 import DeskWindowFrame from './DeskWindowFrame.vue';
-import { deskActiveWindowId, deskKeptWindowNames, deskWindowComponentName, deskWindowsOn } from './deskWindows';
+import { deskActiveWindowId, deskKeptWindowNames, deskWindowComponentName, deskWindows, deskWindowsOn } from './deskWindows';
 
 /**
  * The routed page area with desk windows: each window is kept alive under its own name, so closing one (or
@@ -32,6 +32,11 @@ const props = defineProps<{ pageName?: (path: string) => string }>();
 
 function nameOf(path: string): { name?: string } {
   return props.pageName ? { name: props.pageName(path) } : {};
+}
+
+/** A reload bumps the window's generation: the page is built again under a new key. */
+function generationOf(id: string): number {
+  return deskWindows.value.find((win) => win.id === id)?.generation ?? 0;
 }
 
 const frames = new Map<string, VueComponent>();

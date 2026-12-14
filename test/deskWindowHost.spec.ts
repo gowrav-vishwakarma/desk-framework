@@ -1,0 +1,157 @@
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { mount, flushPromises, type VueWrapper } from '@vue/test-utils';
+import { defineComponent, h, onMounted, onUnmounted, ref, watch } from 'vue';
+import { RouterView, createMemoryHistory, createRouter, useRoute, type Router } from 'vue-router';
+import DeskWindowHost from '../src/windows/DeskWindowHost.vue';
+import { deskActiveWindowId, deskWindows, deskWindowsOn, installDeskWindows, openDeskWindow, refreshDeskWindow, resetDeskWindows } from '../src/windows/deskWindows';
+import { useDeskFreshness } from '../src/windows/useDeskFreshness';
+
+let mounts: string[] = [];
+let unmounts: string[] = [];
+/** Route params each page saw change: a page in a background window must never see another window's route. */
+let seen: string[] = [];
+
+function page(name: string) {
+  return defineComponent({
+    name: `Page_${name}`,
+    setup() {
+      const route = useRoute();
+      const typed = ref('');
+      onMounted(() => mounts.push(name));
+      onUnmounted(() => unmounts.push(name));
+      watch(() => route.fullPath, (path) => seen.push(`${name}:${path}`));
+      return () => h('input', { class: `page-${name}`, value: typed.value, onInput: (event: Event) => (typed.value = (event.target as HTMLInputElement).value) });
+    },
+  });
+}
+
+function makeRouter(): Router {
+  return createRouter({
+    history: createMemoryHistory(),
+    routes: [
+      {
+        path: '/c1',
+        component: { render: () => h(DeskWindowHost) },
+        children: [
+          { path: '', component: page('home') },
+          { path: 'accounts', component: page('accounts') },
+          { path: 'items', component: page('items') },
+          { path: 'items/:id', component: page('item') },
+          {
+            path: 'report',
+            component: defineComponent({
+              setup() {
+                useDeskFreshness({ warnAfter: 3_600_000, staleAfter: 21_600_000 });
+                return () => h('p', 'report');
+              },
+            }),
+          },
+        ],
+      },
+    ],
+  });
+}
+
+const config = {
+  place: (path: string) => {
+    const found = /^\/(c\d+)(?:\/(.*))?$/.exec(path);
+    return found ? { scope: found[1]!, rest: found[2] ?? '' } : null;
+  },
+  home: (scope: string) => `/${scope}`,
+};
+
+describe('desk window host', () => {
+  let wrapper: VueWrapper;
+  let router: Router;
+  let stop: () => void;
+
+  beforeEach(async () => {
+    sessionStorage.clear();
+    resetDeskWindows();
+    deskWindowsOn.value = true;
+    mounts = [];
+    unmounts = [];
+    seen = [];
+    router = makeRouter();
+    await router.push('/c1');
+    stop = installDeskWindows(router, config);
+    wrapper = mount({ render: () => h(RouterView) }, {
+      global: { plugins: [router] },
+    });
+    await flushPromises();
+  });
+
+  afterEach(() => {
+    wrapper.unmount();
+    stop();
+  });
+
+  it('keeps each window page alive across switches, with what was typed', async () => {
+    await openDeskWindow('/c1/accounts');
+    await flushPromises();
+    await wrapper.find('.page-accounts').setValue('cash');
+    await openDeskWindow('/c1/items');
+    await flushPromises();
+    expect(wrapper.find('.page-accounts').exists()).toBe(false);
+    await openDeskWindow('/c1/accounts');
+    await flushPromises();
+    expect((wrapper.find('.page-accounts').element as HTMLInputElement).value).toBe('cash');
+    expect(mounts.filter((name) => name === 'accounts')).toHaveLength(1);
+    expect(unmounts).not.toContain('accounts');
+    expect(unmounts).not.toContain('items');
+    expect(deskWindows.value.map((win) => win.origin)).toEqual(['/c1/accounts', '/c1/items']);
+  });
+
+  it('never shows a background page the route of another window', async () => {
+    await openDeskWindow('/c1/accounts');
+    await flushPromises();
+    await openDeskWindow('/c1/items');
+    await flushPromises();
+    await router.push('/c1/items/7');
+    await flushPromises();
+    await openDeskWindow('/c1/accounts');
+    await flushPromises();
+    expect(seen.filter((line) => line.startsWith('accounts:'))).toEqual([]);
+    expect(deskActiveWindowId.value).toBe(deskWindows.value[0]!.id);
+  });
+
+  it('drops the page of a closed window', async () => {
+    await openDeskWindow('/c1/accounts');
+    await flushPromises();
+    await openDeskWindow('/c1/items');
+    await flushPromises();
+    const { closeDeskWindow } = await import('../src/windows/deskWindows');
+    await closeDeskWindow(deskWindows.value[0]!.id);
+    await flushPromises();
+    expect(unmounts).toContain('accounts');
+    expect(unmounts).not.toContain('items');
+  });
+
+  it('switching never reloads; a reload builds the page again and resets its age', async () => {
+    await openDeskWindow('/c1/accounts');
+    await flushPromises();
+    const accounts = deskWindows.value[0]!;
+    const first = accounts.loadedAt;
+    expect(first).toBeGreaterThan(0);
+    await openDeskWindow('/c1/items');
+    await flushPromises();
+    await openDeskWindow('/c1/accounts');
+    await flushPromises();
+    expect(mounts.filter((name) => name === 'accounts')).toHaveLength(1);
+    accounts.loadedAt = first - 400_000;
+    expect(await refreshDeskWindow()).toBe(true);
+    await flushPromises();
+    expect(mounts.filter((name) => name === 'accounts')).toHaveLength(2);
+    expect(unmounts.filter((name) => name === 'accounts')).toHaveLength(1);
+    expect(Date.now() - accounts.loadedAt).toBeLessThan(1000);
+  });
+
+  it('takes the freshness a page sets, and the default back when it goes', async () => {
+    await openDeskWindow('/c1/report');
+    await flushPromises();
+    expect(deskWindows.value[0]!.freshness).toEqual({ warnAfter: 3_600_000, staleAfter: 21_600_000 });
+    await router.push('/c1/items');
+    await flushPromises();
+    expect(deskWindows.value[0]!.freshness).toEqual({ warnAfter: 60_000, staleAfter: 300_000 });
+  });
+});

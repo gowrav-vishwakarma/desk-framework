@@ -8,7 +8,7 @@
 import { computed, nextTick, onActivated, onBeforeUnmount, onMounted, provide, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
 import { DESK_WINDOW_ID, deskActiveWindowId } from './windowContext';
-import { setDeskWindowTitle } from './deskWindows';
+import { markDeskWindowLoaded, setDeskWindowTitle } from './deskWindows';
 import { provideDeskWindowRoute } from './windowRoute';
 
 /** One desk window: its own route, its id for the pages in it, and its title from the page's heading. */
@@ -29,6 +29,7 @@ function readTitle(): void {
 // The heading appears once the page has loaded; watch the window's own subtree, cheaply (text changes only).
 let observer: MutationObserver | null = null;
 onMounted(() => {
+  markDeskWindowLoaded(props.windowId);
   readTitle();
   if (typeof MutationObserver === 'undefined' || !root.value) return;
   let queued = false;
@@ -43,7 +44,10 @@ onMounted(() => {
   observer.observe(root.value, { childList: true, subtree: true, characterData: true });
 });
 onActivated(() => void nextTick(readTitle));
-watch(() => route.fullPath, () => void nextTick(readTitle));
+watch(() => route.fullPath, () => {
+  markDeskWindowLoaded(props.windowId);
+  void nextTick(readTitle);
+});
 onBeforeUnmount(() => observer?.disconnect());
 </script>
 

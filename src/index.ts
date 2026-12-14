@@ -227,10 +227,12 @@ export {
   installDeskWindows,
   minimizeDeskWindow,
   openDeskWindow,
+  refreshDeskWindow,
   setDeskWindowsOn,
   stepDeskWindow,
 } from './windows/deskWindows';
-export type { DeskWindow, DeskWindowPlace, DeskWindowsConfig } from './windows/deskWindows';
+export { useDeskFreshness } from './windows/useDeskFreshness';
+export type { DeskFreshness, DeskWindow, DeskWindowPlace, DeskWindowsConfig } from './windows/deskWindows';
 export { default as DeskToolbarMenu } from './layout/DeskToolbarMenu.vue';
 export { useDeskToolbar } from './layout/toolbar';
 export { useDeskShellLayer } from './layout/useDeskShellLayer';

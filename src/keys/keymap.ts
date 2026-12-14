@@ -27,6 +27,8 @@ export const DESK_EXTRA: DeskBindings = {
   'desk-window-prev': ['alt', 'pageup'],
   'desk-window-minimize': ['ctrl', 'alt', 'm'],
   'desk-window-close': ['ctrl', 'alt', 'w'],
+  // Ctrl+R reloads the window on screen, not the whole desk; with windows off it stays the browser's reload.
+  'desk-window-refresh': ['ctrl', 'r'],
   ...Object.fromEntries(Array.from({ length: 9 }, (_, index) => [`desk-window-${index + 1}`, ['ctrl', 'alt', String(index + 1)]])),
 };
 

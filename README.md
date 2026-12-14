@@ -204,8 +204,11 @@ A host that wants each menu pick in its own window renders `DeskWindowHost` wher
   `deskIsDirty` looks only at the window on screen; `deskWindowDirty(id)` marks a window on the taskbar.
 - The address bar is the window on screen, so a reload shows it again. The window list is kept per browser tab
   (sessionStorage) and per place (`place(path).scope`: company, branch, year).
-- Keys: Alt+PageDown / Alt+PageUp next / previous, Ctrl+Alt+1..9 the nth window, Ctrl+Alt+M minimize, Ctrl+Alt+W close.
-- `__desk.windows`: `list()`, `open(target)` (as a menu pick), `activate(id)`, `minimize(id?)`, `close(id?)`, `mode(on?)`. With windows
+- Keys: Alt+PageDown / Alt+PageUp next / previous, Ctrl+Alt+1..9 the nth window, Ctrl+Alt+M minimize, Ctrl+Alt+W close, Ctrl+R reload
+  the window on screen (with windows off, Ctrl+R stays the browser's reload).
+- Switching never reloads a page. Each taskbar entry shows its data's age, "(5 min)", and a click on it reloads that window. The age turns
+  orange, then red, after the page's `useDeskFreshness({ warnAfter, staleAfter })` times (default 1 and 5 minutes).
+- `__desk.windows`: `list()` (with each window's `loadedAt`), `open(target)` (as a menu pick), `activate(id)`, `minimize(id?)`, `close(id?)`, `refresh(id?)`, `mode(on?)`. With windows
   on, `navigate` is a menu pick too. Automated runs (`?deskAutomation=1`) start with windows off unless `?deskWindows=1`.
 - The user turns windows on or off with `setDeskWindowsOn`, kept in localStorage.
 

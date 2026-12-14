@@ -1,7 +1,7 @@
 import { plainText } from './text';
 import { deskHost } from '../host';
 import { deskWindowDirty, whenDeskLeaveAsked } from '../form/leaveGuard';
-import { activateDeskWindow, closeDeskWindow, deskActiveWindowId, deskWindows, deskWindowsOn, minimizeDeskWindow, setDeskWindowsOn } from '../windows/deskWindows';
+import { activateDeskWindow, closeDeskWindow, deskActiveWindowId, deskWindows, deskWindowsOn, minimizeDeskWindow, refreshDeskWindow, setDeskWindowsOn } from '../windows/deskWindows';
 import { readDeskUi, replaceDeskUi, writeDeskPref, readDeskPref } from '../storage/deskPrefs';
 import { auditDesk } from './audit';
 import { pendingDeskWork, waitDeskIdle } from './busy';
@@ -59,6 +59,7 @@ function deskWindowList() {
       active: win.id === deskActiveWindowId.value,
       minimized: win.minimized,
       dirty: deskWindowDirty(win.id),
+      loadedAt: win.loadedAt ? new Date(win.loadedAt).toISOString() : null,
     })),
   };
 }
@@ -89,7 +90,7 @@ export function createDeskDriver() {
       version: DESK_DRIVER_VERSION,
       kinds: nodeKindsPresent(),
       paths: 'kind:name segments joined by /. A trailing part works when unique (grid:items). `top` is the topmost dialog or page. Trailing row:<key>/col:<id> become args.',
-      calls: ['snapshot', 'describe', 'act', 'click.prepare', 'click.finish', 'fill', 'fillForm', 'waitIdle', 'keys.press', 'keys.type', 'focus', 'audit', 'events.since', 'record.start', 'record.stop', 'sets.capture', 'sets.apply', 'sets.diff', 'navigate', 'targets', 'fields', 'rows', 'prefs.readAll', 'prefs.write', 'prefs.replaceAll', 'windows.list', 'windows.open', 'windows.activate', 'windows.minimize', 'windows.close', 'windows.mode'],
+      calls: ['snapshot', 'describe', 'act', 'click.prepare', 'click.finish', 'fill', 'fillForm', 'waitIdle', 'keys.press', 'keys.type', 'focus', 'audit', 'events.since', 'record.start', 'record.stop', 'sets.capture', 'sets.apply', 'sets.diff', 'navigate', 'targets', 'fields', 'rows', 'prefs.readAll', 'prefs.write', 'prefs.replaceAll', 'windows.list', 'windows.open', 'windows.activate', 'windows.minimize', 'windows.close', 'windows.refresh', 'windows.mode'],
       windows: 'With windows on, navigate opens a window as a menu pick does; top and snapshot see only the window on screen.',
     }),
     nodes: () => nodeList(),
@@ -270,6 +271,10 @@ export function createDeskDriver() {
       },
       activate: (id: string) => windowStep(() => activateDeskWindow(id)),
       minimize: (id?: string) => windowStep(() => minimizeDeskWindow(id ?? deskActiveWindowId.value)),
+      /** Load a window's page again (switching never reloads). */
+      refresh: (id?: string) => windowStep(async () => {
+        if (!(await refreshDeskWindow(id ?? deskActiveWindowId.value))) throw new Error('not reloaded: unsaved changes were kept');
+      }),
       close: (id?: string) => windowStep(async () => {
         const closed = await closeDeskWindow(id ?? deskActiveWindowId.value);
         if (!closed) throw new Error('the window was kept: it has unsaved changes and the user (or the leave dialog) kept it');

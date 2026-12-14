@@ -30,7 +30,22 @@ export interface DeskWindow {
   kept: boolean;
   /** Order of last use: higher is more recent. */
   used: number;
+  /** When its page last loaded (ms); 0 until shown in this load. The taskbar shows its age. */
+  loadedAt: number;
+  /** Bumped by a reload: the page under it is built again, so it fetches fresh data. */
+  generation: number;
+  /** When the age turns a warning colour and when stale (ms), as the page set them (`useDeskFreshness`). */
+  freshness: DeskFreshness;
 }
+
+/** How long a page's data stays fresh: after `warnAfter` ms its age shows orange, after `staleAfter` red. */
+export interface DeskFreshness {
+  warnAfter: number;
+  staleAfter: number;
+}
+
+/** One minute, five minutes: right for lists and entry; a report that changes slowly sets its own. */
+export const DESK_DEFAULT_FRESHNESS: DeskFreshness = { warnAfter: 60_000, staleAfter: 300_000 };
 
 /** Where an address sits on the desk: `scope` names the company, branch and year; `rest` '' is the desktop (home). */
 export interface DeskWindowPlace {
@@ -152,14 +167,14 @@ function load(next: string): void {
     stored = null;
   }
   counter = Math.max(counter, stored?.counter ?? 0);
-  deskWindows.value = (stored?.windows ?? []).map((win) => ({ ...win, kept: false }));
+  deskWindows.value = (stored?.windows ?? []).map((win) => ({ ...win, kept: false, loadedAt: 0, generation: 0, freshness: { ...DESK_DEFAULT_FRESHNESS } }));
   tick = Math.max(0, ...deskWindows.value.map((win) => win.used));
   deskActiveWindowId.value = null;
 }
 
 function newWindow(fullPath: string, origin: string): DeskWindow {
   counter += 1;
-  return { id: `w${counter}`, origin, fullPath, title: titleFor(fullPath), minimized: false, kept: true, used: 0 };
+  return { id: `w${counter}`, origin, fullPath, title: titleFor(fullPath), minimized: false, kept: true, used: 0, loadedAt: 0, generation: 0, freshness: { ...DESK_DEFAULT_FRESHNESS } };
 }
 
 /** Keep at most maxKept windows alive: the least recently used without unsaved changes reload when shown again. */
@@ -177,7 +192,7 @@ function trimKept(): void {
     });
 }
 
-/** Which window `to` belongs to: decided before the page renders, so each window's page sees only its own route. */
+/** Which window `to` belongs to, once the router has moved there. */
 function resolve(to: RouteLocationNormalized): void {
   const place = config?.place(to.path);
   if (!place) return;
@@ -219,15 +234,18 @@ export function installDeskWindows(nextRouter: Router, nextConfig: DeskWindowsCo
   config = nextConfig;
   const current = nextRouter.currentRoute.value;
   if (deskWindowsOn.value) resolve(current);
-  const removeResolve = nextRouter.beforeResolve((to) => {
-    if (deskWindowsOn.value) resolve(to);
-  });
-  const removeAfter = nextRouter.afterEach(() => {
+  // Decided together with the route change (afterEach runs in the same tick as it), so a render never pairs one
+  // window with another window's page: that would drop the kept page of the window shown for a moment.
+  const removeAfter = nextRouter.afterEach((to, _from, failure) => {
     setDeskWindowSwitching(false);
+    if (failure) {
+      intended = null;
+      return;
+    }
+    if (deskWindowsOn.value) resolve(to);
   });
   return () => {
     persist();
-    removeResolve();
     removeAfter();
     router = null;
     config = null;
@@ -342,6 +360,47 @@ export function setDeskWindowTitle(id: string, title: string): void {
   if (!win || !title || win.title === title) return;
   win.title = title;
   persist();
+}
+
+/** The page in window `id` has (re)loaded now. */
+export function markDeskWindowLoaded(id: string): void {
+  const win = deskWindows.value.find((item) => item.id === id);
+  if (win) win.loadedAt = Date.now();
+}
+
+/** The page in window `id` says how long its data stays fresh; null puts the default back. */
+export function setDeskWindowFreshness(id: string, freshness: DeskFreshness | null): void {
+  const win = deskWindows.value.find((item) => item.id === id);
+  if (win) win.freshness = freshness ? { ...freshness } : { ...DESK_DEFAULT_FRESHNESS };
+}
+
+/**
+ * Load a window's page again (fresh data): it comes on screen and its page is built anew. Switching windows never
+ * reloads; this is the only way, so a quick look at another window costs no request. Unsaved changes ask first.
+ */
+export async function refreshDeskWindow(id = deskActiveWindowId.value): Promise<boolean> {
+  const win = deskWindows.value.find((item) => item.id === id);
+  if (!win) return false;
+  if (win.id !== deskActiveWindowId.value) await activateDeskWindow(win.id);
+  if (deskWindowDirty(win.id) && !(await askDeskLeave())) return false;
+  win.generation += 1;
+  win.loadedAt = Date.now();
+  return true;
+}
+
+/** "just now", "5 min", "2 h": the age the taskbar shows. */
+export function deskAgeLabel(ms: number): string {
+  if (ms < 60_000) return 'just now';
+  if (ms < 3_600_000) return `${Math.floor(ms / 60_000)} min`;
+  if (ms < 86_400_000) return `${Math.floor(ms / 3_600_000)} h`;
+  return `${Math.floor(ms / 86_400_000)} d`;
+}
+
+/** fresh, warn (orange) or stale (red), for an age against the page's freshness. */
+export function deskAgeState(ms: number, freshness: DeskFreshness): 'fresh' | 'warn' | 'stale' {
+  if (ms >= freshness.staleAfter) return 'stale';
+  if (ms >= freshness.warnAfter) return 'warn';
+  return 'fresh';
 }
 
 /** Clears all state; for specs. */
