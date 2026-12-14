@@ -1,6 +1,6 @@
 <template>
   <div ref="root" class="desk-window" :data-desk-window="windowId" :class="{ 'is-active': active }">
-    <slot />
+    <slot :generation="generation" />
   </div>
 </template>
 
@@ -8,13 +8,15 @@
 import { computed, nextTick, onActivated, onBeforeUnmount, onMounted, provide, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
 import { DESK_WINDOW_ID, deskActiveWindowId } from './windowContext';
-import { markDeskWindowLoaded, setDeskWindowTitle } from './deskWindows';
+import { deskWindows, markDeskWindowLoaded, setDeskWindowTitle } from './deskWindows';
 import { provideDeskWindowRoute } from './windowRoute';
 
 /** One desk window: its own route, its id for the pages in it, and its title from the page's heading. */
 const props = defineProps<{ windowId: string }>();
 const root = ref<HTMLElement | null>(null);
 const active = computed(() => deskActiveWindowId.value === props.windowId);
+/** This window's reload count (never another's): the page under it is keyed by it, so a reload rebuilds only this page. */
+const generation = computed(() => deskWindows.value.find((win) => win.id === props.windowId)?.generation ?? 0);
 provide(DESK_WINDOW_ID, props.windowId);
 provideDeskWindowRoute(active);
 const route = useRoute();

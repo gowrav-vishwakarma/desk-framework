@@ -143,6 +143,9 @@ describe('desk window host', () => {
     await flushPromises();
     expect(mounts.filter((name) => name === 'accounts')).toHaveLength(2);
     expect(unmounts.filter((name) => name === 'accounts')).toHaveLength(1);
+    // Only that window: the page kept in the other one stays as it was.
+    expect(mounts.filter((name) => name === 'items')).toHaveLength(1);
+    expect(unmounts).not.toContain('items');
     expect(Date.now() - accounts.loadedAt).toBeLessThan(1000);
   });
 
