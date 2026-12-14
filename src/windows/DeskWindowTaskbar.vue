@@ -1,5 +1,5 @@
 <template>
-  <div v-if="deskWindowsOn && deskWindows.length" class="desk-taskbar" role="tablist" aria-label="Open windows" data-desk-field="desk-taskbar">
+  <div v-if="deskWindowsOn && deskWindows.length" ref="rootEl" class="desk-taskbar" role="tablist" aria-label="Open windows" data-desk-field="desk-taskbar">
     <span
       v-for="(win, index) in deskWindows"
       :key="win.id"
@@ -47,6 +47,7 @@ import { onBeforeUnmount, ref } from 'vue';
 import { deskKeyLabel } from '../keys/deskKeymap';
 import { useDeskLayer } from '../keys/useDeskLayer';
 import { deskWindowDirty } from '../form/leaveGuard';
+import { useDeskAutomationNode } from '../automation/registry';
 import {
   activateDeskWindow,
   closeDeskWindow,
@@ -66,6 +67,19 @@ import {
  * how old its data is, "(5 min)": switching windows never reloads, so this is how a user knows; a click on it reloads
  * that window. The age turns orange, then red, at the times its page set (`useDeskFreshness`).
  */
+
+const rootEl = ref<HTMLElement | null>(null);
+
+// Its buttons sit in a node, as every shell control does (the audit's `outside-node`); the windows themselves are
+// read and driven through `__desk.windows`.
+useDeskAutomationNode({
+  kind: 'toolbar',
+  name: () => 'windows',
+  el: () => rootEl.value,
+  open: () => deskWindowsOn.value && deskWindows.value.length > 0,
+  read: () => ({ windows: deskWindows.value.map((win) => ({ id: win.id, title: win.title, active: win.id === deskActiveWindowId.value, minimized: win.minimized, dirty: deskWindowDirty(win.id) })) }),
+  brief: () => ({ active: deskActiveWindowId.value, windows: deskWindows.value.map((win) => win.id) }),
+});
 
 // One clock for every entry, ticking slowly: the label changes by the minute.
 const now = ref(Date.now());

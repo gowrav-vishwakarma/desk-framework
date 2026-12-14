@@ -217,6 +217,9 @@ function resolve(to: RouteLocationNormalized): void {
   }
   // A reload, or Back / Forward onto another window's page: that window.
   if (!win) win = deskWindows.value.find((item) => item.fullPath === to.fullPath) ?? null;
+  // Just restored (no window on screen yet): the window of that page, though the address gained a query on the way
+  // (`?deskAutomation=1`, a link with filters).
+  if (!win && !deskActiveWindow.value) win = deskWindows.value.find((item) => pathOf(item.fullPath) === to.path) ?? null;
   // A move inside the page on screen (list to form): the same window.
   if (!win) win = deskActiveWindow.value;
   if (!win) {

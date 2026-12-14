@@ -152,6 +152,18 @@ describe('desk windows', () => {
     run.stop();
   });
 
+  it('a reload whose address gained a query finds its window by page (no second window)', async () => {
+    let run = await start();
+    await openDeskWindow('/c1/accounts');
+    await openDeskWindow('/c1/items');
+    run.stop();
+    resetDeskWindows();
+    run = await start('/c1/items?deskAutomation=1');
+    expect(titles()).toEqual(['accounts', 'items']);
+    expect(active()).toBe('items');
+    run.stop();
+  });
+
   it('is a plain navigation with windows off', async () => {
     deskWindowsOn.value = false;
     const { router, stop } = await start();
