@@ -164,6 +164,49 @@ describe('desk drafts: an existing record', () => {
   });
 });
 
+describe('desk drafts: a navigation waiting on the leave question', () => {
+  it('the first key arriving while it waits does not cancel it: "Lose changes" opens the next record, and the key is not put on the page left', async () => {
+    const page = await open('/c/1/payment/edit/7');
+    let answer!: (leave: boolean) => void;
+    // As the leave guard: the navigation waits until the question is answered.
+    page.router.beforeEach((to, from) => (to.path === from.path ? true : new Promise<boolean>((resolve) => (answer = resolve))));
+    page.changes.arm();
+    page.form.name = 'Rent, corrected';
+    await settle();
+    expect(draftKey(page), 'no key yet: the draft waits its delay').toBeUndefined();
+    const going = page.router.push('/c/1/payment/edit/8');
+    await settle();
+    // The draft's delay ends while the question is open: its first key.
+    await page.changes.draft.flush();
+    await settle();
+    answer(true);
+    await going;
+    await settle();
+    expect(page.router.currentRoute.value.path).toBe('/c/1/payment/edit/8');
+    expect(draftKey(page)).toBeUndefined();
+  });
+
+  it('kept editing (the navigation refused): the key goes on the page as soon as it settles', async () => {
+    const page = await open('/c/1/payment/edit/7');
+    let answer!: (leave: boolean) => void;
+    page.router.beforeEach((to, from) => (to.path === from.path ? true : new Promise<boolean>((resolve) => (answer = resolve))));
+    page.changes.arm();
+    page.form.name = 'Rent, corrected';
+    await settle();
+    const going = page.router.push('/c/1/payment/edit/8');
+    await settle();
+    await page.changes.draft.flush();
+    await settle();
+    answer(false);
+    await going;
+    await settle();
+    expect(page.router.currentRoute.value.path).toBe('/c/1/payment/edit/7');
+    const key = draftKey(page);
+    expect(key).toMatch(/^[0-9a-f-]{36}$/);
+    expect(await kept('/c/1/payment/edit/7', key)).toEqual({ name: 'Rent, corrected', amount: 100 });
+  });
+});
+
 describe('desk drafts: scope and limits', () => {
   it('is kept apart per company, user and record', async () => {
     const page = await open('/c/1/payment/edit/7');

@@ -158,12 +158,31 @@ export function useDeskFormDraft<T>(form: DeskDraftForm<T>, keep = true): DeskDr
   let timer: ReturnType<typeof setTimeout> | null = null;
   let writing: Promise<void> = Promise.resolve();
 
-  /** A dirty form without a key yet gets one in its URL (no new history entry). */
+  /** A key waiting for a navigation to end: the page it belongs to and the key. */
+  let held: { path: string; key: string } | null = null;
+
+  /**
+   * A dirty form without a key yet gets one in its URL (no new history entry). While a navigation is under way (the
+   * leave question open) the URL waits: a replace now would cancel that navigation, and "Lose changes" would lead
+   * nowhere. The key goes on when it ends, if the page is still here (`putHeldKey`).
+   */
   function keyFor(next: Wanted): string {
     if (next.key) return next.key;
+    if (held && route && held.path === route.path) return held.key;
     const key = deskUuid();
-    if (router && route) void router.replace({ query: { ...route.query, [DESK_DRAFT_QUERY_KEY]: key } });
+    if (router && route) {
+      if (navigating) held = { path: route.path, key };
+      else void router.replace({ query: { ...route.query, [DESK_DRAFT_QUERY_KEY]: key } });
+    }
     return key;
+  }
+
+  /** After a navigation: a held key goes on the page it belongs to, if the user stayed and the form is still dirty. */
+  function putHeldKey(): void {
+    const waiting = held;
+    held = null;
+    if (!waiting || !router || !route || route.path !== waiting.path || urlKey.value || !form.dirty()) return;
+    void router.replace({ query: { ...route.query, [DESK_DRAFT_QUERY_KEY]: waiting.key } });
   }
 
   /** A clean form's key leaves the URL, unless the page is being left (a save that goes back to the list). */
@@ -237,6 +256,7 @@ export function useDeskFormDraft<T>(form: DeskDraftForm<T>, keep = true): DeskDr
     });
     const offAfter = router.afterEach(() => {
       navigating = false;
+      putHeldKey();
     });
     // A reload or a closed tab does not unmount: the last change is written on the way out.
     const out = () => void flush();
