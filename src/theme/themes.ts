@@ -8,6 +8,11 @@ export interface DeskTheme {
   label: string;
   /** Page, bar, and cursor, painted in the chooser while another theme is active. */
   swatches: readonly [string, string, string];
+  /**
+   * The theme's base size, as a share of the browser default (0.9 = 90%). The user's font size
+   * (`deskFontSize`) applies on top, so its Default is this size. Leave it out for 1.
+   */
+  scale?: number;
 }
 
 /**
@@ -32,6 +37,9 @@ const STORAGE_KEY = 'desk-theme';
 /** The theme on screen. The chooser reads this. */
 export const deskTheme = ref<DeskThemeId>('classic');
 
+/** The active theme's base size (`DeskTheme.scale`); 1 unless the theme says otherwise. */
+export const deskThemeScale = ref(1);
+
 /** A saved id that no theme claims yet. A later `registerDeskTheme` can still honour it. */
 let wanted: string | null = null;
 
@@ -44,8 +52,14 @@ export function deskThemeId(value: string | null | undefined): DeskThemeId {
   return 'classic';
 }
 
+function baseScale(theme: DeskTheme | undefined): number {
+  const scale = theme?.scale;
+  return typeof scale === 'number' && Number.isFinite(scale) && scale > 0 ? scale : 1;
+}
+
 function paint(id: DeskThemeId): void {
   deskTheme.value = id;
+  deskThemeScale.value = baseScale(themes.find((theme) => theme.id === id));
   if (typeof document !== 'undefined') document.documentElement.dataset.deskTheme = id;
 }
 
@@ -54,6 +68,7 @@ export function registerDeskTheme(theme: DeskTheme): void {
   const at = themes.findIndex((known) => known.id === theme.id);
   if (at >= 0) themes.splice(at, 1, theme);
   else themes.push(theme);
+  if (deskTheme.value === theme.id) deskThemeScale.value = baseScale(theme);
   if (wanted === theme.id) {
     wanted = null;
     paint(theme.id);

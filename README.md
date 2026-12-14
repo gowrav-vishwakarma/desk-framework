@@ -140,7 +140,7 @@ configureDesk({
   prefs, // optional DeskPrefStore; the IndexedDB default is used without it
 });
 
-registerDeskTheme({ id, label, swatches }); // optional extra theme, CSS under :root[data-desk-theme='<id>']
+registerDeskTheme({ id, label, swatches, scale }); // optional extra theme, CSS under :root[data-desk-theme='<id>']; scale = its base size (0.9 = 90%)
 ```
 
 ### Numbers and currencies
@@ -606,7 +606,7 @@ Every UI setting goes through a `DeskPrefStore` (`read`, `write`, `readAll`, `re
 
 Entries are keyed by the page or control: a form layout (`voucher:SI:<user id>`), the item-grid corner menu (`voucher-grid:SI`), a checklist (`lookup:party`, with list choices at `lookup:party:list`), hidden grid columns (`grid-columns:<storageKey>`), column widths (`grid-widths:<storageKey>`), middle-column order (`grid-order:<storageKey>`), per-column cell text layout (`grid-text-layout:<storageKey>`), a pivot layout (`pivot:<storageKey>`). Hidden columns and the pivot layout were once in `localStorage` under the bare `storageKey`; that value is copied into the store the first time it is read. `readDeskUi` returns the whole object for a download. `replaceDeskUi` puts a transferred copy back. `readDeskPref` returns null when nothing is saved or the store fails. These values are not cleared on logout.
 
-Shortcuts (`desk.keys.<user id>`), the chosen theme (`desk-theme`), and UI font scale (`desk-font-size`, a percent such as `90`) stay in `localStorage`, because the first paint needs them at once. Font scale sets root `rem` and `--desk-ui-scale` on the document; grid chrome, shell toolbar buttons, and `DeskFKeyBar` icons use the scale tokens in `desk-tokens.css`. A few hardcoded `px` in individual pages may not follow. Embedded desk shares the same document root as the classic shell.
+Shortcuts (`desk.keys.<user id>`), the chosen theme (`desk-theme`), and UI font scale (`desk-font-size`, a percent such as `90`) stay in `localStorage`, because the first paint needs them at once. Font scale is relative to the active theme's base size (`DeskTheme.scale`, default 1): the size on screen is `deskUiScale` = font size × theme base, so a theme at 0.9 paints its Default at 90% and Small at 81%. It sets root `rem` and `--desk-ui-scale` on the document; grid chrome, shell toolbar buttons, and `DeskFKeyBar` icons use the scale tokens in `desk-tokens.css`. Font sizes are written in `rem` so they follow; a hardcoded `px` font size does not. Embedded desk shares the same document root as the classic shell.
 
 ## Framework or product
 

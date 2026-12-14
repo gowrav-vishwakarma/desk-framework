@@ -391,7 +391,7 @@ import DeskLookupBox from '../form/DeskLookupBox.vue';
 import DeskBusy from '../layout/DeskBusy.vue';
 import { canReorderColumn, gridHasColumnGroups } from './deskColumnLayout';
 import { useDeskColumnLayout } from './useDeskColumnLayout';
-import { deskFontSizePercent } from '../theme/deskFontSize';
+import { deskUiScale } from '../theme/deskFontSize';
 
 const rows = defineModel<DeskGridRow[]>('rows', { required: true });
 
@@ -866,7 +866,7 @@ function onDrawerFocus(index: number): void {
   void moveTo(index, cursor.value.col, false);
 }
 
-const uiScale = computed(() => deskFontSizePercent.value / 100);
+const uiScale = deskUiScale;
 
 const virtualizer = useVirtualizer(
   computed(() => {
@@ -3205,7 +3205,7 @@ watch(
   },
 );
 
-watch(deskFontSizePercent, () => {
+watch(deskUiScale, () => {
   if (props.pageSizeChoice !== 'dynamic') return;
   dynamicFitSent = false;
   scheduleDynamicRemeasure();

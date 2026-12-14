@@ -29,7 +29,7 @@ const style = computed(() => {
   padding: 0 4px;
   background: var(--desk-cursor, rgb(108, 143, 108));
   color: #fff;
-  font-size: 11px;
+  font-size: 0.6875rem;
   line-height: 14px;
   white-space: nowrap;
 }
