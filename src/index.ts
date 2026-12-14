@@ -100,7 +100,7 @@ export type {
   DeskSetAdapter,
   DeskSetContext,
 } from './automation/types';
-export { registerDeskTheme } from './theme/themes';
+export { registerDeskTheme, setDeskDefaultTheme } from './theme/themes';
 export {
   applyDeskFontSize,
   applyDeskFontSizePreset,

@@ -141,6 +141,7 @@ configureDesk({
 });
 
 registerDeskTheme({ id, label, swatches }); // optional extra theme, CSS under :root[data-desk-theme='<id>']
+setDeskDefaultTheme(id); // optional: the theme of users who never chose one (Light otherwise); a saved choice always wins
 ```
 
 ### Numbers and currencies

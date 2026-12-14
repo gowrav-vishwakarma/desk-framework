@@ -49,21 +49,40 @@ function paint(id: DeskThemeId): void {
   if (typeof document !== 'undefined') document.documentElement.dataset.deskTheme = id;
 }
 
-/** Add a theme to the chooser. If the user saved this id earlier, it is painted now. */
+/** The theme of a user who never chose one: Light unless the host sets its own (`setDeskDefaultTheme`). */
+let hostDefault: DeskThemeId = 'classic';
+
+/** The user's saved choice is on screen: a host default never replaces it. */
+let userChoiceShown = false;
+
+/** Add a theme to the chooser. If the user saved this id earlier, it is painted now; else the host's default, if it is this one. */
 export function registerDeskTheme(theme: DeskTheme): void {
   const at = themes.findIndex((known) => known.id === theme.id);
   if (at >= 0) themes.splice(at, 1, theme);
   else themes.push(theme);
   if (wanted === theme.id) {
     wanted = null;
+    userChoiceShown = true;
+    paint(theme.id);
+  } else if (!userChoiceShown && hostDefault === theme.id) {
     paint(theme.id);
   }
+}
+
+/**
+ * The host's theme for users who never chose one (Light otherwise). A saved choice always wins; the default is painted
+ * now when its theme is registered, else when `registerDeskTheme` adds it. Call it once at start-up.
+ */
+export function setDeskDefaultTheme(id: DeskThemeId): void {
+  hostDefault = id;
+  if (!userChoiceShown && isThemeId(id)) paint(id);
 }
 
 /** Paint `id` now and keep it for the next load. An unknown id becomes Light. */
 export function applyDeskTheme(id: string): DeskThemeId {
   const theme = deskThemeId(id);
   wanted = null;
+  userChoiceShown = true;
   paint(theme);
   try {
     localStorage.setItem(STORAGE_KEY, theme);
@@ -84,9 +103,9 @@ function paintStoredTheme(): void {
     applyDeskTheme(stored);
     return;
   }
-  // Light for now. The saved choice stays in storage until a host registers that theme.
+  // The host's default (Light until it says) for now. A saved choice stays in storage until a host registers that theme.
   wanted = stored;
-  paint('classic');
+  paint(isThemeId(hostDefault) ? hostDefault : 'classic');
 }
 
 if (typeof document !== 'undefined') paintStoredTheme();
