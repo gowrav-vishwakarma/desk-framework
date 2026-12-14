@@ -6,7 +6,6 @@
 
 <script setup lang="ts">
 import { computed, nextTick, onActivated, onBeforeUnmount, onMounted, provide, ref, watch } from 'vue';
-import { useRoute } from 'vue-router';
 import { DESK_WINDOW_ID, deskActiveWindowId } from './windowContext';
 import { deskWindows, markDeskWindowLoaded, setDeskWindowTitle } from './deskWindows';
 import { provideDeskWindowRoute } from './windowRoute';
@@ -18,8 +17,7 @@ const active = computed(() => deskActiveWindowId.value === props.windowId);
 /** This window's reload count (never another's): the page under it is keyed by it, so a reload rebuilds only this page. */
 const generation = computed(() => deskWindows.value.find((win) => win.id === props.windowId)?.generation ?? 0);
 provide(DESK_WINDOW_ID, props.windowId);
-provideDeskWindowRoute(active);
-const route = useRoute();
+const route = provideDeskWindowRoute(active);
 
 const HEADING = '.desk-page-header__title, h1';
 
@@ -46,7 +44,8 @@ onMounted(() => {
   observer.observe(root.value, { childList: true, subtree: true, characterData: true });
 });
 onActivated(() => void nextTick(readTitle));
-watch(() => route.fullPath, () => {
+// A move inside this window (list to form) is a fresh load; switching to it is not.
+watch(() => route.value.fullPath, () => {
   markDeskWindowLoaded(props.windowId);
   void nextTick(readTitle);
 });

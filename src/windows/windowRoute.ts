@@ -1,4 +1,4 @@
-import { computed, provide, reactive, shallowRef, watch, type Ref } from 'vue';
+import { computed, provide, reactive, shallowRef, watch, type Ref, type ShallowRef } from 'vue';
 import { routeLocationKey, routerViewLocationKey, useRouter, type RouteLocationNormalizedLoaded } from 'vue-router';
 
 const ROUTE_KEYS = ['path', 'fullPath', 'name', 'params', 'query', 'hash', 'matched', 'meta', 'redirectedFrom', 'href'] as const;
@@ -8,7 +8,7 @@ const ROUTE_KEYS = ['path', 'fullPath', 'name', 'params', 'query', 'hash', 'matc
  * screen, so a page kept alive in a background window never sees another window's address (its watchers on
  * `route.params` stay quiet). Built the way vue-router builds its own reactive route.
  */
-export function provideDeskWindowRoute(active: Ref<boolean>): void {
+export function provideDeskWindowRoute(active: Ref<boolean>): ShallowRef<RouteLocationNormalizedLoaded> {
   const router = useRouter();
   const own = shallowRef<RouteLocationNormalizedLoaded>(router.currentRoute.value);
   // The route and the window on screen change in the same tick; by the time this runs both are settled, so a
@@ -19,4 +19,6 @@ export function provideDeskWindowRoute(active: Ref<boolean>): void {
   const fields = Object.fromEntries(ROUTE_KEYS.map((key) => [key, computed(() => (own.value as unknown as Record<string, unknown>)[key])]));
   provide(routeLocationKey, reactive(fields) as unknown as RouteLocationNormalizedLoaded);
   provide(routerViewLocationKey, own);
+  // The window's own route, for the frame itself: `useRoute()` there would read the parent's (the router's) route.
+  return own;
 }
