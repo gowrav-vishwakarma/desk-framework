@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createMemoryHistory, createRouter, type Router } from 'vue-router';
 import { defineComponent } from 'vue';
 import {
@@ -209,5 +209,35 @@ describe('desk windows and the page on top', () => {
     expect(deskAgeState(300_000, page)).toBe('stale');
     const report = { warnAfter: 3_600_000, staleAfter: 21_600_000 };
     expect(deskAgeState(300_000, report)).toBe('fresh');
+  });
+});
+
+describe('desk windows on or off at load', () => {
+  const load = async () => {
+    vi.resetModules();
+    return (await import('../src/windows/deskWindows')).deskWindowsOn.value;
+  };
+  const flag = window as { __DESK_WINDOWS__?: boolean };
+
+  beforeEach(() => {
+    localStorage.clear();
+    delete flag.__DESK_WINDOWS__;
+    window.history.replaceState(null, '', '/');
+  });
+
+  it('is on for a person by default and keeps their choice', async () => {
+    expect(await load()).toBe(true);
+    localStorage.setItem('desk-windows', 'off');
+    expect(await load()).toBe(false);
+  });
+
+  it('follows the test runner flag over the saved choice, and the address over both', async () => {
+    flag.__DESK_WINDOWS__ = false;
+    expect(await load()).toBe(false);
+    flag.__DESK_WINDOWS__ = true;
+    localStorage.setItem('desk-windows', 'off');
+    expect(await load()).toBe(true);
+    window.history.replaceState(null, '', '/?deskWindows=0');
+    expect(await load()).toBe(false);
   });
 });

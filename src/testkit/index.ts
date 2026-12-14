@@ -31,6 +31,19 @@ export {
 export { deskLocators } from './locators';
 export { deskPickFile, type DeskFileChooser } from './files';
 export { deskMenuBarPick, type DeskMenuBarPickOptions } from './menuBar';
+export {
+  deskCloseWindow,
+  deskReloadWindow,
+  deskSwitchWindow,
+  deskWindow,
+  deskWindowAge,
+  deskWindowAgeState,
+  deskWindowKey,
+  deskWindowLocators,
+  deskWindows,
+  type DeskWindowView,
+  type DeskWindowsView,
+} from './windows';
 export { deskChooseLayoutOptions, deskLayoutOption, deskLayoutOptions, type DeskLayoutOptionView } from './formLayout';
 export { deskOpenTab, deskOpenTabDirect, deskTabIds, type DeskTabsView } from './tabs';
 export { deskFormDiff, deskFormValues, deskFormWith, deskSettingsIssues, deskSettingsRows, type DeskFormValues, type DeskSettingsRowView } from './settings';

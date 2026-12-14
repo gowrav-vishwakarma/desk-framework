@@ -84,14 +84,18 @@ let tick = 0;
 /** The window the navigation under way belongs to; set by open, activate, minimize and close. */
 let intended: { fullPath: string; windowId: string | null; newOrigin?: string | undefined } | null = null;
 
+/**
+ * Windows on or off at load: `?deskWindows=1|0` in the address, else `window.__DESK_WINDOWS__` (a test runner sets it
+ * with an init script; automation alone cannot tell a test from a person, since the in-app AI turns it on too), else the
+ * user's choice (on by default).
+ */
 function readWindowsPref(): boolean {
   if (typeof window === 'undefined') return false;
-  const query = new URLSearchParams(window.location.search);
-  const forced = query.get('deskWindows');
+  const forced = new URLSearchParams(window.location.search).get('deskWindows');
   if (forced === '1') return true;
   if (forced === '0') return false;
-  // An automated run drives one page at a time until it asks for windows.
-  if (query.get('deskAutomation') === '1') return false;
+  const runner = (window as { __DESK_WINDOWS__?: unknown }).__DESK_WINDOWS__;
+  if (typeof runner === 'boolean') return runner;
   try {
     return localStorage.getItem(PREF_KEY) !== 'off';
   } catch {

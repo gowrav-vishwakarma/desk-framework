@@ -209,7 +209,7 @@ A host that wants each menu pick in its own window renders `DeskWindowHost` wher
 - Switching never reloads a page. Each taskbar entry shows its data's age, "(5 min)", and a click on it reloads that window. The age turns
   orange, then red, after the page's `useDeskFreshness({ warnAfter, staleAfter })` times (default 1 and 5 minutes).
 - `__desk.windows`: `list()` (with each window's `loadedAt`), `open(target)` (as a menu pick), `activate(id)`, `minimize(id?)`, `close(id?)`, `refresh(id?)`, `mode(on?)`. With windows
-  on, `navigate` is a menu pick too. Automated runs (`?deskAutomation=1`) start with windows off unless `?deskWindows=1`.
+  on, `navigate` is a menu pick too. A test runner sets `window.__DESK_WINDOWS__` (true / false) in an init script; `?deskWindows=1|0` in the address wins over it; else the user's choice. Automation alone cannot tell a test from a person (the in-app AI turns it on too).
 - The user turns windows on or off with `setDeskWindowsOn`, kept in localStorage.
 
 ## Shell tint: which part of the app this is
