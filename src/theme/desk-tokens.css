@@ -45,7 +45,8 @@
   --desk-hint: #8a5a00;
   --desk-text-shadow: 0.3px 0.3px 1px #ccc;
   --desk-chrome-blur: 0px;
-  --desk-ui-scale: 1;
+  /* The desk's base size (deskFontSize DESK_BASE_SCALE); the font size menu repaints it. */
+  --desk-ui-scale: 0.9;
   --desk-font: 0.88rem;
   --desk-row-height: calc(24px * var(--desk-ui-scale));
   --desk-header-height: calc(29px * var(--desk-ui-scale));

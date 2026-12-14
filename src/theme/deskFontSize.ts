@@ -1,5 +1,4 @@
-import { computed, ref, watch } from 'vue';
-import { deskThemeScale } from './themes';
+import { computed, ref } from 'vue';
 
 export type DeskFontSizePresetId = 'xsmall' | 'small' | 'default' | 'large';
 
@@ -21,13 +20,16 @@ const MAX_PERCENT = 150;
 const STORAGE_KEY = 'desk-font-size';
 
 /**
- * The user's font size as a percentage of the theme's base size (100 = the theme as designed).
- * The presets and the Custom field read and write this.
+ * The desk's base size, as a share of the browser default, for every theme. The font size's
+ * Default (100%) is this size; Small, Large and Custom are percentages of it.
  */
+export const DESK_BASE_SCALE = 0.9;
+
+/** The user's font size as a percentage of the desk's base size (100 = Default). */
 export const deskFontSizePercent = ref(100);
 
-/** The size on screen: the user's font size times the theme's base size (1 = browser default). */
-export const deskUiScale = computed(() => (deskFontSizePercent.value / 100) * deskThemeScale.value);
+/** The size on screen: the user's font size times the base size (1 = browser default). */
+export const deskUiScale = computed(() => (deskFontSizePercent.value / 100) * DESK_BASE_SCALE);
 
 function clampPercent(value: number): number {
   if (!Number.isFinite(value)) return 100;
@@ -56,8 +58,6 @@ function paint(percent: number): void {
   else root.style.fontSize = `${Math.round(scale * 10000) / 100}%`;
 }
 
-// A theme with its own base size repaints at once, before the next frame.
-watch(deskThemeScale, () => paint(deskFontSizePercent.value), { flush: 'sync' });
 
 /** Paint `percent` now and keep it for the next load. */
 export function applyDeskFontSize(percent: number): number {
