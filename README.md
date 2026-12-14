@@ -205,7 +205,7 @@ A host that wants each menu pick in its own window renders `DeskWindowHost` wher
 - The address bar is the window on screen, so a reload shows it again. The window list is kept per browser tab
   (sessionStorage) and per place (`place(path).scope`: company, branch, year).
 - Keys: Alt+PageDown / Alt+PageUp next / previous, Ctrl+Alt+1..9 the nth window, Ctrl+Alt+M minimize, Ctrl+Alt+W close, Ctrl+R reload
-  the window on screen (with windows off, Ctrl+R stays the browser's reload).
+  the window on screen (`releaseReservedDeskCombo`: with windows off, Ctrl+R is the browser's reload again; Ctrl+Shift+R always is).
 - Switching never reloads a page. Each taskbar entry shows its data's age, "(5 min)", and a click on it reloads that window. The age turns
   orange, then red, after the page's `useDeskFreshness({ warnAfter, staleAfter })` times (default 1 and 5 minutes).
 - `__desk.windows`: `list()` (with each window's `loadedAt`), `open(target)` (as a menu pick), `activate(id)`, `minimize(id?)`, `close(id?)`, `refresh(id?)`, `mode(on?)`. With windows

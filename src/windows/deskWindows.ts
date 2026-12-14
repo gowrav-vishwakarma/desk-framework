@@ -1,6 +1,7 @@
 import { computed, ref, shallowRef } from 'vue';
 import type { RouteLocationNormalized, Router } from 'vue-router';
 import { askDeskLeave, deskWindowDirty } from '../form/leaveGuard';
+import { releaseReservedDeskCombo } from '../keys/combo';
 import { deskActiveWindowId, setDeskWindowSwitching } from './windowContext';
 
 export { deskActiveWindowId, deskWindowSwitching } from './windowContext';
@@ -244,9 +245,13 @@ export function installDeskWindows(nextRouter: Router, nextConfig: DeskWindowsCo
     }
     if (deskWindowsOn.value) resolve(to);
   });
+  // Ctrl+R reloads the window on screen while windows are on; off, it is the browser's reload again. Ctrl+Shift+R stays
+  // the browser's in both.
+  const giveBackReload = releaseReservedDeskCombo('ctrl+r', () => deskWindowsOn.value);
   return () => {
     persist();
     removeAfter();
+    giveBackReload();
     router = null;
     config = null;
   };

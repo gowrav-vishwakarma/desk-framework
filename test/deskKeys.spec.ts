@@ -1,5 +1,5 @@
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { formatCombo, mayDispatch, presetToCombo, toCombo, type DeskKeyInput } from '../src/keys/combo';
+import { formatCombo, mayDispatch, presetToCombo, releaseReservedDeskCombo, toCombo, type DeskKeyInput } from '../src/keys/combo';
 import { comboConflicts, indexBindings, mergeBindings } from '../src/keys/keymap';
 import {
   addDeskFields,
@@ -51,6 +51,19 @@ describe('desk combos', () => {
     expect(mayDispatch('f8', true)).toBe(true);
     expect(mayDispatch('ctrl+s', true)).toBe(true);
     expect(mayDispatch('ctrl+x', true)).toBe(false);
+    expect(mayDispatch('ctrl+r', false)).toBe(false);
+  });
+
+  it('takes a reserved combo only while it is released (Ctrl+R with windows on)', () => {
+    let on = true;
+    const undo = releaseReservedDeskCombo('ctrl+r', () => on);
+    expect(mayDispatch('ctrl+r', false)).toBe(true);
+    expect(mayDispatch('ctrl+r', true)).toBe(true);
+    expect(mayDispatch('ctrl+shift+r', false)).toBe(false);
+    on = false;
+    expect(mayDispatch('ctrl+r', false)).toBe(false);
+    on = true;
+    undo();
     expect(mayDispatch('ctrl+r', false)).toBe(false);
   });
 });

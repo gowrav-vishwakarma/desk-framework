@@ -126,12 +126,24 @@ export function isBareCombo(combo: DeskCombo): boolean {
 
 /** Clipboard and undo stay native while typing, even when a preset binds them. */
 const NATIVE_TEXT_COMBOS = new Set(['ctrl+c', 'ctrl+v', 'ctrl+x', 'ctrl+z', 'ctrl+y', 'meta+c', 'meta+v', 'meta+x', 'meta+z']);
-/** Browser reload is never taken. */
+/** Browser reload is not taken, unless a part of the desk releases it for a while (`releaseReservedDeskCombo`). */
 const RESERVED_COMBOS = new Set(['ctrl+r', 'ctrl+shift+r', 'meta+r', 'meta+shift+r']);
+const released = new Map<DeskCombo, () => boolean>();
+
+/**
+ * Let the desk take a reserved combo while `when()` is true: desk windows take Ctrl+R to reload the window on
+ * screen, and give it back to the browser when windows are off. Returns the undo.
+ */
+export function releaseReservedDeskCombo(combo: DeskCombo, when: () => boolean): () => void {
+  released.set(combo, when);
+  return () => {
+    if (released.get(combo) === when) released.delete(combo);
+  };
+}
 
 /** Whether the global dispatcher may act on this combo, given where focus is. */
 export function mayDispatch(combo: DeskCombo, inEditable: boolean): boolean {
-  if (RESERVED_COMBOS.has(combo)) return false;
+  if (RESERVED_COMBOS.has(combo) && released.get(combo)?.() !== true) return false;
   if (!inEditable) return true;
   return !isBareCombo(combo) && !NATIVE_TEXT_COMBOS.has(combo);
 }
