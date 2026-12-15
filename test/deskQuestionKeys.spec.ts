@@ -2,6 +2,8 @@ import { flushPromises, mount } from '@vue/test-utils';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import DeskGrid from '../src/grid/DeskGrid.vue';
 import DeskField from '../src/form/DeskField.vue';
+import DeskSettingsGrid from '../src/grid/DeskSettingsGrid.vue';
+import { sectionRows } from '../src/grid/settings';
 import { configureDesk } from '../src/host';
 import type { DeskBindings } from '../src/keys/keymap';
 import { loadDeskKeymap } from '../src/keys/deskKeymap';
@@ -163,6 +165,55 @@ describe('? on a field', () => {
     const wrapper = field({ kind: 'select', options: [{ value: 'fifo', label: 'FIFO' }], help: 'How stock is valued.' });
     await wrapper.get('input').trigger('keydown', question);
     await settle();
+    expect(tip()).toBeNull();
+  });
+});
+
+describe('? on a settings sheet (Master Setup, Inventory, company settings)', () => {
+  /** The sheet as a settings page draws it: a setting with a `hint`, one without, and a text setting with one. */
+  function sheet() {
+    vi.stubGlobal('ResizeObserver', ResizeObserverStub);
+    const wrapper = mount(DeskSettingsGrid, {
+      attachTo: document.body,
+      props: {
+        rows: sectionRows('s', 'Stock Valuation', [
+          { key: 'method', label: 'Value stock by', editor: 'select', options: [{ label: 'FIFO', value: 'fifo' }], hint: 'How every report values stock, unless its own filter asks another.' },
+          { key: 'pool', label: 'One cost for', editor: 'select', options: [{ label: 'Each warehouse', value: 'warehouse' }] },
+          { key: 'prefix', label: 'Prefix', editor: 'text', hint: 'Never shown: ? is typed here' },
+        ]),
+        read: () => '',
+        initial: true,
+      },
+    });
+    mounted.push(wrapper);
+    return wrapper;
+  }
+  const key = async (wrapper: ReturnType<typeof sheet>, init: KeyboardEventInit) => {
+    await wrapper.get('.table-content').trigger('keydown', init);
+    await settle();
+  };
+
+  it("a setting's hint shows on ? (the dropdown is not opened, the value unchanged); a setting without one, and a text setting, do not (decoys)", async () => {
+    const wrapper = sheet();
+    await settle();
+    await key(wrapper, question);
+    await vi.waitFor(() => expect(tip()?.textContent).toContain('How every report values stock'));
+    expect(wrapper.emitted('change'), 'nothing changed').toBeUndefined();
+    await key(wrapper, { key: 'Escape' });
+    await key(wrapper, { key: 'ArrowRight' });
+    await key(wrapper, question);
+    expect(tip(), 'One cost for has no hint').toBeNull();
+    await key(wrapper, { key: 'Escape' });
+    await key(wrapper, { key: 'ArrowDown' });
+    await key(wrapper, question);
+    expect(tip(), 'Prefix is free text').toBeNull();
+  });
+
+  it('switched off by the project: no hint on ?', async () => {
+    keymap({ 'field-help': [] });
+    const wrapper = sheet();
+    await settle();
+    await key(wrapper, question);
     expect(tip()).toBeNull();
   });
 });

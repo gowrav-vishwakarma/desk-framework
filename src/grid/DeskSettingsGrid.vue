@@ -147,6 +147,7 @@
       @update:open="(isOpen: boolean) => { if (!isOpen) fileCell.viewer.value = null; }"
       @update:index="(at: number) => { if (fileCell.viewer.value) fileCell.viewer.value.index = at; }"
     />
+    <DeskHelpTip v-if="helpTip" :anchor="helpTip.anchor" :text="helpTip.text" :title="helpTip.title" @close="helpTip = null" />
   </div>
 </template>
 
@@ -171,6 +172,7 @@ import { claimDeskKey, deskMoveDir, focusDeskToward, focusFormSaveForField, isCl
 import type { DeskBox, DeskDir } from '../focus/jump';
 import { useDeskLateInitial, useDeskLayer } from '../keys/useDeskLayer';
 import { autoDeskFieldId } from '../keys/layers';
+import { DeskHelpTip, FREE_TEXT_KINDS, isQuestionKey } from '../focus/questionKeys';
 import { parseEditorValue } from './display';
 import { formatDeskDate, formatDeskMonth, parseDeskMonth } from '../date/deskDate';
 import { datePrefs, ensureDatePrefs } from '../date/datePrefs';
@@ -656,6 +658,24 @@ function suggestOpen(): boolean {
   return document.querySelector('.desk-suggest, .desk-lookup-menu, .desk-currency-pop') !== null;
 }
 
+/** The help shown by the help key on the current setting, while open. */
+const helpTip = ref<{ anchor: HTMLElement; text: string; title: string } | null>(null);
+
+/**
+ * The help key (`field-help`, `?`; `focus/questionKeys.ts`) on a resting setting with a `hint`: the hint under its
+ * value. Text and number settings type the `?` (free text, as `DeskField`); a setting without a hint types it too.
+ */
+function onHelpKey(event: KeyboardEvent): boolean {
+  const setting = current.value ? settings.value.get(current.value) : undefined;
+  if (!setting?.hint || FREE_TEXT_KINDS.has(setting.editor) || !isQuestionKey(event, 'field-help')) return false;
+  const cell = scroller.value?.querySelector<HTMLElement>('td.desk-set-current');
+  if (!cell) return false;
+  claimDeskKey(event);
+  event.preventDefault();
+  helpTip.value = { anchor: cell, text: setting.hint, title: setting.label };
+  return true;
+}
+
 function onKey(event: KeyboardEvent): void {
   // The open dropdown or text box already handled this key.
   if (isClaimedDeskKey(event)) return;
@@ -689,6 +709,7 @@ function onKey(event: KeyboardEvent): void {
   }
   if (editingKey.value) return;
   if (event.ctrlKey || event.metaKey || event.altKey) return;
+  if (onHelpKey(event)) return;
   const list = cells.value;
   let target: DeskSettingsCell | null | undefined;
   switch (event.key) {

@@ -920,6 +920,8 @@ keymap actions bound to `?` (`['shift', '?']` in `DESK_EXTRA`); a project switch
   column, or `(row) => text` per cell (a settings sheet: each setting row its own; `''` / null where a cell has none,
   and there `?` is typed as usual). The help shows under the field or cell; focus stays put; the next key, a click or
   a scroll closes it.
+- Settings sheets (`DeskSettingsGrid`): a setting's `hint` (also its label's hover title) is its help: `?` on its value
+  shows it; text and number settings type the `?`.
 - "Before anything is typed": the box is empty or its whole value is selected (as the desk selects it on arrival); once a
   search is typed, `?` (and Space) are part of it.
 - Cost: no listener of its own (the grid's and the field's keydown already run), one Map lookup per key; the popover

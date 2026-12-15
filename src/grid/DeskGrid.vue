@@ -1771,6 +1771,7 @@ function onQuestionKey(event: KeyboardEvent): boolean {
     const head = scroller.value?.querySelector<HTMLElement>(`th[data-desk-col-id="${CSS.escape(column.id)}"]`);
     const box = head?.getBoundingClientRect();
     claimDeskKey(event);
+    event.preventDefault();
     settingsOpen.value = false;
     headerMenu.value = null;
     headerFilter.value = { id: column.id, x: box?.left ?? 0, y: box?.bottom ?? 0, byKey: true };
@@ -1781,6 +1782,7 @@ function onQuestionKey(event: KeyboardEvent): boolean {
     const cell = scroller.value?.querySelector<HTMLElement>(`td[data-cell="${cursor.value.row}-${cursor.value.col}"]`);
     if (!cell) return false;
     claimDeskKey(event);
+    event.preventDefault();
     helpTip.value = { anchor: cell, text: help, title: column.header };
     return true;
   }
