@@ -1777,6 +1777,8 @@ function onReadonlyFilterKey(event: KeyboardEvent): boolean {
     return true;
   }
   if (event.key.length !== 1) return false;
+  // Space before any search is typed picks the row (`keyboard.ts` resolvePickKey); once typing, it is text.
+  if (event.key === ' ' && pickAnywhere.value && !(filterDraft.value?.id === column.id && filterDraft.value.text !== '')) return false;
   event.preventDefault();
   applyFilterKey({ seed: event.key });
   return true;
@@ -2477,6 +2479,7 @@ function keyState() {
     tabFlow: props.tabFlow,
     dropdown: dropdownCell(),
     ...(pickColumn.value ? { pick: { onColumn: activeColumn.value?.id === pickColumn.value.id, anywhere: pickAnywhere.value } } : {}),
+    typingFilter: filterDraft.value?.from === 'cells' && filterDraft.value.id === activeColumn.value?.id && filterDraft.value.text !== '',
     ...(showPagerLinks.value && pageCount > 1
       ? { pagination: { page: props.page ?? 1, pageCount, loading: props.loading } }
       : {}),

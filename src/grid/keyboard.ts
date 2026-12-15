@@ -43,6 +43,8 @@ export interface GridKeyState {
   numberGateEmpty?: boolean;
   /** The grid has a pick column (`pick.ts`): on it now, and whether Space picks from any cell. */
   pick?: { onColumn: boolean; anywhere: boolean };
+  /** A search is being typed into the cursor column (its draft holds text): Space is part of it, never a pick. */
+  typingFilter?: boolean;
 }
 
 export type DeskNewRowAt = 'end' | 'start';
@@ -85,6 +87,8 @@ function resolvePickKey(input: GridKeyInput, state: GridKeyState): GridKeyAction
     const row = clamp(state.cursor.row + (input.key === 'ArrowDown' ? 1 : -1), Math.max(0, state.rowCount - 1));
     return { type: 'pickMove', row, col: state.cursor.col };
   }
+  // Space picks only before a search is typed: "hari bhai" keeps its space (owner 2026-12-15).
+  if (input.key === ' ' && state.typingFilter) return null;
   if (input.key === ' ' && (pick.onColumn || pick.anywhere)) return { type: 'pick', value: 'toggle' };
   if (!pick.onColumn) return null;
   const key = input.key.toLowerCase();

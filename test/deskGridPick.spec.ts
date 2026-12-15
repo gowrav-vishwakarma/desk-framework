@@ -63,6 +63,13 @@ describe('pick keys', () => {
     expect(resolveGridKey(key('y'), state({ mode: 'entry', pick: { onColumn: false, anywhere: true } }))).toEqual({ type: 'startEdit', seed: 'y' });
   });
 
+  it('a search being typed keeps its Space ("hari bhai"); before any search, Space on any column picks (owner 2026-12-15)', () => {
+    const anywhere = { onColumn: false, anywhere: true };
+    expect(resolveGridKey(key(' '), state({ mode: 'list', pick: anywhere, typingFilter: true }))).toEqual({ type: 'filterKey', seed: ' ' });
+    expect(resolveGridKey(key(' '), state({ mode: 'list', pick: anywhere }))).toEqual({ type: 'pick', value: 'toggle' });
+    expect(resolveGridKey(key(' '), state({ mode: 'list', pick: anywhere, typingFilter: false }))).toEqual({ type: 'pick', value: 'toggle' });
+  });
+
   it('Ctrl+A picks, Ctrl+Shift+A unpicks the rows shown; Shift+Down picks while moving; none of it while typing', () => {
     expect(resolveGridKey(key('a', { ctrl: true }), state({ pick }))).toEqual({ type: 'pickRows', value: true });
     expect(resolveGridKey(key('A', { ctrl: true, shift: true }), state({ pick }))).toEqual({ type: 'pickRows', value: false });
@@ -131,6 +138,31 @@ describe('a report grid that picks (v-model:picked)', () => {
     await cell.trigger('dblclick');
     await flushPromises();
     expect(lastPicked(wrapper)).toEqual([11]);
+  });
+});
+
+describe('a list that picks and searches as you type', () => {
+  it('"ha b" typed on the name column stays one search, nothing picked; Esc drops it; then Space picks the row', async () => {
+    const wrapper = grid({ mode: 'list', picked: [] });
+    await press(wrapper, 'ArrowRight');
+    for (const k of ['h', 'a', ' ', 'b']) await press(wrapper, k);
+    expect(wrapper.emitted('update:picked'), 'the space went into the search').toBeUndefined();
+    expect(wrapper.get('.desk-filter-draft').text()).toContain('“ha b”');
+    await press(wrapper, 'Escape');
+    await press(wrapper, ' ');
+    expect(lastPicked(wrapper)).toEqual([11]);
+  });
+
+  it('an entry grid of read-only cells that searches as you type: Space first picks; once typing, Space is text', async () => {
+    const wrapper = grid({ mode: 'entry', showFilter: true, picked: [], columns: [pickColumns[0]!, { ...pickColumns[1]!, readonly: true }] });
+    await press(wrapper, 'ArrowRight');
+    await press(wrapper, ' ');
+    expect(lastPicked(wrapper)).toEqual([11]);
+    await wrapper.setProps({ picked: [11] });
+    const before = wrapper.emitted('update:picked')?.length;
+    for (const k of ['h', ' ', 'b']) await press(wrapper, k);
+    expect(wrapper.emitted('update:picked')?.length, 'no pick while typing').toBe(before);
+    expect(wrapper.get('.desk-filter-draft').text()).toContain('“h b”');
   });
 });
 
