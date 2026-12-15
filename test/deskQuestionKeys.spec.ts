@@ -217,3 +217,20 @@ describe('? on a settings sheet (Master Setup, Inventory, company settings)', ()
     expect(tip()).toBeNull();
   });
 });
+
+describe('help for a reader (window.__desk, the AI agent, MCP): the same text the ? key shows', () => {
+  it("a field's help is in its read; a grid column says 'by row' and each cell carries its own", async () => {
+    const { liveDeskNodes } = await import('../src/automation/registry');
+    configureDesk({ presets: {}, presetLabels: [], defaultPreset: '', label: (id) => id, automation: { enabled: () => true } as never });
+    loadDeskKeymap(null);
+    const read = (kind: string) => liveDeskNodes().find((node) => node.kind === kind)?.spec.read?.({} as never) as Record<string, unknown>;
+    mounted.push(mount(DeskField, { props: { fieldId: 'f', label: 'Value stock by', modelValue: '', kind: 'select', options: [], help: 'How stock is valued.' }, attachTo: document.body }));
+    await settle();
+    expect(read('field')).toMatchObject({ label: 'Value stock by', help: 'How stock is valued.' });
+    grid({ mode: 'entry', rows: settingRows(), columns: settingColumns });
+    await settle();
+    const sheet = read('grid') as { columns: Array<Record<string, unknown>>; rows: Array<{ cells: Record<string, { help?: string }> }> };
+    expect(sheet.columns.find((column) => column.id === 'value')).toMatchObject({ help: 'by row' });
+    expect(sheet.rows.map((row) => row.cells.value?.help ?? null)).toEqual(['FIFO: the oldest pieces go out first.', null]);
+  });
+});

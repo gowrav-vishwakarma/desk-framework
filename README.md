@@ -924,5 +924,7 @@ keymap actions bound to `?` (`['shift', '?']` in `DESK_EXTRA`); a project switch
   shows it; text and number settings type the `?`.
 - "Before anything is typed": the box is empty or its whole value is selected (as the desk selects it on arrival); once a
   search is typed, `?` (and Space) are part of it.
+- Readers (`window.__desk`, the AI agent, MCP) see the same texts: a field's read has `help`, a grid column `help`
+  (its text, or `'by row'`) and each cell of a by-row column its own `help`, a settings row its `hint`.
 - Cost: no listener of its own (the grid's and the field's keydown already run), one Map lookup per key; the popover
   is rendered only while open and its code loaded on first use.

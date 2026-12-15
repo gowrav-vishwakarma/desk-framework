@@ -3604,7 +3604,7 @@ async function automationSetCell(rowSpec: unknown, colSpec: unknown, value: unkn
   return { ok: true };
 }
 
-function automationCell(row: DeskGridRow, column: DeskColumn): { value: unknown; shown: string } {
+function automationCell(row: DeskGridRow, column: DeskColumn): { value: unknown; shown: string; help?: string } {
   const raw = column.relation ? (row[column.relation.as] as Record<string, unknown> | undefined)?.[column.relation.field] : row[column.id];
   let text: string;
   try {
@@ -3612,7 +3612,9 @@ function automationCell(row: DeskGridRow, column: DeskColumn): { value: unknown;
   } catch {
     text = '';
   }
-  return { value: raw ?? null, shown: text };
+  // A cell's own help (`help` by row), for a reader as for the `?` key; a column-wide text is on the column.
+  const help = typeof column.help === 'function' ? column.help(row) : null;
+  return { value: raw ?? null, shown: text, ...(help ? { help } : {}) };
 }
 
 function automationRowActions(row: DeskGridRow): { name: string; label: string; enabled: boolean; reason: string; denied?: true }[] {
@@ -3672,6 +3674,7 @@ useDeskAutomationNode({
           readonly: typeof column.readonly === 'function' ? 'by row' : column.readonly === true,
           pinned: column.pin ?? null,
           width: columnLayout.effectiveWidth(column.id),
+          ...(typeof column.help === 'string' && column.help ? { help: column.help } : typeof column.help === 'function' ? { help: 'by row' } : {}),
           ...(enter?.type === 'dialog' ? { dialog: enter.dialog, when: typeof enter.when === 'function' ? 'custom' : (enter.when ?? 'change') } : {}),
         };
       }),

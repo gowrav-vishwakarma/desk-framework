@@ -506,6 +506,7 @@ useDeskAutomationNode({
       issue: issue.value ?? paint.text,
       focused: el !== null && el === document.activeElement,
       ...(props.kind === 'select' ? { options: (props.options ?? []).map((item) => ({ value: item.value, label: item.label })) } : {}),
+      ...(props.help ? { help: props.help } : {}),
     };
   },
   brief: () => ({ value: readValue(), issue: issue.value }),
