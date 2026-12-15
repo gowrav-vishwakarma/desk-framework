@@ -287,7 +287,11 @@ useDeskFormPart({ dirty: () => linesTyped.value, save: saveLines, guard: 'page' 
 Every button a person can reach carries an id of at least two words naming its thing and action (`charge-add-new`,
 `user-invite-save`): `data-desk-action`, else `data-desk-field`, else its label's slug. One word (`save`) or only
 generic words (`add-new`) fail the audit (`deskButtonIdProblem`). `DeskActionButtons` draws a header action's
-`buttonId` as its `data-desk-action`; the host sets it from the model and the action. Row buttons keep the action name.
+`buttonId` as its `data-desk-action`; the host sets it from the model and the action. Row buttons keep the action name
+in `data-desk-action` and carry a row id in `data-desk-field`: `<grid name>-<action>-<row key>` (`deskRowActionId`,
+`grid/rowActions.ts`), the ⋮ opener `<grid name>-row-more-<row key>`, the ⋮ menu's items the same id as the action's
+button would have. The row's `<tr>` carries its key (`data-desk-row`, the `key` the grid's `read` / `rows` report). The
+audit checks row buttons by these ids: one without its row id, or two reachable buttons sharing one, is a finding.
 
 ## Buttons that run once
 
@@ -821,7 +825,7 @@ A layout can save one sort and several column filters in `view`, plus `hideActio
 - `select`, `save`, Reset, Delete of the active layout, and the first prefs load apply the view. Prefs are part of `ready`, so the first request already carries it. Without a saved sort the list is `id` descending.
 - The view holds starting values only. The user can change or clear them; opening the layout again brings them back. The saved layout does not change.
 - `hideActions` hides the row actions column. Default can never set it. Enter, double-click, and toolbar actions still work.
-- Each row action button carries `data-desk-action="<action name>"` and each context-menu item `data-desk-menu-item="<item id>"`, so tests click them by name (testkit `deskLocators.rowAction`, `deskLocators.menuItem`, `deskRunRowAction`).
+- Each row action button carries `data-desk-action="<action name>"` and each context-menu item `data-desk-menu-item="<item id>"`, so tests click them by name (testkit `deskLocators.rowAction`, `deskLocators.menuItem`). Each also carries its row id (`data-desk-field`, see Button ids), and `deskRunRowAction` clicks through it (`deskLocators.rowActionIn` / `rowMenuItem`), so a redraw never lands a click on another row.
 - In the designer, "When this layout opens" picks the sort from columns that can sort and the filters from columns that can filter, with the same form as the header filter popup (`DeskFilterEditor`). Removing a column, or clearing its Sort by or Filter on, removes the view entries that used it.
 
 ### Export and import

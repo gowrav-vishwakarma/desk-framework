@@ -23,12 +23,13 @@ export {
   deskRowActionStates,
   deskRunRowAction,
   deskRunRowActionDirect,
+  deskRowKeyShowing,
   deskUntilRowCount,
   type DeskActionState,
   type DeskGridView,
   type DeskShownRow,
 } from './grid';
-export { deskLocators } from './locators';
+export { deskLocators, deskRowActionIdIn, DESK_ROW_MORE_ACTION } from './locators';
 export { deskPickFile, type DeskFileChooser } from './files';
 export { deskMenuBarPick, type DeskMenuBarPickOptions } from './menuBar';
 export {

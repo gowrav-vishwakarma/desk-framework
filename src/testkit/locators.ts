@@ -1,3 +1,21 @@
+/** A value inside a quoted CSS attribute selector: quotes and backslashes escaped. */
+function cssString(value: string): string {
+  return value.replace(/["\\]/g, '\\$&');
+}
+
+/** The ⋮ opener's action part in a row id (the framework's `DESK_ROW_MORE`). */
+export const DESK_ROW_MORE_ACTION = 'row-more';
+
+/**
+ * A row action's id as the framework stamps it (`grid/rowActions.ts` `deskRowActionId`), from the grid's path:
+ * the grid's name is the path's last `grid:` part. The testkit has no runtime imports, so it builds the id itself;
+ * a unit spec keeps the two equal.
+ */
+export function deskRowActionIdIn(grid: string, action: string, key: string): string {
+  const name = (grid.split('/').pop() ?? grid).replace(/^grid:/, '');
+  return `${name}-${action}-${key}`;
+}
+
 /**
  * Selectors for the DOM the framework stamps on every registered node (`data-desk-node`, `data-desk-path`).
  * They are plain CSS strings, so they work with Playwright's `page.locator`, Testing Library and `querySelector`.
@@ -31,11 +49,22 @@ export const deskLocators = {
   /** A pivot well (`filters`, `columns`, `rows`, `values`). */
   pivotWell: (area: string): string => `[data-desk-pivot-well="${area}"]`,
   /** A control by its stable id, as the page names it (`data-desk-field`). */
-  field: (id: string): string => `[data-desk-field="${id}"]`,
+  field: (id: string): string => `[data-desk-field="${cssString(id)}"]`,
   /** A row's action button by action name (`edit`, `delete`, `deactivateCharge`), inside that row. */
   rowAction: (name: string): string => `[data-desk-action="${name}"]`,
-  /** A row's "More actions" (⋮) button, inside that row. */
-  rowMore: '.desk-row-actions-more',
+  /** A row's "More actions" (⋮) button, inside that row (its id `<grid>-row-more-<row key>`, any row's). */
+  rowMore: '[data-desk-field*="-row-more-"]',
+  /** A grid body row by its record key (`data-desk-row`, the `key` the grid's `rows` / `read` report). */
+  row: (key: string): string => `tr[data-desk-row="${cssString(key)}"]`,
+  /**
+   * One row's action button, ⋮ opener (`action` = `DESK_ROW_MORE`, 'row-more') or ⋮ menu item, by its page-wide id,
+   * inside that grid: `rowActionIn('page:sales-order/grid:desk-cols-Voucher-SO', 'linkSI', '12')`. The id is the
+   * framework's `deskRowActionId` (`<grid name>-<action>-<row key>`), so a redraw can never land the click on another row.
+   */
+  rowActionIn: (grid: string, action: string, key: string): string => deskLocators.within(grid, deskLocators.field(deskRowActionIdIn(grid, action, key))),
+  /** The open ⋮ menu's item for one row's action (the menu is drawn on `<body>`, outside the grid). */
+  rowMenuItem: (grid: string, action: string, key: string): string =>
+    `.desk-context-menu [data-desk-field="${cssString(deskRowActionIdIn(grid, action, key))}"]`,
   /** An item of the open context menu by its id. */
   menuItem: (id: string): string => `.desk-context-menu [data-desk-menu-item="${id}"]`,
   /** The shell's main menu bar (`DeskShell` header). */

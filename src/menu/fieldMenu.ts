@@ -3,6 +3,8 @@ import { getCurrentInstance, onUnmounted, ref, type Ref } from 'vue';
 /** One row in a right-click menu. */
 export interface DeskMenuItem {
   id: string;
+  /** The item's page-wide id (`data-desk-field`) when it stands for a button elsewhere, such as a row's action. */
+  field?: string;
   label: string;
   checked?: boolean;
   disabled?: boolean;

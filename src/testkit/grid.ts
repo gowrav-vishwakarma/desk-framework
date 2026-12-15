@@ -1,6 +1,6 @@
 import { expectOk } from './user';
 import type { DeskClient } from './client';
-import { deskLocators } from './locators';
+import { DESK_ROW_MORE_ACTION, deskLocators } from './locators';
 import type { DeskUserPage } from './types';
 
 /**
@@ -137,12 +137,13 @@ export async function deskExpectNoRow(client: DeskClient, grid: string, column: 
 }
 
 /**
- * Actions of a loaded row. Pass the row from `deskFindRow`: its `index` is the loaded place.
- * A numeric string is read as an index, so the row key is not used here.
+ * Actions of a loaded row: the row from `deskFindRow` (its `index`, the loaded place), or `{ key }`, the record's key
+ * (sent as `{ key }`, so a numeric key is never read as an index).
  */
-export async function deskActions(client: DeskClient, grid: string, row: { index?: number }): Promise<DeskActionState[]> {
-  if (typeof row.index !== 'number') throw new Error('deskActions needs the row index from the grid read');
-  const outcome = expectOk(await client.act(grid, 'rowActions', { row: row.index }), `row actions on ${grid}`);
+export async function deskActions(client: DeskClient, grid: string, row: { index?: number; key?: string }): Promise<DeskActionState[]> {
+  const spec = typeof row.index === 'number' ? row.index : row.key !== undefined ? { key: row.key } : null;
+  if (spec === null) throw new Error('deskActions needs the row index from the grid read, or the row key');
+  const outcome = expectOk(await client.act(grid, 'rowActions', { row: spec }), `row actions on ${grid}`);
   return (outcome.result ?? []) as DeskActionState[];
 }
 
@@ -175,52 +176,36 @@ export async function deskFilterColumn(page: DeskUserPage, client: DeskClient, g
 }
 
 /**
- * Run a row action as a person does: in the row whose cells show `text`, click the action's button (or ⋮, then the
- * menu item), then answer the confirm it opens by clicking `confirm-yes` (or `confirm-no` with `answer: 'no'`). An
- * action without a confirm runs at once. The row is waited for; when it is not on screen and `column` is given, the
- * column is filtered for it first (`deskFilterColumn`).
+ * Run a row action as a person does: on the row, click the action's button (or ⋮, then the menu item), then answer
+ * the confirm it opens by clicking `confirm-yes` (or `confirm-no` with `answer: 'no'`). An action without a confirm
+ * runs at once.
+ * - `row` is the text the row shows (a person's way: with `column`, only that column's cells; when the row is not on
+ *   screen the column is filtered for it first, `deskFilterColumn`), or `{ key }`, the record's key (`data-desk-row`,
+ *   the `key` of `deskFindRow`), when the caller has it.
+ * Either way the row's key is resolved once and every click goes through that row's own ids
+ * (`deskLocators.rowActionIn` / `rowMenuItem`), so a list that redraws between finding and clicking never lands the
+ * click on another row.
  */
 export async function deskRunRowAction(
   page: DeskUserPage,
   client: DeskClient,
   grid: string,
-  text: string,
+  row: string | { key: string },
   action: string,
   options: { answer?: 'yes' | 'no'; column?: string } = {},
 ): Promise<void> {
   const answer = options.answer ?? 'yes';
-  const find = () =>
-    page
-      .locator(deskLocators.node(grid))
-      .first()
-      // With a column, only that column's cells: "HO" is a warehouse's name and another row's branch.
-      .locator(options.column ? `td[data-col="${options.column}"] ${deskLocators.cellValue}` : deskLocators.cellValue)
-      .filter({ hasText: new RegExp(`^\\s*${text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*$`) })
-      .first()
-      .locator('xpath=ancestor::tr[1]');
   await client.waitIdle();
-  let row = find();
-  if ((await row.count()) === 0 && options.column) {
-    await deskFilterColumn(page, client, grid, options.column, text);
-    row = find();
-  }
-  for (let tries = 0; (await row.count()) === 0 && tries < 30; tries += 1) await new Promise((resolve) => setTimeout(resolve, 100));
-  if ((await row.count()) === 0) throw new Error(`no row showing ${JSON.stringify(text)} on screen in ${grid}`);
-  // A list that re-reads (its filter answered, a refresh) redraws the row under the pointer: find it again and retry.
-  for (let attempt = 1; ; attempt += 1) {
-    try {
-      row = find();
-      const button = row.locator(deskLocators.rowAction(action)).first();
-      if (await button.count()) await button.click({ timeout: 2000 });
-      else {
-        await row.locator(deskLocators.rowMore).first().click({ timeout: 2000 });
-        await page.locator(deskLocators.menuItem(action)).first().click({ timeout: 2000 });
-      }
-      break;
-    } catch (caught) {
-      if (attempt >= 3) throw caught;
-      await client.waitIdle();
-    }
+  const key = typeof row === 'string' ? await deskRowKeyShowing(page, client, grid, row, options.column) : row.key;
+  const tr = page.locator(deskLocators.within(grid, deskLocators.row(key))).first();
+  await tr.waitFor({ state: 'attached', timeout: 3000 }).catch(() => {
+    throw new Error(`no row with key ${JSON.stringify(key)} on screen in ${grid}`);
+  });
+  const button = page.locator(deskLocators.rowActionIn(grid, action, key)).first();
+  if (await button.count()) await button.click({ timeout: 5000 });
+  else {
+    await page.locator(deskLocators.rowActionIn(grid, DESK_ROW_MORE_ACTION, key)).first().click({ timeout: 5000 });
+    await page.locator(deskLocators.rowMenuItem(grid, action, key)).first().click({ timeout: 5000 });
   }
   await client.waitIdle();
   // An action that confirms opens its dialog a moment after the click: wait for it (`isVisible` does not wait), or a
@@ -234,6 +219,32 @@ export async function deskRunRowAction(
     await confirm.click();
     await client.waitIdle();
   }
+}
+
+/**
+ * The key (`data-desk-row`) of the row whose cells show `text`, as a person finds it: waited for; when it is not on
+ * screen and `column` is given, the column is filtered for it first (`deskFilterColumn`).
+ */
+export async function deskRowKeyShowing(page: DeskUserPage, client: DeskClient, grid: string, text: string, column?: string): Promise<string> {
+  const find = () =>
+    page
+      .locator(deskLocators.node(grid))
+      .first()
+      // With a column, only that column's cells: "HO" is a warehouse's name and another row's branch.
+      .locator(column ? `td[data-col="${column}"] ${deskLocators.cellValue}` : deskLocators.cellValue)
+      .filter({ hasText: new RegExp(`^\\s*${text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*$`) })
+      .first()
+      .locator('xpath=ancestor::tr[1]');
+  let row = find();
+  if ((await row.count()) === 0 && column) {
+    await deskFilterColumn(page, client, grid, column, text);
+    row = find();
+  }
+  for (let tries = 0; (await row.count()) === 0 && tries < 30; tries += 1) await new Promise((resolve) => setTimeout(resolve, 100));
+  if ((await row.count()) === 0) throw new Error(`no row showing ${JSON.stringify(text)} on screen in ${grid}`);
+  const key = await row.evaluate((element) => element.getAttribute('data-desk-row') ?? '');
+  if (!key) throw new Error(`the row showing ${JSON.stringify(text)} in ${grid} has no data-desk-row key`);
+  return key;
 }
 
 /**

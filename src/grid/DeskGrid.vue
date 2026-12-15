@@ -116,6 +116,7 @@
           </tr>
           <template v-for="item in windowRows" :key="item.key">
           <tr
+            :data-desk-row="item.key"
             :class="[rowClass?.(item.row), { 'is-picked': pickColumn !== null && rowPicked(item.row), select: gridActive && selectedRows.has(item.index), 'row-cursor': selection === 'row' && gridActive && cursor.row === item.index, 'desk-block-start': item.index > 0 && repeatInfo?.blockStart.has(item.index) }]"
           >
             <td class="first-col" :class="{ focus: gridActive && cursor.row === item.index }">{{ shownRowNumber(item.row, item.index) }}</td>
@@ -175,6 +176,8 @@
             >
               <DeskGridRowActions
                 :actions="rowActions(item.row)"
+                :grid="automationName"
+                :row-key="item.key"
                 @action="(name) => emit('action', { name, row: item.row })"
               />
             </td>
@@ -706,6 +709,8 @@ const lookupPick = ref<Record<string, unknown> | null>(null);
 const selectedRows = ref<Set<number>>(new Set());
 const scroller = ref<HTMLElement | null>(null);
 const gridId = props.fieldId || autoDeskFieldId('grid');
+/** The grid's name in the automation tree (`grid:<name>`); its row action ids start with it. */
+const automationName = computed(() => props.name || props.fieldId || props.storageKey || gridId);
 
 /** The form around the grid: a server refusal under the grid's field id steps aside once the user edits the grid (as a settings row's does). */
 const formIssues = inject(DESK_FORM_ISSUES, null);
@@ -898,11 +903,16 @@ const gridWindow = computed(() => {
   });
 });
 
+/** A row's key: the page's `rowKey`, else `row.id`, else its place. `data-desk-row` on its `<tr>`, `key` in automation reads. */
+function keyOfRow(row: DeskGridRow, index: number): string {
+  return props.rowKey ? props.rowKey(row) : String(row.id ?? index);
+}
+
 const windowRows = computed(() =>
   gridWindow.value.indexes.flatMap((index) => {
     const row = orderedRows.value[index];
     if (!row) return [];
-    return [{ row, index, key: props.rowKey ? props.rowKey(row) : String(row.id ?? index) }];
+    return [{ row, index, key: keyOfRow(row, index) }];
   }),
 );
 
@@ -3467,12 +3477,16 @@ watch(
 );
 onUnmounted(() => endLoading?.());
 
-/** A row by index, `#index`, or its key. */
+/** A row by index, `#index`, its key, or `{ key }` (a key that is a number, such as a record id). */
 function automationRowIndex(spec: unknown): number {
   if (typeof spec === 'number') return spec;
+  if (spec !== null && typeof spec === 'object' && 'key' in spec) {
+    const wanted = plainText((spec as { key: unknown }).key);
+    return orderedRows.value.findIndex((row, index) => keyOfRow(row, index) === wanted);
+  }
   const text = plainText(spec);
   if (/^#?\d+$/.test(text)) return Number(text.replace('#', ''));
-  return orderedRows.value.findIndex((row, index) => (props.rowKey ? props.rowKey(row) : String(row.id ?? index)) === text);
+  return orderedRows.value.findIndex((row, index) => keyOfRow(row, index) === text);
 }
 
 function automationColIndex(spec: unknown): number {
@@ -3570,7 +3584,7 @@ function automationDrawer(rowSpec: unknown): { root: HTMLElement | null; index: 
 
 useDeskAutomationNode({
   kind: 'grid',
-  name: () => props.name || props.fieldId || props.storageKey || gridId,
+  name: () => automationName.value,
   el: () => rootEl.value,
   audit: () => {
     const out: string[] = [];
@@ -3618,7 +3632,7 @@ useDeskAutomationNode({
         const index = offset + i;
         const cells: Record<string, unknown> = {};
         for (const column of cols) cells[column.id] = automationCell(row, column);
-        return { index, key: props.rowKey ? props.rowKey(row) : String(row.id ?? index), ...(row.__group === true ? { group: true } : {}), cells };
+        return { index, key: keyOfRow(row, index), ...(row.__group === true ? { group: true } : {}), cells };
       }),
       totals: props.totals ?? null,
       footLines: props.foot?.map((line) => ({ id: line.id, editable: line.edit !== undefined })) ?? [],
@@ -3647,7 +3661,7 @@ useDeskAutomationNode({
               const column = cols.find((item) => item.id === columnId);
               return column ? automationCell(row, column).shown : '';
             },
-            key: (row, index) => (props.rowKey ? props.rowKey(row) : plainText(row.id ?? index)),
+            key: keyOfRow,
             totalRowCount: props.totalRowCount,
           },
           args,

@@ -6,6 +6,7 @@
     :class="deskActionClass(action)"
     :disabled="action.disabled"
     :data-desk-action="action.name"
+    :data-desk-field="deskRowActionId(grid, action.name, rowKey)"
     :data-desk-denied="action.denied ? 'true' : undefined"
     v-bind="action.title ? { title: action.title } : {}"
     @click="emit('action', action.name)"
@@ -16,6 +17,7 @@
     v-if="menu.length > 0"
     type="button"
     class="desk-row-actions-more"
+    :data-desk-field="deskRowActionId(grid, DESK_ROW_MORE, rowKey)"
     aria-label="More actions"
     @click="openMenu"
   >
@@ -33,12 +35,16 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import { deskActionClass } from './actionClass';
-import { splitRowActions } from './rowActions';
+import { DESK_ROW_MORE, deskRowActionId, splitRowActions } from './rowActions';
 import type { DeskRowAction } from './types';
 import DeskContextMenu from '../menu/DeskContextMenu.vue';
 import { useDeskContextMenu } from '../menu/fieldMenu';
 
-const props = defineProps<{ actions: readonly DeskRowAction[] }>();
+/**
+ * A row's action buttons and its ⋮ menu. Every button, and every item of the menu, carries its row id
+ * (`deskRowActionId`: the grid's name, the action, the row's key), so it is unique on the page.
+ */
+const props = defineProps<{ actions: readonly DeskRowAction[]; grid: string; rowKey: string }>();
 const emit = defineEmits<{ action: [name: string] }>();
 
 const partitioned = computed(() => splitRowActions(props.actions));
@@ -54,6 +60,7 @@ const ctx = useDeskContextMenu(() => {
         mode: 'action',
         items: menu.value.map((action) => ({
           id: action.name,
+          field: deskRowActionId(props.grid, action.name, props.rowKey),
           label: action.label,
           disabled: action.disabled,
           ...(action.denied ? { denied: true } : {}),

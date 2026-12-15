@@ -2,6 +2,8 @@ import { flushPromises, mount } from '@vue/test-utils';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import DeskGrid from '../src/grid/DeskGrid.vue';
 import type { DeskGridRow, DeskRowAction } from '../src/grid/types';
+import { DESK_ROW_MORE, deskRowActionId } from '../src/grid/rowActions';
+import { DESK_ROW_MORE_ACTION, deskLocators } from '../src/testkit/locators';
 
 class ResizeObserverStub {
   observe(): void {}
@@ -122,6 +124,46 @@ describe('desk grid row actions', () => {
     const button = wrapper.get('td.actions-col button');
     expect(button.classes()).toContain('desk-tone-danger');
     expect(button.classes()).toContain('extra');
+    wrapper.unmount();
+  });
+
+  it("every row button, the ⋮ opener and each ⋮ menu item carry the row's own id (<grid>-<action>-<row key>); the row its key", async () => {
+    vi.stubGlobal('ResizeObserver', ResizeObserverStub);
+    const wrapper = mount(DeskGrid, {
+      props: {
+        mode: 'list',
+        name: 'orders',
+        rows: [
+          { id: 12, name: 'Pen' },
+          { id: 13, name: 'Ink' },
+        ],
+        columns: [{ id: 'name', header: 'Name', width: 120 }],
+        rowActions: () => [
+          { name: 'view', label: 'View', disabled: false },
+          { name: 'linkSI', label: 'Link Sales Invoice', disabled: false, displayMode: 'menu' },
+        ],
+      },
+      attachTo: document.body,
+    });
+    expect(wrapper.findAll('tbody tr[data-desk-row]').map((tr) => tr.attributes('data-desk-row'))).toEqual(['12', '13']);
+    const buttons = wrapper.findAll('td.actions-col button');
+    // A row button without its id is unreachable for automation and fails the audit: none may lack one.
+    expect(buttons.map((button) => button.attributes('data-desk-field'))).toEqual([
+      deskRowActionId('orders', 'view', '12'),
+      deskRowActionId('orders', DESK_ROW_MORE, '12'),
+      deskRowActionId('orders', 'view', '13'),
+      deskRowActionId('orders', DESK_ROW_MORE, '13'),
+    ]);
+    expect(deskRowActionId('orders', DESK_ROW_MORE, '13')).toBe('orders-row-more-13');
+    // The testkit reaches the same buttons by the grid's path and the row key.
+    expect(document.querySelector(deskLocators.rowActionIn('page:x/grid:orders', DESK_ROW_MORE_ACTION, '13'))).toBeNull();
+    document.body.firstElementChild?.setAttribute('data-desk-path', 'page:x/grid:orders');
+    const more = document.querySelector<HTMLButtonElement>(deskLocators.rowActionIn('page:x/grid:orders', DESK_ROW_MORE_ACTION, '13'));
+    expect(more?.classList.contains('desk-row-actions-more')).toBe(true);
+    more!.click();
+    await flushPromises();
+    expect(document.querySelector(deskLocators.rowMenuItem('page:x/grid:orders', 'linkSI', '13'))?.textContent).toContain('Link Sales Invoice');
+    expect(document.querySelector(deskLocators.rowMenuItem('page:x/grid:orders', 'linkSI', '12'))).toBeNull();
     wrapper.unmount();
   });
 

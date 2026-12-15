@@ -42,28 +42,44 @@ export const deskButtonIdProblem = (id: string): string | null => {
   return null;
 };
 
-/** Buttons a person can reach now: in the top dialog when one is open, else on the page; shown, not per row. */
-function reachableButtons(): Element[] {
+/**
+ * A grid row's action buttons and its ⋮ (`DeskGridRowActions`): per row, but each carries its row id
+ * (`<grid>-<action>-<row key>`, `deskRowActionId`) in `data-desk-field`, so they are checked like any button.
+ */
+const ROW_ACTIONS = 'td.actions-col button';
+
+/** Buttons a person can reach now: in the top dialog when one is open, else on the page; shown. */
+function reachable(selector: string): Element[] {
   const top = topDeskNode();
   const layer = top?.kind === 'dialog' ? top.spec.el?.() ?? null : document.body;
   if (!layer) return [];
-  return [...layer.querySelectorAll(BUTTONS)].filter((el) => isShown(el) && el.closest(PER_ROW) === null && el.closest('[data-desk-audit-ignore]') === null);
+  return [...layer.querySelectorAll(selector)].filter((el) => isShown(el) && el.closest('[data-desk-audit-ignore]') === null);
 }
+
+const where = (el: Element | undefined): { path?: string } => {
+  const path = el?.closest('[data-desk-path]')?.getAttribute('data-desk-path');
+  return path ? { path } : {};
+};
 
 /** Generic button ids, and ids two reachable buttons share (a test or a person's tool could press the wrong one). */
 function idFindings(): DeskAuditFinding[] {
   const findings: DeskAuditFinding[] = [];
   const byId = new Map<string, Element[]>();
-  for (const el of reachableButtons()) {
+  const add = (id: string, el: Element): void => void byId.set(id, [...(byId.get(id) ?? []), el]);
+  for (const el of reachable(BUTTONS)) {
+    if (el.closest(PER_ROW) !== null) continue;
     const id = buttonId(el);
-    if (!id) continue;
-    byId.set(id, [...(byId.get(id) ?? []), el]);
+    if (id) add(id, el);
+  }
+  for (const el of reachable(ROW_ACTIONS)) {
+    const id = el.getAttribute('data-desk-field');
+    if (id) add(id, el);
+    else findings.push({ rule: 'button-id', ...where(el), detail: `row button "${buttonId(el)}" has no row id (data-desk-field <grid>-<action>-<row key>)` });
   }
   for (const [id, els] of byId) {
-    const where = els[0]?.closest('[data-desk-path]')?.getAttribute('data-desk-path') ?? undefined;
     const problem = deskButtonIdProblem(id);
-    if (problem) findings.push({ rule: 'button-id', ...(where ? { path: where } : {}), detail: problem });
-    if (els.length > 1) findings.push({ rule: 'duplicate-id', ...(where ? { path: where } : {}), detail: `${els.length} buttons reachable at once share the id "${id}"` });
+    if (problem) findings.push({ rule: 'button-id', ...where(els[0]), detail: problem });
+    if (els.length > 1) findings.push({ rule: 'duplicate-id', ...where(els[0]), detail: `${els.length} buttons reachable at once share the id "${id}"` });
   }
   return findings;
 }

@@ -12,6 +12,7 @@
           :disabled="item.disabled === true"
           :title="item.title ?? ''"
           :data-desk-menu-item="item.id"
+          :data-desk-field="item.field"
           role="menuitem"
           @mouseenter="activate(group.id, item.id)"
           @click="choose(group, item)"
