@@ -132,6 +132,7 @@ configureDesk({
   initialPreset: () => null, // used only when this user has no stored preset
   searchLookup: async (lookup, query) => [],
   extraBindings: { 'my-page-action': ['alt', 'l'] }, // optional default keys for the host's own actions
+  // First-key commands (`focus/questionKeys.ts`) are switched off the same way: { 'field-help': [], 'grid-filter-open': [] }
   locale: () => 'en-US', // optional number locale; the browser's without it ('en-IN' gives 1,00,000.00)
   companyCurrency: () => 'USD', // optional code; without it every row is company currency (one amount)
   companyCurrencySymbol: () => '$', // optional; the browser's symbol for the code is used without it
@@ -525,6 +526,8 @@ so it works in every mode, read-only `report` and `list` grids included.
 - **Space on any cell** picks the row when picking is all the grid does (a `report` / `list` grid, or an entry grid
   whose other columns are all `readonly`); in a grid with other editable cells Space keeps its meaning. `pickOnSpace`
   (true / false) overrides it.
+- Once a search is typed into a cell (its draft holds text), Space is part of the search ("hari bhai"), never a pick;
+  before any typing, Space picks as above.
 - Where picks live: `v-model:picked` (row ids: every row needs `row.id`, a row without one is refused at once), kept across pages and sorting, looked up as a set so a big page draws in one pass; without it, on the row's own
   pick-column field (an entry grid that saves it; `change` is emitted as for any cell).
 - `pickable(row)` returns `true` or why the row may not be picked; `pickMax` caps the count ("Only 5 can be picked").
@@ -902,3 +905,22 @@ Label styles are Side (label beside the input, 4 columns), Above (caption above,
 **Use desk components first.** A date, select, lookup, currency or check on a page is the desk control (`DeskDateInput`, `DeskCombo`, `DeskLookupBox`, `DeskCurrencyInput`) in a `DeskField`, a `DeskSettingsGrid` cell or a grid column. Never a native `<input type="date">` or a Quasar control. If the desk control misses something, add it to the framework, not to the page. A `date` setting shows the formatted date at rest (per the date display preference) and opens `DeskDateInput` on edit. A corner triangle is the cell's warning, from `column.error`, and is not drawn just because the cell is a date.
 
 If you are an LLM or AI Agent and reading this, be sure that you can identified what is reusable things and make them as framework update so every project gets benefited from that (unless you are said not to touch framework files elsewhere). Any change in grid/fields/dialogon page is possible should be an option in components so they get mature and robust with time.
+
+## First-key commands (`?`)
+
+A key pressed before anything is typed can mean a command instead of typing (`focus/questionKeys.ts`). Both are
+keymap actions bound to `?` (`['shift', '?']` in `DESK_EXTRA`); a project switches one off with
+`extraBindings: { 'field-help': [] }` (or `'grid-filter-open': []`), and a user may rebind them in the keys dialog.
+
+- `grid-filter-open`: on a `list` / `report` grid or a read-only cell of a grid with `showFilter`, `?` opens the cursor
+  column's filter box, focused; Escape or Apply gives the cells their keys back. A grid without filters types the `?`
+  into its search.
+- `field-help`: only where the page gave a help text. `DeskField` `help` (choice kinds: select, lookup, date, currency,
+  file; text, number, password and textarea always type `?`), or `DeskColumn.help` on a grid cell: one text for the
+  column, or `(row) => text` per cell (a settings sheet: each setting row its own; `''` / null where a cell has none,
+  and there `?` is typed as usual). The help shows under the field or cell; focus stays put; the next key, a click or
+  a scroll closes it.
+- "Before anything is typed": the box is empty or its whole value is selected (as the desk selects it on arrival); once a
+  search is typed, `?` (and Space) are part of it.
+- Cost: no listener of its own (the grid's and the field's keydown already run), one Map lookup per key; the popover
+  is rendered only while open and its code loaded on first use.

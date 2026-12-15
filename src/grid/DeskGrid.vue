@@ -314,8 +314,9 @@
       :x="headerFilter.x"
       :y="headerFilter.y"
       @apply="applyHeaderFilter"
-      @close="headerFilter = null"
+      @close="closeHeaderFilter"
     />
+    <DeskHelpTip v-if="helpTip" :anchor="helpTip.anchor" :text="helpTip.text" :title="helpTip.title" @close="helpTip = null" />
     <DeskBusy :active="loading === true" />
     <div class="footer">
       <template v-if="pageSizeOptions.length > 0">
@@ -383,6 +384,7 @@ import { readDeskPref, readDeskPrefOrLocal, writeDeskPref } from '../storage/des
 import { formatDeskDecimal, placesFor } from '../currency/money';
 import DeskHeaderColumnMenu from './DeskHeaderColumnMenu.vue';
 import DeskHeaderFilter from './DeskHeaderFilter.vue';
+import { DeskHelpTip, isQuestionKey } from '../focus/questionKeys';
 import { formatCellTextForLayout, textLayoutClass } from './cellTextLayout';
 import { columnSortMenuEnabled } from './listSort';
 import { headerFilterKind } from './headerFilter';
@@ -684,7 +686,7 @@ watch(hiddenKey, () => {
   if (hiddenLoaded.value) emit('update:hidden', [...hidden.value]);
 });
 const filters = reactive<Record<string, string>>({ ...props.filterValues });
-const headerFilter = ref<{ id: string; x: number; y: number } | null>(null);
+const headerFilter = ref<{ id: string; x: number; y: number; byKey?: boolean } | null>(null);
 const headerMenu = ref<{ id: string; x: number; y: number } | null>(null);
 const settingsOpen = ref(false);
 const menuEl = ref<HTMLElement | null>(null);
@@ -1421,7 +1423,7 @@ watch(
 
 function applyHeaderFilter(text: string): void {
   const id = headerFilter.value?.id;
-  headerFilter.value = null;
+  closeHeaderFilter();
   if (!id) return;
   cancelFilterDraft();
   filters[id] = text;
@@ -1753,6 +1755,46 @@ async function moveTo(row: number, col: number, extend: boolean): Promise<void> 
   await nextTick();
   placeSquare();
   if (!extend) arriveEdit();
+}
+
+/**
+ * `?` before anything is typed (`focus/questionKeys.ts`): on a list, report or read-only cell of a grid that filters,
+ * the column's filter box opens, focused (`grid-filter-open`); on an editable cell of a column with `help`, its help
+ * shows (`field-help`). Anything else: the key goes on as typing. Once a search is typed, `?` is part of it.
+ */
+function onQuestionKey(event: KeyboardEvent): boolean {
+  const column = activeColumn.value;
+  if (editing.value || !column || (filterDraft.value?.id === column.id && filterDraft.value.text !== '')) return false;
+  const row = rowAt(cursor.value.row);
+  const typedCell = props.mode === 'entry' && row !== undefined && !isReadonly(column, row);
+  if (!typedCell && props.showFilter === true && !column.pick && isQuestionKey(event, 'grid-filter-open')) {
+    const head = scroller.value?.querySelector<HTMLElement>(`th[data-desk-col-id="${CSS.escape(column.id)}"]`);
+    const box = head?.getBoundingClientRect();
+    claimDeskKey(event);
+    settingsOpen.value = false;
+    headerMenu.value = null;
+    headerFilter.value = { id: column.id, x: box?.left ?? 0, y: box?.bottom ?? 0, byKey: true };
+    return true;
+  }
+  const help = typeof column.help === 'function' ? (row ? column.help(row) : null) : column.help;
+  if (help && isQuestionKey(event, 'field-help')) {
+    const cell = scroller.value?.querySelector<HTMLElement>(`td[data-cell="${cursor.value.row}-${cursor.value.col}"]`);
+    if (!cell) return false;
+    claimDeskKey(event);
+    helpTip.value = { anchor: cell, text: help, title: column.header };
+    return true;
+  }
+  return false;
+}
+
+/** The help shown by the help key on a cell, while open. */
+const helpTip = ref<{ anchor: HTMLElement; text: string; title: string } | null>(null);
+
+/** The filter box closed: back to the cells when the key opened it (a click leaves focus where the click put it). */
+function closeHeaderFilter(): void {
+  const byKey = headerFilter.value?.byKey === true;
+  headerFilter.value = null;
+  if (byKey) focusGrid();
 }
 
 /**
@@ -3156,6 +3198,7 @@ function onKey(event: KeyboardEvent): void {
     startEdit('');
     return;
   }
+  if (onQuestionKey(event)) return;
   if (onReadonlyFilterKey(event)) return;
   if (
     props.pageSizeChoice === 'infinite'

@@ -5,6 +5,7 @@
     :class="[`is-${labelStyle}`, { 'is-invalid': invalid }]"
     v-bind="noMove ? { 'data-desk-no-move': '' } : {}"
     @focusout="onFocusOut"
+    @keydown.capture="onHelpKey"
   >
     <label :for="fieldId" :class="{ 'desk-label-clip': labelStyle === 'placeholder' || labelStyle === 'inset' }">{{ label }}<span v-if="required" class="desk-req" aria-hidden="true"> *</span></label>
     <div class="desk-field-control">
@@ -148,6 +149,7 @@
       @close="ctx.close"
     />
     <slot name="suffix" />
+    <DeskHelpTip v-if="helpOpen && rootEl && help" :anchor="rootEl" :text="help" :title="label" @close="helpOpen = false" />
     </div>
     <span v-if="issue" class="desk-field-msg" :title="issue">{{ issue }}</span>
   </div>
@@ -178,6 +180,7 @@ import { dateParseOptions } from '../date/datePrefs';
 import { parseDeskDate } from '../date/deskDate';
 import DeskLookupBox from './DeskLookupBox.vue';
 import { applyDeskMask } from './fieldMask';
+import { DeskHelpTip, FREE_TEXT_KINDS, isQuestionKey, nothingTyped } from '../focus/questionKeys';
 
 const model = defineModel<string | number | null>({ required: true });
 /** Currency and factor. Used when `kind` is `currency`. The text model stays unused for that kind. */
@@ -238,6 +241,11 @@ const props = withDefaults(defineProps<{
   addButton?: boolean;
   /** Number kind: store a Number, or null when empty, instead of the typed text. Text that is not a number stays text. */
   numeric?: boolean;
+  /**
+   * What the field or its options do, shown by the help key (`field-help`, `?` before anything is typed;
+   * `focus/questionKeys.ts`). Only a field that has it answers the key; free-text kinds never do (there `?` is typed).
+   */
+  help?: string;
 }>(), { labelStyle: 'side' });
 const emit = defineEmits<{ pick: [Record<string, unknown>]; open: []; submit: [] }>();
 
@@ -364,6 +372,15 @@ function onTab(event: KeyboardEvent): void {
 }
 
 const rootEl = ref<HTMLElement | null>(null);
+
+/** The help key on a field with `help`, before anything is typed: its help under the field; the key is not typed. */
+const helpOpen = ref(false);
+function onHelpKey(event: KeyboardEvent): void {
+  if (!props.help || FREE_TEXT_KINDS.has(props.kind ?? 'text') || !isQuestionKey(event, 'field-help') || !nothingTyped(event.target)) return;
+  event.preventDefault();
+  event.stopPropagation();
+  helpOpen.value = true;
+}
 
 /** Focus this field: through its layer (the desk's focus rules), else its own control. */
 function focusSelf(): boolean {

@@ -217,6 +217,12 @@ export interface DeskCellTag {
 export interface DeskColumn<T extends Record<string, unknown> = Record<string, unknown>> {
   id: string;
   header: string;
+  /**
+   * What a cell takes, shown by the help key (`field-help`, `?` before anything is typed; `focus/questionKeys.ts`):
+   * one text for the column, or per cell from its row (null / '' where that cell has none). Only a cell with help
+   * answers the key; elsewhere `?` is typed as usual.
+   */
+  help?: string | ((row: T) => string | null | undefined);
   group?: string;
   width?: number;
   align?: DeskAlign;

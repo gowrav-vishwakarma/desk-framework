@@ -12,6 +12,9 @@ export const DESK_EXTRA: DeskBindings = {
   'grid-cell-dialog': ['ctrl', 'enter'],
   'lookup-star': ['ctrl', 'd'],
   'file-view': ['space'],
+  // First-key commands (`focus/questionKeys.ts`): `?` before anything is typed. A project switches one off with `[]`.
+  'grid-filter-open': ['shift', '?'],
+  'field-help': ['shift', '?'],
   'file-remove': ['delete'],
   'file-move-back': ['alt', 'arrowleft'],
   'file-move-on': ['alt', 'arrowright'],
