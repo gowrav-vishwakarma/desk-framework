@@ -1,4 +1,5 @@
 import type { DeskAuditFinding, DeskOutcome, DeskPage, DeskRows, DeskSetSpec } from './types';
+import type { DeskDialogView } from '../form/dialogSays';
 
 /** `window.__desk` called from Node. Every call is one `page.evaluate`, so the page does the work and Node reads JSON. */
 export interface DeskClient {
@@ -20,6 +21,8 @@ export interface DeskClient {
   /** Grid rows as shown: sample, page, text match or keys; JSON or CSV. `path` may hold exactly one grid. */
   rows(path?: string, args?: { offset?: number; limit?: number; columns?: string[]; match?: string | Record<string, string>; keys?: string[]; format?: 'json' | 'csv' }): Promise<Record<string, unknown>>;
   fields(path?: string): Promise<Record<string, unknown>[]>;
+  /** The question on screen (the topmost open dialog): title, message, lines, reasons, asked fields, answers; null when none is open. */
+  dialog(): Promise<DeskDialogView | null>;
   targets(): Promise<{ id: string; label: string; path: string }[]>;
   session(): Promise<Record<string, unknown>>;
   help(): Promise<unknown>;
@@ -101,6 +104,7 @@ export function createDeskClient(page: DeskPage): DeskClient {
     events: (since = 0) => call('events.since', since),
     rows: (path = 'top', args = {}) => call('rows', path, args),
     fields: (path = 'top') => call('fields', path),
+    dialog: () => call('dialog'),
     targets: () => call('targets'),
     session: async () => {
       const host = await call<{ session: Record<string, unknown> | null }>('host');

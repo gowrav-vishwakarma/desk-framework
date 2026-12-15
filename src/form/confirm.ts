@@ -2,6 +2,7 @@ import { ref, type Ref } from 'vue';
 import type { DeskActionTone } from '../grid/types';
 import type { DeskSelectOption } from '../grid/types';
 import { agentCommitRefusal } from '../automation/agent/gate';
+import type { DeskDialogReason } from './dialogSays';
 
 /** A value the question asks for (an action's input: a cancellation reason, a date, a choice), drawn by `DeskField`. */
 export interface DeskConfirmField {
@@ -26,6 +27,8 @@ export interface DeskConfirmRequest {
   /** Values asked with the question, typed into `values` (`askDeskInput`). */
   fields?: readonly DeskConfirmField[];
   values?: DeskConfirmValues;
+  /** Why it is asked: the server's warnings (code + words), read by tests and agents (`dialogSays.ts`). */
+  reasons?: readonly DeskDialogReason[];
 }
 
 export const deskConfirmAsked: Ref<DeskConfirmRequest | null> = ref(null);
@@ -42,6 +45,7 @@ export function askDeskConfirm(request: {
   okLabel?: string;
   cancelLabel?: string;
   tone?: DeskActionTone;
+  reasons?: readonly DeskDialogReason[];
 }): Promise<boolean> {
   if (pending) return Promise.resolve(false);
   return new Promise((resolve) => {
@@ -53,6 +57,7 @@ export function askDeskConfirm(request: {
       okLabel: request.okLabel ?? 'OK',
       cancelLabel: request.cancelLabel ?? 'Cancel',
       ...(request.tone ? { tone: request.tone } : {}),
+      ...(request.reasons?.length ? { reasons: request.reasons } : {}),
     };
   });
 }

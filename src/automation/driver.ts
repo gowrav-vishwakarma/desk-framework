@@ -14,6 +14,7 @@ import { childrenOf, deskAutomationEnabled, liveDeskNodes, opsOf, resolveDeskPat
 import { applyDeskSet, captureDeskSet, deskSetAdapters, diffDeskSet, invalidateDeskPref } from './sets';
 import { nodeList, outline, readNode, snapshotNode, snapshotRoots } from './snapshot';
 import type { DeskNode, DeskOutcome, DeskReadOptions, DeskSet } from './types';
+import type { DeskDialogView } from '../form/dialogSays';
 import { focusInfo, focusPath } from './visible';
 
 export const DESK_DRIVER_VERSION = 1;
@@ -90,7 +91,7 @@ export function createDeskDriver() {
       version: DESK_DRIVER_VERSION,
       kinds: nodeKindsPresent(),
       paths: 'kind:name segments joined by /. A trailing part works when unique (grid:items). `top` is the topmost dialog or page. Trailing row:<key>/col:<id> become args.',
-      calls: ['snapshot', 'describe', 'act', 'click.prepare', 'click.finish', 'fill', 'fillForm', 'waitIdle', 'keys.press', 'keys.type', 'focus', 'audit', 'events.since', 'record.start', 'record.stop', 'sets.capture', 'sets.apply', 'sets.diff', 'navigate', 'targets', 'fields', 'rows', 'prefs.readAll', 'prefs.write', 'prefs.replaceAll', 'windows.list', 'windows.open', 'windows.activate', 'windows.minimize', 'windows.close', 'windows.refresh', 'windows.mode'],
+      calls: ['snapshot', 'describe', 'act', 'click.prepare', 'click.finish', 'fill', 'fillForm', 'waitIdle', 'keys.press', 'keys.type', 'focus', 'audit', 'events.since', 'record.start', 'record.stop', 'sets.capture', 'sets.apply', 'sets.diff', 'navigate', 'targets', 'fields', 'rows', 'dialog', 'prefs.readAll', 'prefs.write', 'prefs.replaceAll', 'windows.list', 'windows.open', 'windows.activate', 'windows.minimize', 'windows.close', 'windows.refresh', 'windows.mode'],
       windows: 'With windows on, navigate opens a window as a menu pick does; top and snapshot see only the window on screen.',
     }),
     nodes: () => nodeList(),
@@ -164,6 +165,22 @@ export function createDeskDriver() {
       const op = opsOf(grid).rows;
       if (!op) return { ok: false, error: `${grid.path()} cannot list rows` };
       return { grid: grid.path(), ...(op.run(args) as Record<string, unknown>) };
+    },
+    /**
+     * The question on screen: the topmost open dialog's title, message, lines, why it was asked (`reasons`), the
+     * values it asks for and its answers (each with the `answer` choices that press it and whether it commits).
+     * Null when no dialog is open.
+     */
+    dialog(): DeskDialogView | null {
+      const top = topDeskNode();
+      if (!top || top.kind !== 'dialog') return null;
+      const read = readNode(top) as Partial<DeskDialogView>;
+      const view: DeskDialogView = { path: top.path(), name: top.name(), title: read.title ?? '', answers: read.answers ?? [] };
+      if (read.message) view.message = read.message;
+      if (read.details?.length) view.details = read.details;
+      if (read.reasons?.length) view.reasons = read.reasons;
+      if (read.fields?.length) view.fields = read.fields;
+      return view;
     },
     /** Every field under a node (default: the topmost page or dialog), flat, with the path to use and what it accepts. */
     fields(path = 'top') {

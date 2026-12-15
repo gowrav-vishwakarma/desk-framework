@@ -30,6 +30,7 @@ export {
   type DeskShownRow,
 } from './grid';
 export { deskLocators, deskRowActionIdIn, DESK_ROW_MORE_ACTION } from './locators';
+export { deskDialog, deskDialogReasons } from './dialog';
 export { deskPickFile, type DeskFileChooser } from './files';
 export { deskMenuBarPick, type DeskMenuBarPickOptions } from './menuBar';
 export {

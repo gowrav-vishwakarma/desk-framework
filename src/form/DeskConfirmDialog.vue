@@ -5,6 +5,7 @@
     :initial-focus="shownFields[0] ? `confirm-${shownFields[0].id}` : tone === 'danger' ? 'confirm-no' : 'confirm-yes'"
     @close="no"
     @accept="onAccept"
+    :says="says"
   >
     <h3>{{ title }}</h3>
     <p>{{ message }}</p>
@@ -37,6 +38,7 @@ import { deskActionClass } from '../grid/actionClass';
 import type { DeskActionTone } from '../grid/types';
 import DeskDialog from './DeskDialog.vue';
 import DeskField from './DeskField.vue';
+import type { DeskDialogReason, DeskDialogSays } from './dialogSays';
 import type { DeskConfirmField, DeskConfirmValues } from './confirm';
 
 const open = defineModel<boolean>('open', { required: true });
@@ -51,11 +53,28 @@ const props = withDefaults(
     /** Values asked with the question; typed into `values` (the request's own object). */
     fields?: readonly DeskConfirmField[];
     values?: DeskConfirmValues;
+    /** Why it is asked (the server's warnings), for a reader; the person reads the message and lines. */
+    reasons?: readonly DeskDialogReason[];
   }>(),
   { details: () => [], yesLabel: 'Yes', noLabel: 'No', fields: () => [], values: () => ({}) },
 );
 const emit = defineEmits<{ yes: []; no: [] }>();
 const lines = computed(() => props.details ?? []);
+/** What a reader gets: the words on screen, why it asks, the values asked and typed; Yes commits (`dialogSays.ts`). */
+const says = (): DeskDialogSays => ({
+  message: props.message,
+  details: lines.value,
+  reasons: props.reasons ?? [],
+  fields: shownFields.value.map((field) => ({
+    id: field.id,
+    label: field.label,
+    kind: field.kind ?? 'text',
+    required: field.required === true,
+    value: typed.value[field.id] ?? null,
+    ...(field.options ? { options: field.options.map((o) => ({ value: o.value, label: o.label })) } : {}),
+  })),
+  commits: ['confirm-yes'],
+});
 const shownFields = computed(() => props.fields ?? []);
 /** The request's own values object: what is typed here is what `askDeskInput` resolves. */
 const typed = computed((): DeskConfirmValues => props.values ?? {});

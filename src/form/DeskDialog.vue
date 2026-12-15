@@ -17,6 +17,7 @@ import { commitOpenEditors } from './openEditors';
 import { useDeskAutomationNode } from '../automation/registry';
 import { deskEvent } from '../automation/events';
 import { focusInfo, isShown, shownText } from '../automation/visible';
+import { DESK_DIALOG_ANSWERS, deskDialogAnswers, deskDialogSaid, type DeskDialogSays } from './dialogSays';
 
 const open = defineModel<boolean>('open', { required: true });
 const props = withDefaults(
@@ -44,6 +45,11 @@ const props = withDefaults(
     refocusOnEnter?: boolean;
     /** Name in the automation tree. Without it the heading text names the dialog. */
     name?: string;
+    /**
+     * What the dialog says beyond its buttons, for a reader (a test, an agent, the Support AI): its message and lines,
+     * why it asks (the server's codes), the values it asks for, and which buttons commit (`dialogSays.ts`).
+     */
+    says?: () => DeskDialogSays;
   }>(),
   {
     disableInitialFocus: false,
@@ -188,15 +194,7 @@ watch(
   { flush: 'sync' },
 );
 
-const ANSWERS: Record<string, string[]> = {
-  ok: ['confirm-yes'],
-  yes: ['confirm-yes'],
-  cancel: ['confirm-no', 'sheet-cancel'],
-  no: ['confirm-no'],
-  save: ['leave-save', 'sheet-save'],
-  keep: ['leave-keep'],
-  lose: ['leave-lose'],
-};
+const ANSWERS = DESK_DIALOG_ANSWERS;
 
 function slug(text: string): string {
   return text.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40);
@@ -245,6 +243,8 @@ useDeskAutomationNode({
   modal: true,
   read: () => ({
     title: dialogTitle(),
+    ...deskDialogSaid(props.says?.()),
+    answers: deskDialogAnswers(buttons(), props.says?.().commits ?? []),
     front: props.front,
     page: props.page,
     buttons: buttons(),

@@ -78,6 +78,12 @@ export function deskMcpTools(client: DeskClient): DeskMcpTool[] {
       run: (args) => client.fields(typeof args.path === 'string' && args.path ? args.path : 'top'),
     },
     {
+      name: 'desk_dialog',
+      description: 'Read the question on screen (null when none is open): title, message, lines, reasons (why it was asked: the server codes), the values it asks for and its answers. Each answer lists the desk_act "answer" choices that press it and commits (it saves or confirms for the user: an AI agent may never press it; agentMay says what an agent may press).',
+      inputSchema: { type: 'object', properties: {} },
+      run: () => client.dialog(),
+    },
+    {
       name: 'desk_targets',
       description: 'List the Desk pages desk_navigate can open.',
       inputSchema: { type: 'object', properties: {} },

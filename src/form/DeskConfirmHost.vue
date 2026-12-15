@@ -7,7 +7,7 @@
     :details="request.details"
     :yes-label="request.okLabel"
     :no-label="request.cancelLabel"
-    v-bind="{ ...(request.tone ? { tone: request.tone } : {}), ...(request.fields ? { fields: request.fields, values: request.values ?? {} } : {}) }"
+    v-bind="{ ...(request.tone ? { tone: request.tone } : {}), ...(request.fields ? { fields: request.fields, values: request.values ?? {} } : {}), ...(request.reasons ? { reasons: request.reasons } : {}) }"
     @yes="finish(true)"
     @no="finish(false)"
   />
