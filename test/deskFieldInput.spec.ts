@@ -54,7 +54,7 @@ describe('desk field input shaping', () => {
     wrapper.unmount();
   });
 
-  it('keeps storing typed text for a number field unless it is numeric', async () => {
+  it('keeps storing typed text for a number field unless it is numeric; letters never get in (typing filter)', async () => {
     const text = field({ kind: 'number' });
     await type(text, '42');
     expect(stored(text)).toBe('42');
@@ -67,8 +67,9 @@ describe('desk field input shaping', () => {
     expect(stored(numeric)).toBe(42.5);
     await type(numeric, '');
     expect(stored(numeric)).toBeNull();
+    // Changed rule (owner 2026-12-16): a number box takes numbers only, so "4x" keeps 4 (it was stored as text).
     await type(numeric, '4x');
-    expect(stored(numeric)).toBe('4x');
+    expect(stored(numeric)).toBe(4);
     numeric.unmount();
   });
 });

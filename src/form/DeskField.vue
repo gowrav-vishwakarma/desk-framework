@@ -179,6 +179,7 @@ import DeskDateInput from '../date/DeskDateInput.vue';
 import { dateParseOptions } from '../date/datePrefs';
 import { parseDeskDate } from '../date/deskDate';
 import DeskLookupBox from './DeskLookupBox.vue';
+import { typed, type DeskTyping } from './typing';
 import { applyDeskMask } from './fieldMask';
 import { DeskHelpTip, FREE_TEXT_KINDS, isQuestionKey, nothingTyped } from '../focus/questionKeys';
 
@@ -235,8 +236,11 @@ const props = withDefaults(defineProps<{
   mask?: string;
   /** Longest value kept, counted after `mask` and `formatter`. Typed kinds (text, number, password, textarea). */
   maxlength?: number | string;
-  /** Runs on every input; what it returns is shown and stored. Typed kinds (text, number, password, textarea). */
-  formatter?: (value: string) => string;
+  /**
+   * Runs on every input; what it returns is shown and stored. Typed kinds (text, number, password, textarea). Unset:
+   * the kind's typing filter (`form/typing.ts`: a number field takes numbers only); `null` keeps everything typed.
+   */
+  formatter?: DeskTyping | null;
   /** Lookup kind: show "+" beside the box when the lookup has an `editor` (off by default). */
   addButton?: boolean;
   /** Number kind: store a Number, or null when empty, instead of the typed text. Text that is not a number stays text. */
@@ -328,7 +332,8 @@ function onInput(event: Event): void {
   form?.edited(props.fieldId);
   const target = event.target as HTMLInputElement | HTMLTextAreaElement;
   let value = props.mask ? applyDeskMask(target.value, props.mask) : target.value;
-  if (props.formatter) value = props.formatter(value);
+  // The field's formatter, else its kind's typing filter (a number field takes numbers only, `form/typing.ts`).
+  value = typed(props.kind, value, props.formatter);
   // Capped here, after the mask and formatter, not by a native maxlength: that would cut a paste before the formatter drops its spaces.
   if (maxLength.value !== undefined) value = value.slice(0, maxLength.value);
   if (target.value !== value) target.value = value;

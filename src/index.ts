@@ -137,6 +137,7 @@ export { DESK_FORM_ISSUES, issuesFromErrors } from './form/issues';
 export { DESK_UNPLACED_ISSUES, type DeskUnplacedIssueDisplay } from './form/issueDisplay';
 export { YES_NO } from './form/yesNo';
 export { applyDeskMask } from './form/fieldMask';
+export { numericTyping, typed, typingFor, type DeskTyping } from './form/typing';
 export { parseDeskDate, formatDeskDate, parseDeskMonth, formatDeskMonth } from './date/deskDate';
 export { focusDeskField, focusNextDeskField, focusPrevDeskField } from './focus/useDeskFocus';
 

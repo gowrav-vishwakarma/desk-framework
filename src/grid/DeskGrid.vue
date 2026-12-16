@@ -237,6 +237,7 @@
           :kind="activeColumn.editor || activeColumn.type || 'text'"
           :options="columnOptions(activeColumn, rowAt(cursor.row))"
           :select-all="editSelectAll"
+          :filter="typingFor(activeColumn.editor || activeColumn.type, activeColumn.typing)"
           v-bind="activeColumn.menu ? { menu: activeColumn.menu } : {}"
           @commit="commitEdit(true)"
           @back="onEditorBack"
@@ -362,6 +363,7 @@ import DeskGridLayoutMenu from './layout/DeskGridLayoutMenu.vue';
 import type { DeskGridLayoutCommand, DeskGridLayoutMenuState } from './layout/types';
 import { isDeskDialogTarget, type DeskBackDialog, type DeskCellTag, type DeskColumn, type DeskColumnTextLayout, type DeskCursor, type DeskGridApi, type DeskGridMode, type DeskGridOption, type DeskGridRow, type DeskGridSortAction, type DeskLookupConfig, type DeskNextFocus, type DeskRange, type DeskRowAction } from './types';
 import { afterBlankMove, cellOpensOnEnter, cellText, columnOptions, currencyCaption, editorText, footText, isReadonly, optionLabel, parseEditorValue, resolveColumnLookup, summaryValue, asNumber, typedCellValue } from './display';
+import { typed, typingFor } from '../form/typing';
 import { isDeskBlankHit } from '../form/blank';
 import { lookupField } from '../form/lookupField';
 import { registerOpenEditor } from '../form/openEditors';
@@ -2022,7 +2024,9 @@ function startEdit(seed?: string): void {
   editStart = row[column.id];
   lookupSeed.value = column.lookup ? (seed ?? '') : '';
   // A multiple list opens empty so the rows already chosen stay on top, the same as chips.
-  draft.value = column.multiple ? (seed ?? '') : column.lookup ? editorText(column, row) : (seed ?? editorText(column, row));
+  // The key that started typing goes through the column's typing filter (a number cell drops a letter).
+  const first = seed === undefined || column.lookup ? seed : typed(column.editor ?? column.type, seed, column.typing);
+  draft.value = column.multiple ? (first ?? '') : column.lookup ? editorText(column, row) : (first ?? editorText(column, row));
   editing.value = true;
   void nextTick(() => placeSquare());
 }

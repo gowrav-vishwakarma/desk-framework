@@ -51,6 +51,7 @@ import { YES_NO } from '../../form/yesNo';
 import { claimDeskKey, isDeskNavKey } from '../../focus/useDeskFocus';
 import { keyInputOf, toCombo } from '../../keys/combo';
 import { deskActionsFor } from '../../keys/deskKeymap';
+import type { DeskTyping } from '../../form/typing';
 
 const text = defineModel<string>({ required: true });
 const props = defineProps<{
@@ -59,6 +60,8 @@ const props = defineProps<{
   selectAll?: boolean;
   /** The column's right-click menu. */
   menu?: DeskFieldMenu;
+  /** What the cell keeps of what is typed (`typingFor` of the column: by default a number cell takes numbers only). */
+  filter?: DeskTyping | null;
 }>();
 const emit = defineEmits<{
   commit: [];
@@ -76,7 +79,15 @@ const ctx = useDeskContextMenu(() => props.menu ?? null);
 const menuAttrs = computed(() => (props.menu ? { menu: props.menu } : {}));
 
 function onInput(event: Event): void {
-  text.value = (event.target as HTMLInputElement).value;
+  const input = event.target as HTMLInputElement;
+  // The column's typing filter (by default a number cell takes numbers only): what it drops goes at once, caret kept.
+  const kept = props.filter ? props.filter(input.value) : input.value;
+  if (kept !== input.value) {
+    const caret = Math.max(0, (input.selectionStart ?? kept.length) - (input.value.length - kept.length));
+    input.value = kept;
+    input.setSelectionRange(caret, caret);
+  }
+  text.value = kept;
 }
 
 function onKey(event: KeyboardEvent): void {

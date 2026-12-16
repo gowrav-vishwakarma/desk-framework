@@ -1,3 +1,4 @@
+import type { DeskTyping } from '../form/typing';
 import type { DeskDecimalKind, DeskMoneyFrom, DeskMoneyView } from '../currency/money';
 import type { DeskFieldMenu } from '../menu/fieldMenu';
 import type { Component } from 'vue';
@@ -232,6 +233,11 @@ export interface DeskColumn<T extends Record<string, unknown> = Record<string, u
   emptyText?: string;
   summary?: DeskSummary;
   editor?: DeskEditorKind;
+  /**
+   * What the cell keeps of what is typed, on each key (`form/typing.ts`): by default its kind's filter (a number or
+   * currency cell takes numbers only); a column's own filter replaces it, `null` keeps everything typed.
+   */
+  typing?: DeskTyping | null;
   readonly?: boolean | ((row: T) => boolean);
   /**
    * The grid's row-pick column (one per grid, `grid/pick.ts`): shows ✓ for a picked row; Y / N / Space / a double-click pick
