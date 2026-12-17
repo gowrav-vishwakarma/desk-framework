@@ -73,3 +73,21 @@ describe('acts a person cannot do are refused', () => {
     });
   });
 });
+
+describe('a tool\'s act is input to the form around it', () => {
+  it('runs after a bubbling desk-act from the node\'s element (or its nearest ancestor\'s): DeskForm arms its unsaved-changes tracker on it', async () => {
+    const form = document.body.appendChild(document.createElement('form'));
+    const cell = form.appendChild(document.createElement('div'));
+    const heard: string[] = [];
+    form.addEventListener('desk-act', (event) => heard.push((event.target as HTMLElement) === cell ? 'from the grid' : 'from elsewhere'), true);
+    const page = registerDeskNode({ kind: 'page', name: 'pr-edit', el: () => form }, null);
+    const grid = registerDeskNode({ kind: 'grid', name: 'items', el: () => cell, ops: { setCell: { description: 'set a cell', run: () => heard.push('setCell ran') } } }, page);
+    // No element of its own: announced from the page's.
+    const field = registerDeskNode({ kind: 'field', name: 'qty', ops: { set: { description: 'set', run: () => heard.push('set ran') } } }, page);
+    made.push(page, grid, field);
+    const driver = createDeskDriver();
+    await driver.act('page:pr-edit/grid:items', 'setCell');
+    await driver.act('page:pr-edit/field:qty', 'set');
+    expect(heard).toEqual(['from the grid', 'setCell ran', 'from elsewhere', 'set ran']);
+  });
+});
