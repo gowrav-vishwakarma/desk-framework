@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { createDeskControlBar, DESK_CONTROL_BAR_CSS } from '../src/automation/control/bar';
+import { createDeskControlBar, DESK_CONTROL_BAR_CSS, keepDeskFocus } from '../src/automation/control/bar';
 import { createDeskControl, type DeskControlState } from '../src/automation/control/controller';
 import { holdFor, idCommits, opCommits, paceFor, type DeskControlStep } from '../src/automation/control/decide';
 import { controlPage, deskControlInfo, deskControlQuiet, DESK_CONTROL_STOPPED } from '../src/testkit/control';
@@ -14,6 +14,21 @@ describe('controlled run: the rules', () => {
     expect(DESK_CONTROL_BAR_CSS.match(/var\(--desk-[a-z-]+/g)).toEqual(['var(--desk-font']);
     expect(DESK_CONTROL_BAR_CSS).toMatch(/\.bar \{ position: fixed; left: 8px; right: 8px;/);
     expect(DESK_CONTROL_BAR_CSS).not.toMatch(/ellipsis/);
+  });
+
+  it('a press on the bar keeps the desk\'s focus (a sheet cell closes its editor on blur), and its click still fires', () => {
+    const input = document.body.appendChild(document.createElement('input'));
+    const part = document.body.appendChild(document.createElement('div'));
+    let clicked = 0;
+    part.addEventListener('click', () => clicked++);
+    keepDeskFocus(part);
+    input.focus();
+    const down = new MouseEvent('mousedown', { bubbles: true, cancelable: true });
+    part.dispatchEvent(down);
+    part.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    expect([down.defaultPrevented, document.activeElement === input, clicked]).toEqual([true, true, 1]);
+    input.remove();
+    part.remove();
   });
 
   it('a commit by its id\'s last word (save, yes, lose, close…); an add or an edit is not; ops that answer or close commit', () => {
@@ -119,9 +134,10 @@ describe('controlled run: the bar', () => {
   let remove: (() => void) | null = null;
   afterEach(() => remove?.());
 
-  it('while waiting it takes the keys (S steps, every other key swallowed); while running only Pause / Ctrl+. reach it', () => {
+  it('while waiting it takes the keys (S steps, V the next speed, every other key swallowed); while running only Pause / Ctrl+. reach it', () => {
     const sent: string[] = [];
-    const bar = createDeskControlBar((c) => sent.push(c), () => undefined);
+    const speeds: string[] = [];
+    const bar = createDeskControlBar((c) => sent.push(c), (s) => speeds.push(s));
     remove = bar.remove;
     const seen: string[] = [];
     const app = (e: KeyboardEvent) => seen.push(e.key);
@@ -130,11 +146,15 @@ describe('controlled run: the bar', () => {
     bar.render(base);
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 's' }));
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'v' }));
+    bar.render({ ...base, speed: 'slowest' });
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'V' }));
     bar.render({ ...base, holding: null });
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Pause' }));
     window.removeEventListener('keydown', app);
     expect(sent).toEqual(['step', 'pause']);
+    expect(speeds).toEqual(['slow', 'normal']);
     expect(seen).toEqual(['Enter']);
   });
 });

@@ -39,7 +39,7 @@ export const DESK_CONTROL_BAR_CSS = `
 .result.passed { background: #15803d; } .result.failed { background: #b91c1c; }
 .result.gap { background: #fdba74; color: #431407; } .result.skipped { background: #6b7280; }
 .buttons { display: flex; gap: 4px; align-items: center; }
-button, select { font: inherit; padding: 3px 8px; border-radius: 4px; border: 1px solid #d1d5db;
+button { font: inherit; padding: 3px 8px; border-radius: 4px; border: 1px solid #d1d5db;
   background: #fff; color: #111827; cursor: pointer; white-space: nowrap; }
 button.on { background: #1d4ed8; border-color: #1d4ed8; color: #fff; }
 button:disabled { opacity: .45; cursor: default; }
@@ -59,6 +59,11 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls?: string, text?: 
   if (cls) node.className = cls;
   if (text !== undefined) node.textContent = text;
   return node;
+}
+
+/** Presses on `part` never move focus (its clicks still fire): the desk's focused field stays focused. */
+export function keepDeskFocus(part: HTMLElement): void {
+  for (const type of ['pointerdown', 'mousedown'] as const) part.addEventListener(type, (event) => event.preventDefault());
 }
 
 export function createDeskControlBar(send: (command: DeskControlCommand) => void, speed: (speed: DeskControlSpeed) => void): DeskControlBar {
@@ -87,17 +92,21 @@ export function createDeskControlBar(send: (command: DeskControlCommand) => void
   const playButton = button('Play', 'P', 'play');
   const nextButton = button('Next', 'N', 'next');
   const stopButton = button('Stop', 'X', 'stop');
-  const speedSelect = el('select');
-  for (const s of DESK_CONTROL_SPEEDS) {
-    const option = el('option', undefined, s.label);
-    option.value = s.id;
-    speedSelect.append(option);
-  }
-  speedSelect.addEventListener('change', () => speed(speedSelect.value as DeskControlSpeed));
+  // Speed cycles on a button (V): a native dropdown takes focus to open, and focus leaving the desk closes its editors.
+  let shownSpeed: DeskControlSpeed = DESK_CONTROL_SPEEDS[0]!.id;
+  const nextSpeed = () => {
+    const at = DESK_CONTROL_SPEEDS.findIndex((s) => s.id === shownSpeed);
+    speed(DESK_CONTROL_SPEEDS[(at + 1) % DESK_CONTROL_SPEEDS.length]!.id);
+  };
+  const speedButton = el('button');
+  speedButton.addEventListener('click', nextSpeed);
   const hint = el('span', 'hint', 'Pause or Ctrl+. to hold');
-  buttons.append(stepButton, commitButton, playButton, nextButton, stopButton, speedSelect, hint);
+  buttons.append(stepButton, commitButton, playButton, nextButton, stopButton, speedButton, hint);
   bar.append(text, buttons);
   root.append(style, shield, ring, bar);
+  // A press on the bar or the shield never moves focus: the desk keeps its focused field (a sheet cell's editor closes
+  // when focus leaves it, and the test's next step would find no input). The click itself still happens.
+  for (const part of [shield, bar]) keepDeskFocus(part);
   document.documentElement.append(host);
 
   let waiting = false;
@@ -125,6 +134,7 @@ export function createDeskControlBar(send: (command: DeskControlCommand) => void
     event.preventDefault();
     event.stopImmediatePropagation();
     if (event.type !== 'keydown') return;
+    if (event.key.toLowerCase() === 'v') return nextSpeed();
     const command = ({ s: 'step', c: 'commit', p: 'play', n: 'next', x: 'stop' } as Record<string, DeskControlCommand>)[event.key.toLowerCase()];
     if (command) send(command);
   };
@@ -155,7 +165,8 @@ export function createDeskControlBar(send: (command: DeskControlCommand) => void
       playButton.classList.toggle('on', state.mode === 'play');
       nextButton.disabled = !atResult;
       stopButton.disabled = state.stopped;
-      speedSelect.value = state.speed;
+      shownSpeed = state.speed;
+      speedButton.replaceChildren(`Speed: ${DESK_CONTROL_SPEEDS.find((s) => s.id === state.speed)?.label ?? state.speed} `, el('kbd', undefined, 'V'));
       hint.style.display = waiting ? 'none' : '';
     },
     ring(on: boolean) {
