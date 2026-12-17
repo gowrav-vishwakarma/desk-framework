@@ -231,8 +231,16 @@ A host that wants each menu pick in its own window renders `DeskWindowHost` wher
   `deskIsDirty` looks only at the window on screen; `deskWindowDirty(id)` marks a window on the taskbar.
 - The address bar is the window on screen, so a reload shows it again. The window list is kept per browser tab
   (sessionStorage) and per place (`place(path).scope`: company, branch, year).
-- Keys: Alt+PageDown / Alt+PageUp next / previous, Ctrl+Alt+1..9 the nth window, Ctrl+Alt+M minimize, Ctrl+Alt+W close, Ctrl+R reload
-  the window on screen (`releaseReservedDeskCombo`: with windows off, Ctrl+R is the browser's reload again; Ctrl+Shift+R always is).
+- Taskbar order: newest on the left. A window opened, picked again from the menu or reloaded moves to the left end; a tab
+  click or key keeps its place, so its number stays. Past `maxOpen` (default 8) opening one more closes the window untouched
+  longest, never the one on screen or one with unsaved changes. When the row runs short of width the first three tabs and the
+  one on screen stay whole and the rest squeeze (CSS only), keeping their number and age colour; a squeezed tab opens up under
+  the pointer.
+- Keys: Alt+PageDown / Alt+PageUp next / previous, Ctrl+1..9 the window whose tab shows that number, Ctrl+Alt+M minimize,
+  Ctrl+Alt+W close, Ctrl+R reload the window on screen (`releaseReservedDeskCombo`: with windows off, Ctrl+R is the browser's
+  reload again; Ctrl+Shift+R always is). Ctrl+W / Ctrl+T / Ctrl+N stay the browser's: Chrome never hands them to a page.
+  Alt+1..4 are the presets' quick entries.
+- A paged list in a window (`DeskGrid`, `useDeskWindowPaging`) restarts its window's age when a page or page-size change has loaded.
 - Switching never reloads a page. Each taskbar entry shows its data's age, "(5 min)", and a click on it reloads that window. The age turns
   orange, then red, after the page's `useDeskFreshness({ warnAfter, staleAfter })` times (default 1 and 5 minutes).
 - `__desk.windows`: `list()` (with each window's `loadedAt`), `open(target)` (as a menu pick), `activate(id)`, `minimize(id?)`, `close(id?)`, `refresh(id?)`, `mode(on?)`. With windows

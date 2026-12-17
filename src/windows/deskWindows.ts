@@ -63,11 +63,18 @@ export interface DeskWindowsConfig {
   titleOf?: (path: string) => string;
   /** How many windows stay alive off screen; older ones (without unsaved changes) reload when shown. */
   maxKept?: number;
+  /**
+   * How many windows the taskbar holds: opening one more closes the one untouched longest (never the one on screen,
+   * never one with unsaved changes). The taskbar squeezes tabs to the screen's width before that.
+   */
+  maxOpen?: number;
 }
 
 const STORAGE_PREFIX = 'desk-windows:';
 const PREF_KEY = 'desk-windows';
 const DEFAULT_MAX_KEPT = 8;
+// Up to four whole tabs (the newest three and the one on screen) and the rest squeezed (DeskWindowTaskbar.vue).
+const DEFAULT_MAX_OPEN = 8;
 
 /** Windows mode on (the default for people) or off (one page at a time, as before). */
 export const deskWindowsOn = ref(readWindowsPref());
@@ -197,6 +204,27 @@ function trimKept(): void {
     });
 }
 
+/** The taskbar runs newest first: a window opened, picked again from the menu or reloaded moves to the left end. */
+function toFront(win: DeskWindow): void {
+  const list = deskWindows.value;
+  const at = list.indexOf(win);
+  if (at > 0) list.unshift(...list.splice(at, 1));
+}
+
+/** Over maxOpen: close the windows untouched longest, leaving the one on screen and any with unsaved changes. */
+function trimOpen(): void {
+  const over = deskWindows.value.length - (config?.maxOpen ?? DEFAULT_MAX_OPEN);
+  if (over <= 0) return;
+  const drop = new Set(
+    deskWindows.value
+      .filter((win) => win.id !== deskActiveWindowId.value && !deskWindowDirty(win.id))
+      .sort((a, b) => a.used - b.used)
+      .slice(0, over)
+      .map((win) => win.id),
+  );
+  deskWindows.value = deskWindows.value.filter((win) => !drop.has(win.id));
+}
+
 /** Which window `to` belongs to, once the router has moved there. */
 function resolve(to: RouteLocationNormalized): void {
   const place = config?.place(to.path);
@@ -210,10 +238,12 @@ function resolve(to: RouteLocationNormalized): void {
     return;
   }
   let win: DeskWindow | null = null;
+  let opened = false;
   if (want?.windowId) win = deskWindows.value.find((item) => item.id === want.windowId) ?? null;
   if (!win && want?.newOrigin !== undefined) {
     win = newWindow(to.fullPath, want.newOrigin);
-    deskWindows.value.push(win);
+    deskWindows.value.unshift(win);
+    opened = true;
   }
   // A reload, or Back / Forward onto another window's page: that window.
   if (!win) win = deskWindows.value.find((item) => item.fullPath === to.fullPath) ?? null;
@@ -224,7 +254,8 @@ function resolve(to: RouteLocationNormalized): void {
   if (!win) win = deskActiveWindow.value;
   if (!win) {
     win = newWindow(to.fullPath, to.path);
-    deskWindows.value.push(win);
+    deskWindows.value.unshift(win);
+    opened = true;
   }
   win.fullPath = to.fullPath;
   win.kept = true;
@@ -232,6 +263,7 @@ function resolve(to: RouteLocationNormalized): void {
   tick += 1;
   win.used = tick;
   deskActiveWindowId.value = win.id;
+  if (opened) trimOpen();
   trimKept();
   persist();
 }
@@ -299,7 +331,9 @@ export async function openDeskWindow(fullPath: string): Promise<void> {
   const origin = resolved.path;
   const open = deskWindows.value.find((win) => win.origin === origin);
   if (open) {
+    toFront(open);
     await activateDeskWindow(open.id);
+    persist();
     return;
   }
   await go(resolved.fullPath, null, origin);
@@ -360,7 +394,7 @@ export async function stepDeskWindow(delta: 1 | -1): Promise<void> {
   if (next) await activateDeskWindow(next.id);
 }
 
-/** Ctrl+Alt+1..9: the nth window on the taskbar. */
+/** Ctrl+1..9: the nth window on the taskbar (the number its tab shows). */
 export async function nthDeskWindow(n: number): Promise<void> {
   const win = deskWindows.value[n - 1];
   if (win) await activateDeskWindow(win.id);
@@ -397,6 +431,8 @@ export async function refreshDeskWindow(id = deskActiveWindowId.value): Promise<
   if (deskWindowDirty(win.id) && !(await askDeskLeave())) return false;
   win.generation += 1;
   win.loadedAt = Date.now();
+  toFront(win);
+  persist();
   return true;
 }
 

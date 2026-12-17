@@ -4,7 +4,11 @@ import { defineComponent, h, onMounted, onUnmounted, ref, watch } from 'vue';
 import { RouterView, createMemoryHistory, createRouter, useRoute, type Router } from 'vue-router';
 import DeskWindowHost from '../src/windows/DeskWindowHost.vue';
 import { activateDeskWindow, deskActiveWindowId, deskWindows, deskWindowsOn, installDeskWindows, openDeskWindow, refreshDeskWindow, resetDeskWindows } from '../src/windows/deskWindows';
-import { useDeskFreshness } from '../src/windows/useDeskFreshness';
+import { useDeskFreshness, useDeskWindowPaging } from '../src/windows/useDeskFreshness';
+
+/** The paged list page's state, driven by the spec as a list page's fetch would. */
+const listPage = ref(1);
+const listLoading = ref(false);
 
 let mounts: string[] = [];
 let unmounts: string[] = [];
@@ -37,6 +41,15 @@ function makeRouter(): Router {
           { path: 'accounts', component: page('accounts') },
           { path: 'items', component: page('items') },
           { path: 'items/:id', component: page('item') },
+          {
+            path: 'list',
+            component: defineComponent({
+              setup() {
+                useDeskWindowPaging([listPage], () => listLoading.value);
+                return () => h('p', 'list');
+              },
+            }),
+          },
           {
             path: 'report',
             component: defineComponent({
@@ -121,7 +134,7 @@ describe('desk window host', () => {
     await openDeskWindow('/c1/items');
     await flushPromises();
     const { closeDeskWindow } = await import('../src/windows/deskWindows');
-    await closeDeskWindow(deskWindows.value[0]!.id);
+    await closeDeskWindow(deskWindows.value.find((win) => win.origin === '/c1/accounts')!.id);
     await flushPromises();
     expect(unmounts).toContain('accounts');
     expect(unmounts).not.toContain('items');
@@ -158,12 +171,42 @@ describe('desk window host', () => {
     expect(deskWindows.value[0]!.freshness).toEqual({ warnAfter: 60_000, staleAfter: 300_000 });
   });
 
+  it('a page change in a paged list restarts its window\u2019s age once the new page has loaded', async () => {
+    listPage.value = 1;
+    listLoading.value = false;
+    await openDeskWindow('/c1/list');
+    await flushPromises();
+    const list = deskWindows.value.find((win) => win.origin === '/c1/list')!;
+    const aged = Date.now() - 400_000;
+    list.loadedAt = aged;
+    // Next page asked for: the fetch runs, the age stays until it is in.
+    listLoading.value = true;
+    listPage.value = 2;
+    await flushPromises();
+    expect(list.loadedAt).toBe(aged);
+    listLoading.value = false;
+    await flushPromises();
+    expect(Date.now() - list.loadedAt).toBeLessThan(1_000);
+    // A list that sets its page after the rows came in: fresh at once.
+    list.loadedAt = aged;
+    listPage.value = 3;
+    await flushPromises();
+    expect(Date.now() - list.loadedAt).toBeLessThan(1_000);
+    // A load without a page change (another fetch on the page) is not the paginator: the age stays.
+    list.loadedAt = aged;
+    listLoading.value = true;
+    await flushPromises();
+    listLoading.value = false;
+    await flushPromises();
+    expect(list.loadedAt).toBe(aged);
+  });
+
   it('brings an aged window back with its old data: a tab click never reloads', async () => {
     await openDeskWindow('/c1/accounts');
     await flushPromises();
     await openDeskWindow('/c1/items');
     await flushPromises();
-    const accounts = deskWindows.value[0]!;
+    const accounts = deskWindows.value.find((win) => win.origin === '/c1/accounts')!;
     const aged = Date.now() - 90_000;
     accounts.loadedAt = aged;
     await activateDeskWindow(accounts.id);

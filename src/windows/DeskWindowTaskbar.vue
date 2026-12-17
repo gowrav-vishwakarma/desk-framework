@@ -15,6 +15,7 @@
         @click="pick(win.id)"
         @auxclick.prevent="onAux($event, win.id)"
       >
+        <span v-if="index < 9" class="desk-taskbar-no" aria-hidden="true">{{ index + 1 }}</span>
         <span class="desk-taskbar-title">{{ win.title }}</span>
       </button>
       <button
@@ -66,6 +67,10 @@ import {
  * The footer's list of open windows: a click brings one up (or minimizes the one on screen), × closes it. Each shows
  * how old its data is, "(5 min)": switching windows never reloads, so this is how a user knows; a click on it reloads
  * that window. The age turns orange, then red, at the times its page set (`useDeskFreshness`).
+ *
+ * Newest on the left (deskWindows.ts keeps the order); the first nine carry the number of their key (Ctrl+1..9). When
+ * the row runs out of width the first three tabs and the one on screen stay whole and the rest squeeze, all in CSS: a
+ * squeezed tab keeps its number and its age colour, and shows whole under the pointer.
  */
 
 const rootEl = ref<HTMLElement | null>(null);
@@ -154,23 +159,53 @@ useDeskLayer({
 }
 .desk-taskbar-item {
   display: inline-flex;
+  flex: 0 1 auto;
   align-items: center;
   max-width: 16rem;
-  min-width: 0;
+  /* Squeezed: the number and a few letters of the title; the rest is clipped, never laid over the next tab. */
+  min-width: 4.5em;
+  overflow: hidden;
   border-radius: 4px;
 }
+/* The newest three and the one on screen (four at most) keep their width; the rest give way, and open up under the pointer. */
+.desk-taskbar-item:is(:nth-child(-n + 3), .is-active, :hover, :focus-within) {
+  flex-shrink: 0;
+}
 .desk-taskbar-item > button:first-child {
-  min-width: 0;
+  display: inline-flex;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: 5px;
+  min-width: 4.5em;
   height: 100%;
-  padding: 0 4px 0 10px;
+  padding: 0 4px 0 6px;
   border: 0;
   background: transparent;
   color: inherit;
   font: inherit;
   cursor: pointer;
 }
+.desk-taskbar-no {
+  flex: none;
+  min-width: 1.4em;
+  padding: 0 3px;
+  border: 1px solid var(--desk-grid-line, lightgray);
+  border-radius: 3px;
+  background: var(--desk-header-bg, #f1f3f5);
+  color: var(--desk-muted, dimgray);
+  font-size: 0.8em;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.35;
+  text-align: center;
+}
+.desk-taskbar-item.is-active .desk-taskbar-no {
+  border-color: var(--desk-cursor, #6c8f6c);
+  background: var(--desk-cursor, #6c8f6c);
+  color: var(--desk-row-bg, #fff);
+}
 .desk-taskbar-title {
   display: block;
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -192,7 +227,11 @@ useDeskLayer({
 /* The reload: a pill of its own, apart from the tab, so a tab click never reads as a reload. */
 .desk-taskbar-age {
   display: inline-flex;
+  /* Gives way before the title: a squeezed tab keeps only the icon, in its age colour. */
+  flex: 0 8 auto;
   align-items: center;
+  min-width: 1.9em;
+  overflow: hidden;
   gap: 3px;
   margin: 0 2px;
   padding: 0 6px;
@@ -224,6 +263,7 @@ useDeskLayer({
   border-color: currentColor;
 }
 .desk-taskbar-close {
+  flex: none;
   width: 1.4em;
   height: 1.4em;
   margin-right: 4px;
