@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { createDeskControlBar, DESK_CONTROL_BAR_CSS, keepDeskFocus } from '../src/automation/control/bar';
+import { createDeskControlBar, DESK_CONTROL_BAR_CSS, dragDeskBar, keepDeskFocus } from '../src/automation/control/bar';
 import { createDeskControl, type DeskControlState } from '../src/automation/control/controller';
 import { holdFor, idCommits, opCommits, paceFor, type DeskControlStep } from '../src/automation/control/decide';
 import { controlPage, deskControlInfo, deskControlQuiet, DESK_CONTROL_STOPPED } from '../src/testkit/control';
@@ -14,6 +14,33 @@ describe('controlled run: the rules', () => {
     expect(DESK_CONTROL_BAR_CSS.match(/var\(--desk-[a-z-]+/g)).toEqual(['var(--desk-font']);
     expect(DESK_CONTROL_BAR_CSS).toMatch(/\.bar \{ position: fixed; left: 8px; right: 8px;/);
     expect(DESK_CONTROL_BAR_CSS).not.toMatch(/ellipsis/);
+  });
+
+  it('the bar drags up and down by its grip, stays inside the window, and is kept for the next page', () => {
+    const make = () => {
+      const bar = document.body.appendChild(document.createElement('div'));
+      const grip = bar.appendChild(document.createElement('div'));
+      return { bar, grip };
+    };
+    const first = make();
+    dragDeskBar(first.bar, first.grip);
+    const top = first.bar.getBoundingClientRect().top;
+    first.grip.dispatchEvent(new PointerEvent('pointerdown', { clientY: top + 5, bubbles: true, cancelable: true }));
+    window.dispatchEvent(new PointerEvent('pointermove', { clientY: 205 }));
+    window.dispatchEvent(new PointerEvent('pointerup', {}));
+    window.dispatchEvent(new PointerEvent('pointermove', { clientY: 400 }));
+    expect([first.bar.style.top, first.bar.style.bottom]).toEqual(['200px', 'auto']);
+    first.grip.dispatchEvent(new PointerEvent('pointerdown', { clientY: 205, bubbles: true, cancelable: true }));
+    window.dispatchEvent(new PointerEvent('pointermove', { clientY: -50 }));
+    window.dispatchEvent(new PointerEvent('pointerup', {}));
+    expect(first.bar.style.top).toBe('4px');
+    // A new page's bar starts where the last one was left.
+    const next = make();
+    dragDeskBar(next.bar, next.grip);
+    expect(next.bar.style.top).toBe('4px');
+    first.bar.remove();
+    next.bar.remove();
+    localStorage.clear();
   });
 
   it('a press on the bar keeps the desk\'s focus (a sheet cell closes its editor on blur), and its click still fires', () => {

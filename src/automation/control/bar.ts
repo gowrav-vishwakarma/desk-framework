@@ -28,6 +28,9 @@ export const DESK_CONTROL_BAR_CSS = `
   background: #f3f4f6; border: 1px solid #d1d5db;
   box-shadow: 0 6px 24px rgba(0, 0, 0, .18); pointer-events: none; opacity: .9; }
 .bar.waiting { pointer-events: auto; opacity: 1; }
+.grip { pointer-events: auto; cursor: ns-resize; align-self: stretch; display: flex; align-items: center; padding: 0 4px;
+  margin: -6px 0 -6px -10px; border-radius: 8px 0 0 8px; color: #6b7280; background: #e5e7eb; user-select: none; }
+.grip:hover { background: #d1d5db; color: #111827; }
 .text { min-width: 0; flex: 1; }
 .where { color: #4b5563; overflow-wrap: anywhere; }
 .title { font-weight: 600; overflow-wrap: anywhere; }
@@ -66,6 +69,41 @@ export function keepDeskFocus(part: HTMLElement): void {
   for (const type of ['pointerdown', 'mousedown'] as const) part.addEventListener(type, (event) => event.preventDefault());
 }
 
+const BAR_TOP = 'desk-control-bar-top';
+
+/**
+ * The bar moves up or down by its grip (it spans the window's width), kept off the window's edges, and stays where it
+ * was put: on the next page and the next tests (localStorage; the run's browser profile starts empty).
+ */
+export function dragDeskBar(bar: HTMLElement, grip: HTMLElement): void {
+  const place = (top: number) => {
+    const most = Math.max(0, window.innerHeight - bar.offsetHeight - 4);
+    const at = Math.min(Math.max(4, top), most);
+    Object.assign(bar.style, { top: `${at}px`, bottom: 'auto' });
+    return at;
+  };
+  const kept = Number(localStorage.getItem(BAR_TOP) ?? NaN);
+  if (Number.isFinite(kept)) place(kept);
+  grip.addEventListener('pointerdown', (down) => {
+    down.preventDefault();
+    const from = down.clientY - bar.getBoundingClientRect().top;
+    const move = (event: PointerEvent) => {
+      const at = place(event.clientY - from);
+      try {
+        localStorage.setItem(BAR_TOP, String(at));
+      } catch {
+        // Storage refused: the bar still moves, only not kept.
+      }
+    };
+    const up = () => {
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', up);
+    };
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', up);
+  });
+}
+
 export function createDeskControlBar(send: (command: DeskControlCommand) => void, speed: (speed: DeskControlSpeed) => void): DeskControlBar {
   const host = el('div');
   host.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:2147483647';
@@ -102,7 +140,10 @@ export function createDeskControlBar(send: (command: DeskControlCommand) => void
   speedButton.addEventListener('click', nextSpeed);
   const hint = el('span', 'hint', 'Pause or Ctrl+. to hold');
   buttons.append(stepButton, commitButton, playButton, nextButton, stopButton, speedButton, hint);
-  bar.append(text, buttons);
+  const grip = el('div', 'grip', '⠿');
+  grip.title = 'Drag to move the bar up or down';
+  dragDeskBar(bar, grip);
+  bar.append(grip, text, buttons);
   root.append(style, shield, ring, bar);
   // A press on the bar or the shield never moves focus: the desk keeps its focused field (a sheet cell's editor closes
   // when focus leaves it, and the test's next step would find no input). The click itself still happens.
