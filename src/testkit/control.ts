@@ -19,6 +19,7 @@ type Step = { kind: 'click' | 'key' | 'type' | 'goto'; what: string; commits?: b
 /** The parts of a Playwright page this needs (the testkit has no runtime imports). */
 export interface DeskControlledPage {
   evaluate<R, A>(fn: (arg: A) => R | Promise<R>, arg: A): Promise<R>;
+  addInitScript(script: () => void): Promise<unknown>;
   locator(selector: string): unknown;
   keyboard: Record<string, unknown>;
   mouse: Record<string, unknown>;
@@ -140,10 +141,17 @@ function patchMethod(target: Record<string, unknown>, name: string, gate: (...ar
   };
 }
 
-/** Put a page under the controller (`automation/control/`): call once, right after the page is made. */
-export function controlPage(page: DeskControlledPage): void {
+/**
+ * Put a page under the controller (`automation/control/`): call once, right after the page is made. It switches the
+ * page's control on (now, and on every load after), so the bar shows and steps wait.
+ */
+export async function controlPage(page: DeskControlledPage): Promise<void> {
   if (controlled.has(page)) return;
   controlled.add(page);
+  await page.addInitScript(() => {
+    (window as unknown as { __DESK_CONTROL_ON__?: boolean }).__DESK_CONTROL_ON__ = true;
+  });
+  await page.evaluate(() => (window as unknown as { __deskControl?: { activate(): void } }).__deskControl?.activate(), undefined).catch(() => undefined);
   patchLocators(page.locator('html') as object);
   // Page shortcuts act on a selector: the same as its locator's first element.
   for (const [name, kind] of Object.entries({ click: 'click', dblclick: 'click', fill: 'type', press: 'key', type: 'type', check: 'click', selectOption: 'click' } as const)) {

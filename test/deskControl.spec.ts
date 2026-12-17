@@ -160,10 +160,11 @@ describe('controlled run: the Playwright side', () => {
       }
     }
     const page = {
-      async evaluate(_fn: unknown, input: { fn: string; arg: unknown }) {
-        asked.push(input);
+      async evaluate(_fn: unknown, input: { fn: string; arg: unknown } | undefined) {
+        if (input) asked.push(input);
         return answer;
       },
+      addInitScript: async () => undefined,
       locator: (selector: string) => new FakeLocator(selector),
       keyboard: { press: async (key: string) => void done.push(`key ${key}`) },
       mouse: { click: async () => void done.push('mouse') },
@@ -174,7 +175,7 @@ describe('controlled run: the Playwright side', () => {
 
   it('each locator step, key and address load asks the controller first, then runs; a commit button says so', async () => {
     const { page, asked, done } = fakePage({ stop: false });
-    controlPage(page as never);
+    await controlPage(page as never);
     await page.goto('/x');
     await page.locator('[data-desk-field="sheet-save"]').click();
     await page.locator('#name').fill('Cash');
@@ -187,8 +188,30 @@ describe('controlled run: the Playwright side', () => {
 
   it('Stop on the bar: the step throws and does not run', async () => {
     const { page, done } = fakePage({ stop: true });
-    controlPage(page as never);
+    await controlPage(page as never);
     await expect(page.keyboard.press('Enter')).rejects.toThrow(DESK_CONTROL_STOPPED);
     expect(done).toEqual([]);
+  });
+});
+
+describe('controlled run: installed in the page', () => {
+  it('off until a tool switches it on: driver calls go straight through, no bar; on, they wait for the viewer', async () => {
+    const { installDeskControl } = await import('../src/automation/control');
+    const ran: string[] = [];
+    const driver = { act: async (path: string, op: string) => void ran.push(`${op} ${path}`), describe: () => ({ ops: [] }), keys: {}, click: {} };
+    (window as unknown as { __desk?: unknown }).__desk = driver;
+    const page = installDeskControl();
+    await new Promise((done) => setTimeout(done, 0));
+    await driver.act('page:x/field:name', 'set');
+    expect([ran, page.active(), document.documentElement.childElementCount]).toEqual([['set page:x/field:name'], false, 2]);
+    page.activate();
+    let done = false;
+    const stopped = driver.act('page:x/field:name', 'set').then(() => (done = true));
+    await new Promise((r) => setTimeout(r, 0));
+    expect([done, page.state().holding, document.documentElement.childElementCount]).toEqual([false, 'page', 3]);
+    page.command('stop');
+    await expect(stopped).rejects.toThrow('Stopped from the control bar');
+    delete (window as unknown as { __desk?: unknown }).__desk;
+    delete (window as unknown as { __deskControl?: unknown }).__deskControl;
   });
 });

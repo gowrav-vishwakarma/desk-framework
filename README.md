@@ -129,6 +129,9 @@ sees; while it plays, Pause or Ctrl+. holds it before its next step. A ring mark
   over a dialog, or a button id ending in a commit word (`-save`, `-yes`, `-lose`, `-close`…). **A page change** holds too.
 - **Never in a normal build.** The host imports `@desk/framework/automation/control` only under its own build flag and
   calls `installDeskControl()`; without the flag the entry is not in the bundle at all.
+- **Off until a tool switches it on**, even in a build that carries it: every call goes straight through and no bar is
+  drawn until `controlPage` sets `__DESK_CONTROL_ON__` before the page loads (or calls `activate()`). One test build
+  serves normal runs and controlled ones.
 - **Any tool through the driver is controlled as it is:** `installDeskControl` wraps the driver's acting calls (`act`,
   `fill`, `fillForm`, `keys.press` / `type`, `navigate`, a person's click). A Playwright test also calls the testkit's
   `controlPage(page)` so its own clicks, keys and page loads wait too, and tells the bar its test with

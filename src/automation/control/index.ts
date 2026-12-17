@@ -19,6 +19,9 @@ export { DESK_CONTROL_SPEEDS, holdFor, idCommits, opCommits, paceFor, type DeskC
  * a person's click) are wrapped here, so a tool going through `window.__desk` is controlled without doing anything.
  */
 export interface DeskControlPage extends DeskControl {
+  /** Switch the run on (the bar shows, steps wait); until then every call goes straight through. */
+  activate(): void;
+  active(): boolean;
   beforeKey(combo: string): Promise<{ stop: boolean }>;
   beforePoint(x: number, y: number, kind: 'click' | 'type'): Promise<{ stop: boolean }>;
 }
@@ -26,6 +29,8 @@ export interface DeskControlPage extends DeskControl {
 declare global {
   interface Window {
     __deskControl?: DeskControlPage;
+    /** Set by the tool before the page loads (`controlPage`): the run is controlled from the first screen. */
+    __DESK_CONTROL_ON__?: boolean;
   }
 }
 
@@ -57,16 +62,16 @@ function pointStep(x: number, y: number, kind: 'click' | 'type'): DeskControlSte
 type Fn = (...args: unknown[]) => unknown;
 
 /** Wraps one driver call: the controller first (a stop refuses the call), then the call. */
-function wrap(holder: Record<string, unknown>, name: string, control: DeskControl, step: (...args: unknown[]) => DeskControlStep): void {
+function wrap(holder: Record<string, unknown>, name: string, control: DeskControl, on: () => boolean, step: (...args: unknown[]) => DeskControlStep): void {
   const original = holder[name] as Fn | undefined;
   if (typeof original !== 'function') return;
   holder[name] = async (...args: unknown[]) => {
-    if ((await control.before(step(...args))).stop) throw new Error(STOPPED);
+    if (on() && (await control.before(step(...args))).stop) throw new Error(STOPPED);
     return original.apply(holder, args);
   };
 }
 
-function controlDriver(driver: Record<string, unknown>, control: DeskControl): void {
+function controlDriver(driver: Record<string, unknown>, control: DeskControl, on: () => boolean): void {
   const declared = (path: string, op: string) => {
     const described = (driver.describe as ((p: string) => { ops?: Array<{ name: string; commits?: boolean }> }) | undefined)?.(path);
     return Boolean(described?.ops?.find((o) => o.name === op)?.commits);
@@ -75,14 +80,14 @@ function controlDriver(driver: Record<string, unknown>, control: DeskControl): v
     const id = typeof (args as { id?: unknown } | null)?.id === 'string' ? String((args as { id: string }).id) : null;
     return { kind: 'act', what: `${String(op)} ${id ?? shortPath(String(path))}`, commits: opCommits(String(op), declared(String(path), String(op))) || idCommits(id) };
   };
-  wrap(driver, 'act', control, actStep);
-  wrap(driver, 'fill', control, (path, value) => ({ kind: 'type', what: `fill ${shortPath(String(path))} with ${shortText(value)}` }));
-  wrap(driver, 'fillForm', control, (path) => ({ kind: 'type', what: `fill the form ${shortPath(String(path))}` }));
-  wrap(driver, 'navigate', control, (target) => ({ kind: 'act', what: `open ${String(target)}` }));
+  wrap(driver, 'act', control, on, actStep);
+  wrap(driver, 'fill', control, on, (path, value) => ({ kind: 'type', what: `fill ${shortPath(String(path))} with ${shortText(value)}` }));
+  wrap(driver, 'fillForm', control, on, (path) => ({ kind: 'type', what: `fill the form ${shortPath(String(path))}` }));
+  wrap(driver, 'navigate', control, on, (target) => ({ kind: 'act', what: `open ${String(target)}` }));
   const keys = driver.keys as Record<string, unknown> | undefined;
   if (keys) {
-    wrap(keys, 'press', control, (combo) => keyStep(String(combo)));
-    wrap(keys, 'type', control, (text) => ({ kind: 'type', what: `type ${shortText(text)}` }));
+    wrap(keys, 'press', control, on, (combo) => keyStep(String(combo)));
+    wrap(keys, 'type', control, on, (text) => ({ kind: 'type', what: `type ${shortText(text)}` }));
   }
   // A person's click: the driver marks the element first (the ring shows it), then the controller; a stop refuses it.
   const click = driver.click as Record<string, unknown> | undefined;
@@ -90,6 +95,7 @@ function controlDriver(driver: Record<string, unknown>, control: DeskControl): v
   if (click && prepare) {
     click.prepare = async (path: unknown, op: unknown, args: unknown) => {
       const prepared = (await prepare.call(click, path, op, args)) as { click?: boolean; selector?: string };
+      if (!on()) return prepared;
       const button = prepared.click && prepared.selector ? document.querySelector(prepared.selector) : null;
       const step = actStep(path, op, args);
       if (button?.closest('[data-desk-commits]')) step.commits = true;
@@ -99,26 +105,41 @@ function controlDriver(driver: Record<string, unknown>, control: DeskControl): v
   }
 }
 
-/** Puts the controlled run on the page (once): the bar, the controller on `window.__deskControl`, the driver wrapped. */
+/**
+ * Puts the controlled run on the page (once): the controller on `window.__deskControl`, the driver wrapped. It stays
+ * off (every call straight through, no bar) until the tool switches it on: `__DESK_CONTROL_ON__` before the page
+ * loads, or `activate()`. So one test build serves normal runs and controlled ones alike.
+ */
 export function installDeskControl(): DeskControlPage {
   if (window.__deskControl) return window.__deskControl;
+  let on = false;
   let control: DeskControl | null = null;
-  const bar = createDeskControlBar(
-    (command) => control?.command(command),
-    (speed) => control?.setSpeed(speed),
-  );
-  control = createDeskControl(bar, { place: () => location.pathname });
+  let bar: ReturnType<typeof createDeskControlBar> | null = null;
+  // The bar only exists while on; until then the controller draws nowhere.
+  const view = { render: (state: Parameters<NonNullable<typeof bar>['render']>[0]) => bar?.render(state), ring: (ringOn: boolean) => bar?.ring(ringOn) };
+  control = createDeskControl(view, { place: () => location.pathname });
+  const activate = () => {
+    if (on) return;
+    on = true;
+    bar = createDeskControlBar(
+      (command) => control!.command(command),
+      (speed) => control!.setSpeed(speed),
+    );
+    bar.render(control!.state());
+  };
   const page: DeskControlPage = {
     ...control,
-    beforeKey: (combo) => control!.before(keyStep(combo)),
-    beforePoint: (x, y, kind) => control!.before(pointStep(x, y, kind)),
+    activate,
+    active: () => on,
+    beforeKey: (combo) => (on ? control!.before(keyStep(combo)) : Promise.resolve({ stop: false })),
+    beforePoint: (x, y, kind) => (on ? control!.before(pointStep(x, y, kind)) : Promise.resolve({ stop: false })),
   };
   window.__deskControl = page;
-  bar.render(control.state());
+  if (window.__DESK_CONTROL_ON__) activate();
   // The driver may come up after this entry loads: wrap it once it is there.
   const wrapWhenReady = () => {
     const driver = window.__desk as unknown as Record<string, unknown> | undefined;
-    if (driver) controlDriver(driver, control!);
+    if (driver) controlDriver(driver, control!, () => on);
     else setTimeout(wrapWhenReady, 100);
   };
   wrapWhenReady();
