@@ -69,3 +69,21 @@ describe('date calendar placement', () => {
     expect(pop.style.left).toBe('40px');
   });
 });
+
+describe('date calendar range', () => {
+  it('offers only the days between min and max; a day outside is disabled and picks nothing', async () => {
+    const wrapper = mount(DeskDateInput, {
+      props: { modelValue: '2026-03-31', fieldId: 'date', min: '2025-04-01', max: '2026-03-31' },
+      attachTo: document.body,
+    });
+    await wrapper.get('.desk-affix').trigger('mousedown');
+    await flushPromises();
+    const days = [...document.querySelectorAll<HTMLButtonElement>('.desk-calendar-days button')];
+    const april = days.filter((day) => day.classList.contains('out') && day.textContent?.trim() === '1').at(-1)!;
+    const march31 = days.find((day) => !day.classList.contains('out') && day.textContent?.trim() === '31')!;
+    expect([april.disabled, march31.disabled]).toEqual([true, false]);
+    april.click();
+    await flushPromises();
+    expect(wrapper.emitted('update:modelValue')).toBeUndefined();
+  });
+});

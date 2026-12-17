@@ -1216,6 +1216,12 @@ body.desk-col-dragging {
   color: var(--desk-muted, dimgray);
 }
 
+.desk-calendar-days button:disabled {
+  opacity: 0.35;
+  cursor: default;
+  text-decoration: line-through;
+}
+
 .desk-calendar-days button.on {
   background: var(--desk-cursor, #007bff);
   color: white;

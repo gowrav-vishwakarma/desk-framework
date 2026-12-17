@@ -24,7 +24,7 @@
     <span v-if="detailText" class="desk-date-preview">{{ detailText }}</span>
     <Teleport to="body">
       <div v-if="open" ref="pop" class="desk-calendar-pop" :style="popStyle">
-        <DeskCalendar :view="view" :selected="highlighted" :today="today" @pick="onPick" @shift="browse += $event" />
+        <DeskCalendar :view="view" :selected="highlighted" :today="today" :min="min" :max="max" @pick="onPick" @shift="browse += $event" />
       </div>
     </Teleport>
     <DeskContextMenu
@@ -72,6 +72,9 @@ const props = withDefaults(defineProps<{
   selectAll?: boolean;
   /** Groups added after the date menu every date control has. */
   menu?: DeskFieldMenu;
+  /** First and last day the calendar offers (ISO, inclusive). A typed date is the page's check. */
+  min?: string | undefined;
+  max?: string | undefined;
 }>(), { variant: 'field', selectAll: true });
 
 const emit = defineEmits<{

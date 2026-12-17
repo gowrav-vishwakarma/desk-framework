@@ -15,6 +15,7 @@
         type="button"
         tabindex="-1"
         :class="{ out: !cell.inMonth, on: cell.iso === selected, today: cell.iso === today }"
+        :disabled="cell.outside"
         @click="emit('pick', cell.iso)"
       >
         {{ cell.day }}
@@ -36,6 +37,9 @@ const props = defineProps<{
   /** Stored date to highlight, when there is one. */
   selected: string | null;
   today: string;
+  /** First and last day that may be picked (ISO, inclusive); days outside show disabled. */
+  min?: string | undefined;
+  max?: string | undefined;
 }>();
 
 const emit = defineEmits<{
@@ -55,6 +59,7 @@ const cells = computed(() => {
       iso,
       day: date.getDate(),
       inMonth: date.getMonth() === props.view.m - 1,
+      outside: Boolean((props.min && iso < props.min) || (props.max && iso > props.max)),
     };
   });
 });

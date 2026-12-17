@@ -640,6 +640,7 @@ A lookup list is drawn on the page, under the cell, using the cell's screen posi
 Right-click menus are one facility, `menu/fieldMenu.ts`. A menu is a `DeskFieldMenu`: `groups()` returns `DeskMenuGroup[]` (`id`, optional `label`, `mode`, `items`) and `choose(groupId, itemId)` runs when a row is picked. `check` groups toggle and stay open. `radio` and `action` groups close the menu. The menu is read each time it draws, so it must read current state.
 
 - `DeskField` takes `menu`, and so does a `DeskColumn` for a cell being edited. It reaches every control: text, number, textarea, select, lookup, and date.
+- A date field takes `min` and `max` (ISO, inclusive): its calendar shows the days outside disabled (struck through) and they cannot be picked. A typed date outside is the page's check (it says why, e.g. the financial year).
 - A date control has a default menu (`date/dateMenu.ts`: format, typing, auto year, calendar, weekday). A `menu` on a date field or column adds groups after it. Auto year select fills a missing year from the calendar year or the company's selected financial year.
 - A lookup shows its own `lookup.menu`, then the field's or column's `menu`.
 - A control with no menu keeps the browser menu.

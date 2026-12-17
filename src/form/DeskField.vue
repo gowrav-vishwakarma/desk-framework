@@ -50,6 +50,8 @@
         ...(menu ? { menu } : {}),
         ...(initial ? { initial: true } : {}),
         ...(readonly ? { readonly: true } : {}),
+        ...(min ? { min } : {}),
+        ...(max ? { max } : {}),
         ...hintAttrs,
       }"
       @update:model-value="onDate"
@@ -250,6 +252,9 @@ const props = withDefaults(defineProps<{
    * `focus/questionKeys.ts`). Only a field that has it answers the key; free-text kinds never do (there `?` is typed).
    */
   help?: string;
+  /** Date kind: first and last day its calendar offers (ISO, inclusive). */
+  min?: string | undefined;
+  max?: string | undefined;
 }>(), { labelStyle: 'side' });
 const emit = defineEmits<{ pick: [Record<string, unknown>]; open: []; submit: [] }>();
 
