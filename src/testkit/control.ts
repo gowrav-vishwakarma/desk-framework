@@ -21,7 +21,7 @@ export interface DeskControlledPage {
   evaluate<R, A>(fn: (arg: A) => R | Promise<R>, arg: A): Promise<R>;
   addInitScript(script: () => void): Promise<unknown>;
   /** Playwright's: lets the page ask the test for the latest info after a load (kept across navigations). */
-  exposeFunction?(name: string, fn: () => unknown): Promise<void>;
+  exposeFunction?(name: string, fn: () => unknown): Promise<unknown>;
   locator(selector: string): unknown;
   keyboard: object;
   mouse: object;
