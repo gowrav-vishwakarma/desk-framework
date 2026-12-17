@@ -15,35 +15,36 @@ import type { DeskControlCommand, DeskControlState, DeskControlView } from './co
 
 const TARGET = '[data-desk-control-target], [data-desk-click]';
 
-const CSS = `
+/** The bar's own look: fixed colours, never a desk theme's (a theme's "on" colour can be near white: white on white). */
+export const DESK_CONTROL_BAR_CSS = `
 :host { all: initial; }
 .shield { position: fixed; inset: 0; background: rgba(15, 23, 42, .04); cursor: not-allowed; display: none; }
 .shield.on { display: block; }
-.ring { position: fixed; border: 3px solid var(--desk-cursor, #f59e0b); border-radius: 6px; pointer-events: none;
+.ring { position: fixed; border: 3px solid #f59e0b; border-radius: 6px; pointer-events: none;
   box-shadow: 0 0 0 3px rgba(245, 158, 11, .25); display: none; transition: all .15s ease; }
-.bar { position: fixed; left: 50%; bottom: 10px; transform: translateX(-50%); max-width: min(1100px, calc(100vw - 24px));
+.bar { position: fixed; left: 8px; right: 8px; bottom: 8px;
   display: flex; align-items: center; gap: 12px; padding: 6px 10px; border-radius: 8px;
-  font: 12px/1.35 var(--desk-font, system-ui, sans-serif); color: var(--desk-text, #111827);
-  background: var(--desk-header-bg, #f3f4f6); border: 1px solid var(--desk-grid-line, #d1d5db);
+  font: 12px/1.35 var(--desk-font, system-ui, sans-serif); color: #111827;
+  background: #f3f4f6; border: 1px solid #d1d5db;
   box-shadow: 0 6px 24px rgba(0, 0, 0, .18); pointer-events: none; opacity: .9; }
 .bar.waiting { pointer-events: auto; opacity: 1; }
 .text { min-width: 0; flex: 1; }
-.where { color: var(--desk-muted, #6b7280); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.title { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.doing { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.where { color: #4b5563; overflow-wrap: anywhere; }
+.title { font-weight: 600; overflow-wrap: anywhere; }
+.doing { overflow-wrap: anywhere; }
 .why { display: inline-block; margin-right: 6px; padding: 0 6px; border-radius: 4px; font-weight: 600;
-  background: var(--desk-focus-bg, #dbeafe); }
+  background: #dbeafe; }
 .why.commit, .why.page { background: #fde68a; }
 .result { display: inline-block; margin-right: 6px; padding: 0 8px; border-radius: 4px; font-weight: 700; color: #fff; }
-.result.passed { background: #15803d; } .result.failed { background: var(--desk-error, #b91c1c); }
+.result.passed { background: #15803d; } .result.failed { background: #b91c1c; }
 .result.gap { background: #fdba74; color: #431407; } .result.skipped { background: #6b7280; }
 .buttons { display: flex; gap: 4px; align-items: center; }
-button, select { font: inherit; padding: 3px 8px; border-radius: 4px; border: 1px solid var(--desk-grid-line, #d1d5db);
-  background: var(--desk-row-bg, #fff); color: inherit; cursor: pointer; }
-button.on { background: var(--desk-menu-on-bg, #1d4ed8); color: #fff; }
+button, select { font: inherit; padding: 3px 8px; border-radius: 4px; border: 1px solid #d1d5db;
+  background: #fff; color: #111827; cursor: pointer; white-space: nowrap; }
+button.on { background: #1d4ed8; border-color: #1d4ed8; color: #fff; }
 button:disabled { opacity: .45; cursor: default; }
 kbd { font: 10px ui-monospace, monospace; opacity: .7; }
-.hint { color: var(--desk-muted, #6b7280); white-space: nowrap; }
+.hint { color: #4b5563; white-space: nowrap; }
 `;
 
 const WHY: Record<string, string> = { step: 'Next step', commit: 'Before a commit', page: 'New page', result: 'Test ended' };
@@ -65,7 +66,7 @@ export function createDeskControlBar(send: (command: DeskControlCommand) => void
   host.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:2147483647';
   const root = host.attachShadow({ mode: 'closed' });
   const style = el('style');
-  style.textContent = CSS;
+  style.textContent = DESK_CONTROL_BAR_CSS;
   const shield = el('div', 'shield');
   const ring = el('div', 'ring');
   const bar = el('div', 'bar');
@@ -135,7 +136,7 @@ export function createDeskControlBar(send: (command: DeskControlCommand) => void
       waiting = state.holding !== null && !state.stopped;
       shield.classList.toggle('on', waiting);
       bar.classList.toggle('waiting', waiting);
-      where.textContent = [state.info.file, state.info.step].filter(Boolean).join('  ›  ');
+      where.textContent = [state.info.file, state.info.group, state.info.step].filter(Boolean).join('  ›  ');
       title.textContent = state.info.title ?? 'Waiting for a test';
       doing.replaceChildren();
       if (state.stopped) doing.append('Stopped.');

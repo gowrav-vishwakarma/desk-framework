@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { createDeskControlBar } from '../src/automation/control/bar';
+import { createDeskControlBar, DESK_CONTROL_BAR_CSS } from '../src/automation/control/bar';
 import { createDeskControl, type DeskControlState } from '../src/automation/control/controller';
 import { holdFor, idCommits, opCommits, paceFor, type DeskControlStep } from '../src/automation/control/decide';
 import { controlPage, deskControlInfo, deskControlQuiet, DESK_CONTROL_STOPPED } from '../src/testkit/control';
@@ -10,6 +10,12 @@ const goto: DeskControlStep = { kind: 'goto', what: 'open /x' };
 const tick = () => new Promise((done) => setTimeout(done, 0));
 
 describe('controlled run: the rules', () => {
+  it('the bar keeps its own colours and spans the window (no desk theme colour: a theme can make Step white on white)', () => {
+    expect(DESK_CONTROL_BAR_CSS.match(/var\(--desk-[a-z-]+/g)).toEqual(['var(--desk-font']);
+    expect(DESK_CONTROL_BAR_CSS).toMatch(/\.bar \{ position: fixed; left: 8px; right: 8px;/);
+    expect(DESK_CONTROL_BAR_CSS).not.toMatch(/ellipsis/);
+  });
+
   it('a commit by its id\'s last word (save, yes, lose, close…); an add or an edit is not; ops that answer or close commit', () => {
     expect(['sheet-save', 'confirm-yes', 'leave-lose', 'dialog-close', 'voucher-delete'].map(idCommits)).toEqual([true, true, true, true, true]);
     expect(['gstn-add-new', 'row-edit', 'party-name', '', null].map(idCommits)).toEqual([false, false, false, false, false]);

@@ -3,6 +3,8 @@ import { holdFor, paceFor, type DeskControlHold, type DeskControlMode, type Desk
 /** What the running tool tells the viewer: the file, the test, the step it is in, a note (a known gap's meaning). */
 export interface DeskControlInfo {
   file?: string | null;
+  /** The groups the test sits in (a spec's `describe` titles), outermost first. */
+  group?: string | null;
   title?: string | null;
   step?: string | null;
   note?: string | null;

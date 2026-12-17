@@ -194,7 +194,7 @@ export async function deskControlQuiet<T>(page: DeskControlledPage, work: () => 
 }
 
 /** Tell the bar which test runs and the step it is in (`step`), with a note (a known gap's meaning). */
-export async function deskControlInfo(page: DeskControlledPage, info: { file?: string; title?: string; step?: string | null; note?: string | null }): Promise<void> {
+export async function deskControlInfo(page: DeskControlledPage, info: { file?: string; group?: string | null; title?: string; step?: string | null; note?: string | null }): Promise<void> {
   const known = latestInfo.get(page);
   // A new title is a new test: its info starts afresh, as on the page.
   latestInfo.set(page, info.title !== undefined && info.title !== known?.title ? { ...info } : { ...known, ...info });
