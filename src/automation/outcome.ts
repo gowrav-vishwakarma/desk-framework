@@ -3,7 +3,7 @@ import { waitDeskIdle } from './busy';
 import { deskEventsSince, lastDeskEventId } from './events';
 import { liveDeskNodes, opsOf, resolveDeskPath, unreachableReason, type DeskResolved } from './registry';
 import { focusPath } from './visible';
-import type { DeskChange, DeskIssueView, DeskNode, DeskOutcome } from './types';
+import type { DeskChange, DeskIssueView, DeskOutcome } from './types';
 import { agentCommitRefusal } from './agent/gate';
 
 interface Marks {
@@ -99,24 +99,6 @@ async function start(): Promise<DeskOpStart> {
  * Run one op and report what it changed. The page is idle before and after; the
  * outcome is the difference between the node state at those two moments.
  */
-/** Sent (bubbling) from a node's element before a tool runs one of its ops. */
-export const DESK_ACT_EVENT = 'desk-act';
-
-/**
- * A tool's op is input as a person's key or click is: the form around the node arms its unsaved-changes tracker
- * (DeskForm listens), so a field set or a cell changed by a tool counts as an edit, and leaving asks first. Sent from
- * the node's element, or its nearest ancestor's when it has none.
- */
-function announceDeskAct(node: DeskNode): void {
-  for (let at: DeskNode | null = node; at; at = at.parent) {
-    const el = at.spec.el?.();
-    if (el) {
-      el.dispatchEvent(new CustomEvent(DESK_ACT_EVENT, { bubbles: true }));
-      return;
-    }
-  }
-}
-
 export async function runDeskOp(
   resolved: DeskResolved,
   op: string,
@@ -128,7 +110,6 @@ export async function runDeskOp(
   // An op that commits is the user's: an AI agent is refused before it runs (`agent/gate.ts`).
   const refused = checked.def.commits ? agentCommitRefusal(`${op} (${checked.node.path()})`) : null;
   if (refused) return failure(refused.error, refused.reason);
-  announceDeskAct(checked.node);
   const begun = await start();
   let result: unknown;
   let thrown: string | null = null;

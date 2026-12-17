@@ -62,28 +62,3 @@ describe('desk form dirty tracker', () => {
     remove();
   });
 });
-
-describe('DeskForm arms its tracker on a tool\'s act', () => {
-  it('a change before any input is the baseline; after a desk-act from inside the form, a change is an edit', async () => {
-    const { mount } = await import('@vue/test-utils');
-    const { defineComponent, h } = await import('vue');
-    const DeskForm = (await import('../src/form/DeskForm.vue')).default;
-    const record = reactive({ qty: 10 });
-    let tracker: ReturnType<typeof useDeskFormDirty> | null = null;
-    const Host = defineComponent({
-      setup() {
-        tracker = useDeskFormDirty(() => record, { draft: false });
-        return () => h(DeskForm, { dirty: tracker! }, () => h('div', { class: 'cell' }));
-      },
-    });
-    const wrapper = mount(Host, { attachTo: document.body });
-    record.qty = 11; // a late load: no input yet
-    await nextTick();
-    expect(tracker!.dirty.value).toBe(false);
-    wrapper.find('.cell').element.dispatchEvent(new CustomEvent('desk-act', { bubbles: true }));
-    record.qty = 99;
-    await nextTick();
-    expect(tracker!.dirty.value).toBe(true);
-    wrapper.unmount();
-  });
-});
