@@ -23,6 +23,11 @@ export interface DeskRealtimeOptions {
   retry?: { minMs?: number; maxMs?: number };
   /** Tests: the browser's tab lock and channel (default `navigator.locks`, `BroadcastChannel`; none: this tab connects). */
   tabs?: { locks?: Pick<LockManager, 'request'> | null; channel?: ((name: string) => BroadcastChannel) | null };
+  /**
+   * Where the browser says it went offline or came back (default `window`; none: no such events). Offline closes the
+   * connection at once (a socket can stay open with no network); online tries again at once, waits started over.
+   */
+  network?: Pick<EventTarget, 'addEventListener' | 'removeEventListener'> | null;
 }
 
 export type DeskRealtimeHandler = (payload: unknown) => void;
@@ -51,8 +56,10 @@ export function startDeskRealtime(options: DeskRealtimeOptions): DeskRealtime {
   const locks = options.tabs?.locks === undefined ? (globalThis.navigator?.locks ?? null) : options.tabs.locks;
   const makeChannel = options.tabs?.channel === undefined ? (typeof BroadcastChannel === 'function' ? (name: string) => new BroadcastChannel(name) : null) : options.tabs.channel;
   const channel = locks && makeChannel ? makeChannel(`desk-realtime:${options.key}`) : null;
+  const network = options.network === undefined ? (typeof window === 'undefined' ? null : window) : options.network;
   let manager: Manager | null = null;
   let wake: (() => void) | null = null;
+  let wait = minMs;
 
   const deliver = (namespace: string, event: string, payload: unknown) => {
     for (const handler of handlers.get(keyOf(namespace, event)) ?? []) {
@@ -105,7 +112,7 @@ export function startDeskRealtime(options: DeskRealtimeOptions): DeskRealtime {
     });
 
   const run = async () => {
-    let wait = minMs;
+    wait = minMs;
     while (!abort.signal.aborted) {
       let ticket: DeskRealtimeTicket | null | undefined;
       try {
@@ -124,6 +131,14 @@ export function startDeskRealtime(options: DeskRealtimeOptions): DeskRealtime {
     }
   };
 
+  const offline = () => manager?.engine?.close();
+  const online = () => {
+    wait = minMs;
+    wake?.();
+  };
+  network?.addEventListener('offline', offline);
+  network?.addEventListener('online', online);
+
   // One tab holds the connection (the browser's lock); when it closes, the next waiting tab takes the lock.
   if (locks) void locks.request(`desk-realtime:${options.key}`, { signal: abort.signal }, () => run()).catch(() => undefined);
   else void run();
@@ -139,6 +154,8 @@ export function startDeskRealtime(options: DeskRealtimeOptions): DeskRealtime {
     stop() {
       if (abort.signal.aborted) return;
       abort.abort();
+      network?.removeEventListener('offline', offline);
+      network?.removeEventListener('online', online);
       wake?.();
       manager?.engine?.close();
       manager = null;

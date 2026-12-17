@@ -167,7 +167,9 @@ Enter and Tab move to the next field that is on screen and can be edited. A fiel
 `src/realtime/deskRealtime.ts` (import it by path; needs `socket.io-client`) is the browser side of an ops realtime
 server (`@ops/framework/realtime`): `startDeskRealtime({ url, key, ticket })` opens one connection per browser and
 `key` (one tab holds it through the Web Locks API, the others hear it over a `BroadcastChannel`), with every namespace
-of its ticket on it, a fresh ticket for each connection and growing waits between tries. `ticket()` answering `null`
+of its ticket on it, a fresh ticket for each connection and growing waits between tries. The browser's `offline`
+closes the connection at once and `online` tries again at once with the waits started over (`network` option, default
+`window`), so a desk back on the network catches up without sitting out a long wait. `ticket()` answering `null`
 stops it (signed out). `on(namespace, event, handler)` runs in every tab. The socket only pushes; reload over HTTP what
 a message names.
 

@@ -139,4 +139,36 @@ describe('desk realtime client', () => {
     expect(flaky.connected.value).toBe(false);
     client.stop();
   });
+
+  it('offline closes the connection at once; online connects again at once, not after the grown wait', async () => {
+    const network = new EventTarget();
+    let away = false;
+    let tries = 0;
+    const client = startDeskRealtime({
+      url,
+      key: 'network',
+      ticket: async () => {
+        tries++;
+        if (away) throw new Error('offline');
+        return ticket();
+      },
+      retry: { minMs: 50, maxMs: 60_000 },
+      tabs: { locks: null, channel: null },
+      network,
+    });
+    started.push(client);
+    await until(() => client.connected.value);
+    away = true;
+    network.dispatchEvent(new Event('offline'));
+    await until(() => !client.connected.value);
+    // Offline a while: each failed try doubles the wait (100 ms .. 3.2 s after the sixth).
+    const before = tries;
+    await until(() => tries >= before + 6, 8_000);
+    away = false;
+    const at = Date.now();
+    network.dispatchEvent(new Event('online'));
+    await until(() => client.connected.value, 1000);
+    expect(Date.now() - at).toBeLessThan(1000);
+    client.stop();
+  }, 12_000);
 });
