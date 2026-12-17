@@ -115,7 +115,27 @@ app adds its own (`deskAgentRuntime().register([...])`), a page adds tools while
 - **Log.** `runtime.log()`: every call, its args, whether it worked and how long it took; `agent-call` and
   `agent-refused` events.
 
-## Public entry
+## Controlled runs (`automation/control`): watching a tool step by step
+
+A person watches a tool (a Playwright test, an MCP agent) drive the desk, one step at a time. A bar at the bottom shows
+the file, the test, its step, what runs next and why it waits; **Step** (S) runs one step, **To commit** (C) runs to the
+next commit or page change, **Play** (P) runs on, **Stop** (X) ends the run, **Next** (N) leaves a test's result card
+(passed, failed, known gap). **Speed** paces moves (a click, moving between cells, a key, a page load); typing keeps its
+own speed. While the run waits, a shield covers the page and swallows keys, so the viewer cannot change what the test
+sees; while it plays, Pause or Ctrl+. holds it before its next step. A ring marks the element the next step acts on.
+
+- **A commit** is what the AI agent gate refuses (`agent/gate.ts`): an op that `commits`, a dialog's answer or close, a
+  `DeskButton` with `commits` (it renders `data-desk-commits`), a key whose action commits (`previewDeskKey`), Escape
+  over a dialog, or a button id ending in a commit word (`-save`, `-yes`, `-lose`, `-close`…). **A page change** holds too.
+- **Never in a normal build.** The host imports `@desk/framework/automation/control` only under its own build flag and
+  calls `installDeskControl()`; without the flag the entry is not in the bundle at all.
+- **Any tool through the driver is controlled as it is:** `installDeskControl` wraps the driver's acting calls (`act`,
+  `fill`, `fillForm`, `keys.press` / `type`, `navigate`, a person's click). A Playwright test also calls the testkit's
+  `controlPage(page)` so its own clicks, keys and page loads wait too, and tells the bar its test with
+  `deskControlInfo` and its end with `deskControlResult`.
+- The rules are pure (`control/decide.ts`), the controller takes a view (`control/controller.ts`), the bar is plain DOM in
+  a closed shadow root (`control/bar.ts`, no `data-desk-*`); tests in `test/deskControl.spec.ts`.
+
 
 A new app imports only `@desk/framework` (`src/index.ts`). That import also loads the theme stylesheets. Ankpal pages keep the deep paths they already use (`@desk/framework/grid/...` once they import the package). A new host-facing symbol is added to `index.ts`. Form layout and spreadsheet export stay off that list until a host needs them. Pivot is on it as `PivotDesigner` and, for a page that shows a fixed pivot without the designer, `PivotTable` and `PivotChart`.
 

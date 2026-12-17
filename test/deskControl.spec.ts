@@ -1,0 +1,194 @@
+import { afterEach, describe, expect, it } from 'vitest';
+import { createDeskControlBar } from '../src/automation/control/bar';
+import { createDeskControl, type DeskControlState } from '../src/automation/control/controller';
+import { holdFor, idCommits, opCommits, paceFor, type DeskControlStep } from '../src/automation/control/decide';
+import { controlPage, DESK_CONTROL_STOPPED } from '../src/testkit/control';
+
+const click = (what = 'click Add', commits = false): DeskControlStep => ({ kind: 'click', what, commits });
+const typing: DeskControlStep = { kind: 'type', what: "type 'Cash'" };
+const goto: DeskControlStep = { kind: 'goto', what: 'open /x' };
+const tick = () => new Promise((done) => setTimeout(done, 0));
+
+describe('controlled run: the rules', () => {
+  it('a commit by its id\'s last word (save, yes, lose, close…); an add or an edit is not; ops that answer or close commit', () => {
+    expect(['sheet-save', 'confirm-yes', 'leave-lose', 'dialog-close', 'voucher-delete'].map(idCommits)).toEqual([true, true, true, true, true]);
+    expect(['gstn-add-new', 'row-edit', 'party-name', '', null].map(idCommits)).toEqual([false, false, false, false, false]);
+    expect([opCommits('answer', false), opCommits('close', false), opCommits('set', false), opCommits('press', true)]).toEqual([true, true, false, true]);
+  });
+
+  it('holds: step mode every step, commit mode only commits and page changes, play nothing; an address load never itself', () => {
+    expect([holdFor('step', click(), false), holdFor('step', click(), true), holdFor('step', click('x', true), false)]).toEqual(['step', 'page', 'commit']);
+    expect([holdFor('commit', click(), false), holdFor('commit', click('x', true), false), holdFor('commit', typing, true)]).toEqual([null, 'commit', 'page']);
+    expect([holdFor('play', click('x', true), true), holdFor('step', goto, true)]).toEqual([null, null]);
+  });
+
+  it('the speed paces moves (a click, a key) and never typing', () => {
+    expect([paceFor('normal', click()), paceFor('slow', click()), paceFor('slowest', { kind: 'key', what: 'key Tab' }), paceFor('slowest', typing)]).toEqual([0, 400, 1600, 0]);
+  });
+});
+
+describe('controlled run: the controller', () => {
+  function harness() {
+    const states: DeskControlState[] = [];
+    const rings: boolean[] = [];
+    const waits: number[] = [];
+    let place = '/a';
+    const control = createDeskControl({ render: (s) => states.push(s), ring: (on) => rings.push(on) }, { place: () => place, wait: async (ms) => void waits.push(ms) });
+    return { control, states, rings, waits, go: (to: string) => (place = to), last: () => states.at(-1)! };
+  }
+
+  it('a test holds on its first screen (after its address loads); Step runs one step and holds the next', async () => {
+    const h = harness();
+    h.control.info({ title: 'SO-1', file: 'so.spec.ts' });
+    expect(await h.control.before(goto)).toEqual({ stop: false });
+    let ran = false;
+    void h.control.before(click()).then(() => (ran = true));
+    await tick();
+    expect([ran, h.last().holding]).toEqual([false, 'page']);
+    h.control.command('step');
+    await tick();
+    expect(ran).toBe(true);
+    let second = false;
+    void h.control.before(typing).then(() => (second = true));
+    await tick();
+    expect([second, h.last().holding, h.last().next?.what]).toEqual([false, 'step', "type 'Cash'"]);
+  });
+
+  it('To commit runs plain steps and holds before a commit and on a new page; Play runs on; Pause holds the next step', async () => {
+    const h = harness();
+    h.control.info({ title: 'SO-2' });
+    void h.control.before(click());
+    await tick();
+    h.control.command('commit');
+    await tick();
+    expect(await h.control.before(typing)).toEqual({ stop: false });
+    let saved = false;
+    void h.control.before(click('press Save (sheet-save)', true)).then(() => (saved = true));
+    await tick();
+    expect([saved, h.last().holding]).toEqual([false, 'commit']);
+    h.control.command('play');
+    await tick();
+    expect(saved).toBe(true);
+    h.go('/b');
+    expect(await h.control.before(click('x', true))).toEqual({ stop: false });
+    h.control.command('pause');
+    let paused = true;
+    void h.control.before(click()).then(() => (paused = false));
+    await tick();
+    expect([paused, h.last().holding]).toEqual([true, 'step']);
+  });
+
+  it('the speed waits before moves only; the ring shows while it waits', async () => {
+    const h = harness();
+    h.control.command('play');
+    h.control.setSpeed('slower');
+    await h.control.before(click());
+    await h.control.before(typing);
+    expect(h.waits).toEqual([900]);
+    expect(h.rings).toEqual([true, false]);
+  });
+
+  it('a result waits for Next; Stop ends the run: the waiting step and every later one answer stop', async () => {
+    const h = harness();
+    h.control.command('play');
+    let next: { stop: boolean } | null = null;
+    void h.control.result({ status: 'gap', message: 'c5/07-49' }).then((r) => (next = r));
+    await tick();
+    expect([next, h.last().holding, h.last().result?.status]).toEqual([null, 'result', 'gap']);
+    h.control.command('step');
+    await tick();
+    expect(next).toBeNull();
+    h.control.command('next');
+    await tick();
+    expect(next).toEqual({ stop: false });
+    h.control.command('step');
+    const held = h.control.before(click());
+    h.control.command('stop');
+    expect(await held).toEqual({ stop: true });
+    expect(await h.control.before(click())).toEqual({ stop: true });
+  });
+});
+
+describe('controlled run: the bar', () => {
+  let remove: (() => void) | null = null;
+  afterEach(() => remove?.());
+
+  it('while waiting it takes the keys (S steps, every other key swallowed); while running only Pause / Ctrl+. reach it', () => {
+    const sent: string[] = [];
+    const bar = createDeskControlBar((c) => sent.push(c), () => undefined);
+    remove = bar.remove;
+    const seen: string[] = [];
+    const app = (e: KeyboardEvent) => seen.push(e.key);
+    window.addEventListener('keydown', app);
+    const base: DeskControlState = { mode: 'step', speed: 'normal', holding: 'step', next: click(), info: { title: 'SO-3' }, result: null, stopped: false };
+    bar.render(base);
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 's' }));
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+    bar.render({ ...base, holding: null });
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Pause' }));
+    window.removeEventListener('keydown', app);
+    expect(sent).toEqual(['step', 'pause']);
+    expect(seen).toEqual(['Enter']);
+  });
+});
+
+describe('controlled run: the Playwright side', () => {
+  /** A page whose controller answers `answer`; it records what each step asked. */
+  function fakePage(answer: { stop: boolean }) {
+    const asked: Array<{ fn: string; arg: unknown }> = [];
+    const done: string[] = [];
+    class FakeLocator {
+      constructor(private selector: string) {}
+      page() {
+        return page;
+      }
+      async evaluate() {
+        return { label: `Save (${this.selector})`, commits: this.selector.endsWith('save') };
+      }
+      first() {
+        return this;
+      }
+      async click() {
+        done.push(`click ${this.selector}`);
+      }
+      async fill(value: string) {
+        done.push(`fill ${value}`);
+      }
+      toString() {
+        return this.selector;
+      }
+    }
+    const page = {
+      async evaluate(_fn: unknown, input: { fn: string; arg: unknown }) {
+        asked.push(input);
+        return answer;
+      },
+      locator: (selector: string) => new FakeLocator(selector),
+      keyboard: { press: async (key: string) => void done.push(`key ${key}`) },
+      mouse: { click: async () => void done.push('mouse') },
+      goto: async (url: string) => void done.push(`goto ${url}`),
+    };
+    return { page, asked, done };
+  }
+
+  it('each locator step, key and address load asks the controller first, then runs; a commit button says so', async () => {
+    const { page, asked, done } = fakePage({ stop: false });
+    controlPage(page as never);
+    await page.goto('/x');
+    await page.locator('[data-desk-field="sheet-save"]').click();
+    await page.locator('#name').fill('Cash');
+    await page.keyboard.press('Control+s');
+    expect(done).toEqual(['goto /x', 'click [data-desk-field="sheet-save"]', 'fill Cash', 'key Control+s']);
+    expect(asked.map((a) => a.fn)).toEqual(['before', 'before', 'before', 'beforeKey']);
+    expect(asked[1]!.arg).toMatchObject({ kind: 'click', commits: false });
+    expect(asked[2]!.arg).toMatchObject({ kind: 'type', commits: false });
+  });
+
+  it('Stop on the bar: the step throws and does not run', async () => {
+    const { page, done } = fakePage({ stop: true });
+    controlPage(page as never);
+    await expect(page.keyboard.press('Enter')).rejects.toThrow(DESK_CONTROL_STOPPED);
+    expect(done).toEqual([]);
+  });
+});

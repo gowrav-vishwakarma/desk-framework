@@ -20,6 +20,7 @@ imports**: it never loads the app. It talks to the page only through `window.__d
 | `fixtures.ts` | `deskFixtureDefs()` for `test.extend`: turns automation on before the page loads. |
 | `conformance.ts` | `runDeskConformance(client)`: the screen is drivable (audit rules: every control in a node, named surfaces, unique paths, and button ids of at least two words naming their thing and action (`charge-add-new`; never one word like `save`, nor only generic words like `add-new`), unique among the buttons reachable at once; the rule is `deskButtonIdProblem` in `automation/audit.ts`, and `test/deskButtonIds.spec.ts` checks the framework's own templates with it). |
 | `scenario.ts` | `defineScenarioSuite`, `runScenario`, `deskProperty` (seeded), `screenChecklist` (names a done screen that navigates the document away, then `again` reopens the desk), `runIntegritySweep`. |
+| `control.ts` | A controlled run (framework README, "Controlled runs"): `controlPage(page)` puts a Playwright page's clicks, typing, keys (`page.keyboard`, `page.mouse`, every locator action) and page loads through the page's controller first (`window.__deskControl`, a build that carries `automation/control`); `deskControlInfo` names the test and its step on the bar; `deskControlResult` shows how it ended and waits for Next; a Stop makes the next step throw `DESK_CONTROL_STOPPED`. Without the control in the page, nothing changes. |
 | `mcp.ts` | `deskMcpTools(client)`: the driver as agent tools (same surface as the in-app Support AI). |
 
 ```ts

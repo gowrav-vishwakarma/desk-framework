@@ -10,7 +10,7 @@ import {
   type JumpHoldState,
 } from '../focus/jump';
 import { ALT_IDLE, altTapKeyDown, altTapKeyUp, type AltTapState } from './altTap';
-import { isEditableTarget, keyInputOf, mayDispatch, toCombo } from './combo';
+import { isEditableTarget, keyInputOf, mayDispatch, toCombo, type DeskKeyInput } from './combo';
 import { deskActionsFor, deskComboFor, deskJumpPreview } from './deskKeymap';
 import { deskLayers, hasModalDeskLayer, resolveLayerAction } from './layers';
 import { agentCommitRefusal, isCommitAction } from '../automation/agent/gate';
@@ -65,6 +65,18 @@ export function dispatchDeskKey(event: KeyboardEvent): DeskKeyVerdict {
     return 'handled';
   }
   return hasModalDeskLayer() ? 'blocked' : 'pass';
+}
+
+/**
+ * What a key would run now, without running it: the desk action it reaches and whether that commits (Save keys,
+ * delete), or null when no desk action takes it. For tools that ask before they press (a controlled run).
+ */
+export function previewDeskKey(input: DeskKeyInput): { id: string; commits: boolean } | null {
+  const combo = toCombo(input);
+  if (!combo) return null;
+  const ids = deskActionsFor(combo);
+  const found = ids.length > 0 ? resolveLayerAction(deskLayers(), ids) : null;
+  return found ? { id: found.id, commits: isCommitAction(found.id) } : null;
 }
 
 /**

@@ -7,6 +7,7 @@
     :disabled="disabled === true"
     :aria-disabled="blocked ? 'true' : 'false'"
     :aria-busy="busy ? 'true' : 'false'"
+    :data-desk-commits="commits ? '' : undefined"
     @click="onClick"
   >
     <span v-if="busy" class="desk-button-spinner" aria-hidden="true" />
