@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { createDeskControlBar } from '../src/automation/control/bar';
 import { createDeskControl, type DeskControlState } from '../src/automation/control/controller';
 import { holdFor, idCommits, opCommits, paceFor, type DeskControlStep } from '../src/automation/control/decide';
-import { controlPage, DESK_CONTROL_STOPPED } from '../src/testkit/control';
+import { controlPage, deskControlQuiet, DESK_CONTROL_STOPPED } from '../src/testkit/control';
 
 const click = (what = 'click Add', commits = false): DeskControlStep => ({ kind: 'click', what, commits });
 const typing: DeskControlStep = { kind: 'type', what: "type 'Cash'" };
@@ -184,6 +184,18 @@ describe('controlled run: the Playwright side', () => {
     expect(asked.map((a) => a.fn)).toEqual(['before', 'before', 'before', 'beforeKey']);
     expect(asked[1]!.arg).toMatchObject({ kind: 'click', commits: false });
     expect(asked[2]!.arg).toMatchObject({ kind: 'type', commits: false });
+  });
+
+  it('housekeeping in deskControlQuiet runs straight through: nothing asked, then steps ask again', async () => {
+    const { page, asked, done } = fakePage({ stop: false });
+    await controlPage(page as never);
+    await deskControlQuiet(page as never, async () => {
+      await page.keyboard.press('Escape');
+      await page.locator('#x').click();
+    });
+    await page.keyboard.press('Enter');
+    expect(done).toEqual(['key Escape', 'click #x', 'key Enter']);
+    expect(asked.filter((a) => typeof a === 'object').map((a) => a.fn)).toEqual(['beforeKey']);
   });
 
   it('Stop on the bar: the step throws and does not run', async () => {

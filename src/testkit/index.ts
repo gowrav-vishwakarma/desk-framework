@@ -70,4 +70,4 @@ export {
   type ScreenResult,
 } from './scenario';
 export type * from './types';
-export { controlPage, deskControlInfo, deskControlResult, DESK_CONTROL_STOPPED, type DeskControlledPage } from './control';
+export { controlPage, deskControlInfo, deskControlQuiet, deskControlResult, DESK_CONTROL_STOPPED, type DeskControlledPage } from './control';

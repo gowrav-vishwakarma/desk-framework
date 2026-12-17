@@ -22,6 +22,8 @@ export interface DeskControlPage extends DeskControl {
   /** Switch the run on (the bar shows, steps wait); until then every call goes straight through. */
   activate(): void;
   active(): boolean;
+  /** Housekeeping between tests (closing what the last one left): its steps go straight through while hushed. */
+  hush(on: boolean): void;
   beforeKey(combo: string): Promise<{ stop: boolean }>;
   beforePoint(x: number, y: number, kind: 'click' | 'type'): Promise<{ stop: boolean }>;
 }
@@ -83,7 +85,8 @@ function controlDriver(driver: Record<string, unknown>, control: DeskControl, on
   wrap(driver, 'act', control, on, actStep);
   wrap(driver, 'fill', control, on, (path, value) => ({ kind: 'type', what: `fill ${shortPath(String(path))} with ${shortText(value)}` }));
   wrap(driver, 'fillForm', control, on, (path) => ({ kind: 'type', what: `fill the form ${shortPath(String(path))}` }));
-  wrap(driver, 'navigate', control, on, (target) => ({ kind: 'act', what: `open ${String(target)}` }));
+  // Opening a page is the tool's setup (an address, a menu pick by name): the page it opens holds at its next step.
+  wrap(driver, 'navigate', control, on, (target) => ({ kind: 'goto', what: `open ${String(target)}` }));
   const keys = driver.keys as Record<string, unknown> | undefined;
   if (keys) {
     wrap(keys, 'press', control, on, (combo) => keyStep(String(combo)));
@@ -113,6 +116,8 @@ function controlDriver(driver: Record<string, unknown>, control: DeskControl, on
 export function installDeskControl(): DeskControlPage {
   if (window.__deskControl) return window.__deskControl;
   let on = false;
+  let hushed = false;
+  const live = () => on && !hushed;
   let control: DeskControl | null = null;
   let bar: ReturnType<typeof createDeskControlBar> | null = null;
   // The bar only exists while on; until then the controller draws nowhere.
@@ -129,17 +134,21 @@ export function installDeskControl(): DeskControlPage {
   };
   const page: DeskControlPage = {
     ...control,
+    before: (step) => (live() ? control!.before(step) : Promise.resolve({ stop: false })),
     activate,
     active: () => on,
-    beforeKey: (combo) => (on ? control!.before(keyStep(combo)) : Promise.resolve({ stop: false })),
-    beforePoint: (x, y, kind) => (on ? control!.before(pointStep(x, y, kind)) : Promise.resolve({ stop: false })),
+    hush: (value) => {
+      hushed = value;
+    },
+    beforeKey: (combo) => (live() ? control!.before(keyStep(combo)) : Promise.resolve({ stop: false })),
+    beforePoint: (x, y, kind) => (live() ? control!.before(pointStep(x, y, kind)) : Promise.resolve({ stop: false })),
   };
   window.__deskControl = page;
   if (window.__DESK_CONTROL_ON__) activate();
   // The driver may come up after this entry loads: wrap it once it is there.
   const wrapWhenReady = () => {
     const driver = window.__desk as unknown as Record<string, unknown> | undefined;
-    if (driver) controlDriver(driver, control!, () => on);
+    if (driver) controlDriver(driver, control!, live);
     else setTimeout(wrapWhenReady, 100);
   };
   wrapWhenReady();

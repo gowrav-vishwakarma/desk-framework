@@ -39,6 +39,8 @@ interface ControlWindow {
 export const DESK_CONTROL_STOPPED = 'Stopped from the control bar';
 
 const controlled = new WeakSet<object>();
+/** Pages inside `deskControlQuiet`: their steps go straight through. */
+const quiet = new WeakSet<object>();
 const patchedLocators = new WeakSet<object>();
 
 /** A page being torn down or navigating: the step goes on (the page it lands on holds at the next one). */
@@ -46,6 +48,7 @@ const gone = (error: unknown) => /closed|destroyed|navigat|detached/i.test(error
 
 /** Asks the page's controller (`fn` with `arg`) and waits for its answer; a stop throws. */
 async function ask(page: DeskControlledPage, fn: 'before' | 'beforeKey' | 'beforePoint', arg: unknown): Promise<void> {
+  if (quiet.has(page)) return;
   let answer: { stop: boolean } = { stop: false };
   try {
     answer = await page.evaluate(
@@ -63,7 +66,7 @@ async function ask(page: DeskControlledPage, fn: 'before' | 'beforeKey' | 'befor
   if (answer.stop) throw new Error(DESK_CONTROL_STOPPED);
 }
 
-const before = (page: DeskControlledPage, step: Step) => ask(page, 'before', step);
+const before = (page: DeskControlledPage, step: Step) => (quiet.has(page) ? Promise.resolve() : ask(page, 'before', step));
 
 /** Locator methods that act, and how: typing is never paced, the rest are moves. */
 const LOCATOR_STEPS: Record<string, Step['kind']> = {
@@ -120,7 +123,7 @@ function patchLocators(sample: object): void {
     if (typeof original !== 'function') continue;
     proto[name] = async function (this: Record<string, Fn>, ...args: unknown[]) {
       const page = (this.page?.() ?? null) as DeskControlledPage | null;
-      if (page && controlled.has(page)) {
+      if (page && controlled.has(page) && !quiet.has(page)) {
         const seen = await describeLocator(this, timeoutOf(args));
         if (seen) {
           const detail = kind === 'type' ? ` with ${JSON.stringify(String(args[0] ?? '')).slice(0, 40)}` : kind === 'key' ? ` ${String(args[0])}` : '';
@@ -166,6 +169,22 @@ export async function controlPage(page: DeskControlledPage): Promise<void> {
   patchMethod(page.keyboard, 'insertText', async (text) => before(page, { kind: 'type', what: `type ${JSON.stringify(String(text)).slice(0, 40)}` }));
   patchMethod(page.mouse, 'click', async (x, y) => ask(page, 'beforePoint', [Number(x), Number(y), 'click']));
   patchMethod(page.mouse, 'dblclick', async (x, y) => ask(page, 'beforePoint', [Number(x), Number(y), 'click']));
+}
+
+/**
+ * Housekeeping that should not hold (closing what the last test left, a reset between tests): its steps run straight
+ * through, on both sides (Playwright's own and the driver's in the page).
+ */
+export async function deskControlQuiet<T>(page: DeskControlledPage, work: () => Promise<T>): Promise<T> {
+  const hush = (on: boolean) => page.evaluate((value: boolean) => (window as unknown as { __deskControl?: { hush(on: boolean): void } }).__deskControl?.hush(value), on).catch(() => undefined);
+  quiet.add(page);
+  await hush(true);
+  try {
+    return await work();
+  } finally {
+    quiet.delete(page);
+    await hush(false);
+  }
 }
 
 /** Tell the bar which test runs and the step it is in (`step`), with a note (a known gap's meaning). */
