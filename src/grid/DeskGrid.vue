@@ -357,6 +357,7 @@ import { useDeskAutomationNode } from '../automation/registry';
 import { shownText } from '../automation/visible';
 import { pressDeskKey } from '../automation/keys';
 import { beginDeskWork } from '../automation/busy';
+import { useDeskWindowPaging } from '../windows/useDeskFreshness';
 import DeskCellBlocks from './DeskCellBlocks.vue';
 import DeskGridRowActions from './DeskGridRowActions.vue';
 import DeskGridLayoutMenu from './layout/DeskGridLayoutMenu.vue';
@@ -3528,6 +3529,8 @@ watch(
   { immediate: true },
 );
 onUnmounted(() => endLoading?.());
+// A page or page-size change reloads the list: its window's age on the taskbar starts over.
+useDeskWindowPaging([() => props.page, () => props.pageSizeChoice], () => props.loading === true);
 
 /** A row by index, `#index`, its key, or `{ key }` (a key that is a number, such as a record id). */
 function automationRowIndex(spec: unknown): number {

@@ -233,7 +233,7 @@ export {
   setDeskWindowsOn,
   stepDeskWindow,
 } from './windows/deskWindows';
-export { useDeskFreshness } from './windows/useDeskFreshness';
+export { useDeskFreshness, useDeskWindowPaging } from './windows/useDeskFreshness';
 export type { DeskFreshness, DeskWindow, DeskWindowPlace, DeskWindowsConfig } from './windows/deskWindows';
 export { default as DeskToolbarMenu } from './layout/DeskToolbarMenu.vue';
 export { useDeskToolbar } from './layout/toolbar';

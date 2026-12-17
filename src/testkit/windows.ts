@@ -9,7 +9,7 @@ import type { DeskUserPage } from './types';
 
 export interface DeskWindowView {
   id: string;
-  /** Place on the taskbar, from 1 (Ctrl+Alt+<index> brings it up). */
+  /** Place on the taskbar, from 1, newest first: the number its tab shows (Ctrl+<index> brings it up). */
   index: number;
   title: string;
   route: string;
@@ -70,7 +70,7 @@ export async function deskSwitchWindow(page: DeskUserPage, desk: DeskClient, whi
   return deskWindow(desk, win.id);
 }
 
-/** As a person: the window keys. `next` / `prev` Alt+PageDown / PageUp, a number Ctrl+Alt+<n>, `minimize`, `close`, `reload` (Ctrl+R). */
+/** As a person: the window keys. `next` / `prev` Alt+PageDown / PageUp, a number Ctrl+<n>, `minimize`, `close`, `reload` (Ctrl+R). */
 export async function deskWindowKey(page: DeskUserPage, desk: DeskClient, key: 'next' | 'prev' | 'minimize' | 'close' | 'reload' | number): Promise<DeskWindowsView> {
   const keys: Record<string, string> = {
     next: 'Alt+PageDown',
@@ -79,7 +79,7 @@ export async function deskWindowKey(page: DeskUserPage, desk: DeskClient, key: '
     close: 'Control+Alt+KeyW',
     reload: 'Control+KeyR',
   };
-  await page.keyboard.press(typeof key === 'number' ? `Control+Alt+Digit${key}` : keys[key]!);
+  await page.keyboard.press(typeof key === 'number' ? `Control+Digit${key}` : keys[key]!);
   await settle(desk);
   return deskWindows(desk);
 }

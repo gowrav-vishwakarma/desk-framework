@@ -83,6 +83,16 @@ describe('desk keymap', () => {
     expect(deskOnly.get('ctrl+arrowdown')).toEqual(['desk-move-down']);
   });
 
+  it('brings the window whose tab shows n with Ctrl+n, clear of the presets\u2019 Alt+n quick entries and the browser\u2019s Ctrl+W', () => {
+    const deskOnly = indexBindings(mergeBindings({ 'quick-sales-invoice': ['alt', '1'] }, {}));
+    expect(deskOnly.get('ctrl+1')).toEqual(['desk-window-1']);
+    expect(deskOnly.get('ctrl+9')).toEqual(['desk-window-9']);
+    expect(deskOnly.get('alt+1')).toEqual(['quick-sales-invoice']);
+    // Chrome never hands Ctrl+W to a page: closing stays on Ctrl+Alt+W.
+    expect(deskOnly.get('ctrl+w')).toBeUndefined();
+    expect(deskOnly.get('ctrl+alt+w')).toEqual(['desk-window-close']);
+  });
+
   it('keeps every action that shares a preset combo', () => {
     expect(indexBindings(mergeBindings(preset, {})).get('alt+p')).toEqual(['action-print', 'nav-purchase-invoice-register-list']);
   });

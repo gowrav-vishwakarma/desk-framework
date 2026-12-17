@@ -10,7 +10,9 @@ import {
   deskWindowsOn,
   installDeskWindows,
   minimizeDeskWindow,
+  nthDeskWindow,
   openDeskWindow,
+  refreshDeskWindow,
   resetDeskWindows,
   stepDeskWindow,
   deskAgeLabel,
@@ -57,9 +59,10 @@ describe('desk windows', () => {
     const { router, stop } = await start();
     await openDeskWindow('/c1/accounts');
     await openDeskWindow('/c1/items');
-    expect(titles()).toEqual(['accounts', 'items']);
+    // Newest on the left: the taskbar's numbers (Ctrl+1..9) start at the window opened last.
+    expect(titles()).toEqual(['items', 'accounts']);
     expect(active()).toBe('items');
-    // Inside the accounts window: to a form. Same window.
+    // Inside the accounts window: to a form. Same window. A second menu pick brings it to the left end.
     await openDeskWindow('/c1/accounts');
     await router.push('/c1/accounts/5/edit');
     expect(titles()).toEqual(['accounts', 'items']);
@@ -81,9 +84,10 @@ describe('desk windows', () => {
     await minimizeDeskWindow();
     expect(deskActiveWindowId.value).toBeNull();
     expect(router.currentRoute.value.path).toBe('/c1');
+    // From the desktop the step lands on the first tab: the newest, items (minimized, it comes back).
     await stepDeskWindow(1);
-    expect(active()).toBe('accounts');
-    expect(deskWindows.value.find((win) => win.title === 'accounts')?.minimized).toBe(false);
+    expect(active()).toBe('items');
+    expect(deskWindows.value.find((win) => win.title === 'items')?.minimized).toBe(false);
     stop();
   });
 
@@ -113,7 +117,8 @@ describe('desk windows', () => {
     expect(deskLeaveAsked.value).toBe(true);
     answerDeskLeave(false);
     expect(await closing).toBe(false);
-    expect(titles()).toEqual(['accounts', 'items']);
+    // Shown to ask, not reopened: it keeps its place.
+    expect(titles()).toEqual(['items', 'accounts']);
     pop();
     stop();
   });
@@ -135,7 +140,7 @@ describe('desk windows', () => {
     let run = await start();
     await openDeskWindow('/c1/accounts');
     await openDeskWindow('/c1/items');
-    await activateDeskWindow(deskWindows.value[0]!.id);
+    await activateDeskWindow(deskWindows.value.find((win) => win.title === 'accounts')!.id);
     run.stop();
     // Another company in the same tab has its own list.
     resetDeskWindows();
@@ -146,9 +151,10 @@ describe('desk windows', () => {
     // Reload on c1's accounts.
     resetDeskWindows();
     run = await start('/c1/accounts');
-    expect(titles()).toEqual(['accounts', 'items']);
+    // A tab pick does not move it: the order stays as opened, newest first.
+    expect(titles()).toEqual(['items', 'accounts']);
     expect(active()).toBe('accounts');
-    expect(deskWindows.value.map((win) => win.kept)).toEqual([true, false]);
+    expect(deskWindows.value.map((win) => win.kept)).toEqual([false, true]);
     run.stop();
   });
 
@@ -159,9 +165,54 @@ describe('desk windows', () => {
     run.stop();
     resetDeskWindows();
     run = await start('/c1/items?deskAutomation=1');
-    expect(titles()).toEqual(['accounts', 'items']);
+    expect(titles()).toEqual(['items', 'accounts']);
     expect(active()).toBe('items');
     run.stop();
+  });
+
+  it('puts a window opened, picked again from the menu or reloaded at the left end; a tab pick keeps its place', async () => {
+    const { stop } = await start();
+    await openDeskWindow('/c1/accounts');
+    await openDeskWindow('/c1/items');
+    await openDeskWindow('/c1/ledger');
+    expect(titles()).toEqual(['ledger', 'items', 'accounts']);
+    // Ctrl+3 / a click on the tab: the numbers stay put, so the same key keeps reaching the same window.
+    await nthDeskWindow(3);
+    expect(active()).toBe('accounts');
+    expect(titles()).toEqual(['ledger', 'items', 'accounts']);
+    await stepDeskWindow(-1);
+    expect(titles()).toEqual(['ledger', 'items', 'accounts']);
+    // A second menu pick of an open window, and a reload, move it to the left end.
+    await openDeskWindow('/c1/items');
+    expect(titles()).toEqual(['items', 'ledger', 'accounts']);
+    expect(await refreshDeskWindow(deskWindows.value.find((win) => win.title === 'accounts')!.id)).toBe(true);
+    expect(titles()).toEqual(['accounts', 'items', 'ledger']);
+    expect(active()).toBe('accounts');
+    stop();
+  });
+
+  it('closes the window untouched longest past the open limit, never the one on screen or one with unsaved changes', async () => {
+    const router = makeRouter();
+    await router.push('/c1');
+    const stop = installDeskWindows(router, { ...config, maxOpen: 3 });
+    await openDeskWindow('/c1/a');
+    const a = deskActiveWindowId.value!;
+    await openDeskWindow('/c1/b');
+    await openDeskWindow('/c1/c');
+    // a has unsaved changes: b (untouched since its opening) goes instead.
+    const pop = pushDeskDirty(() => true, null, a);
+    await openDeskWindow('/c1/d');
+    expect(titles()).toEqual(['d', 'c', 'a']);
+    // A tab pick touches c, so the next opening drops d (untouched longest now); a still stays for its edits.
+    await activateDeskWindow(deskWindows.value.find((win) => win.title === 'c')!.id);
+    await openDeskWindow('/c1/e');
+    expect(titles()).toEqual(['e', 'c', 'a']);
+    pop();
+    await openDeskWindow('/c1/f');
+    // Clean now, a is the one untouched longest.
+    expect(titles()).toEqual(['f', 'e', 'c']);
+    expect(active()).toBe('f');
+    stop();
   });
 
   it('is a plain navigation with windows off', async () => {
