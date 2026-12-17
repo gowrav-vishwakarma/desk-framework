@@ -1,5 +1,5 @@
 <template>
-  <form ref="rootEl" class="desk-form" @submit.prevent="onSubmit" @pointerdown.capture="arm" @keydown.capture="arm">
+  <form ref="rootEl" class="desk-form" @submit.prevent="onSubmit" @pointerdown.capture="arm" @keydown.capture="arm" @desk-act.capture="arm">
     <div v-if="restoredAt !== null" class="desk-form-draft" data-desk-draft role="status">
       <span>Unsaved changes from {{ restoredAt }} restored.</span>
       <button type="button" class="desk-form-draft__discard" data-desk-action="form-draft-discard" @click="discardDraft">Discard them</button>
