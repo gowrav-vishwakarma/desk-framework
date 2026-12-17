@@ -21,9 +21,8 @@ export interface DeskControlledPage {
   evaluate<R, A>(fn: (arg: A) => R | Promise<R>, arg: A): Promise<R>;
   addInitScript(script: () => void): Promise<unknown>;
   locator(selector: string): unknown;
-  keyboard: Record<string, unknown>;
-  mouse: Record<string, unknown>;
-  [method: string]: unknown;
+  keyboard: object;
+  mouse: object;
 }
 
 interface ControlWindow {
@@ -92,7 +91,7 @@ async function describeLocator(locator: Record<string, Fn>, timeout: number): Pr
     return (await locator.evaluate!(
       (element: Element, words: readonly string[]) => {
         if (element.closest('[data-desk-click]')) return null;
-        for (const old of document.querySelectorAll('[data-desk-control-target]')) old.removeAttribute('data-desk-control-target');
+        document.querySelectorAll('[data-desk-control-target]').forEach((old) => old.removeAttribute('data-desk-control-target'));
         element.setAttribute('data-desk-control-target', '');
         const id = element.closest('[data-desk-field]')?.getAttribute('data-desk-field') ?? '';
         const text = (element.textContent ?? '').trim().slice(0, 40);
@@ -122,7 +121,7 @@ function patchLocators(sample: object): void {
     const original = proto[name];
     if (typeof original !== 'function') continue;
     proto[name] = async function (this: Record<string, Fn>, ...args: unknown[]) {
-      const page = (this.page?.() ?? null) as DeskControlledPage | null;
+      const page = (this.page?.() ?? null) as unknown as DeskControlledPage | null;
       if (page && controlled.has(page) && !quiet.has(page)) {
         const seen = await describeLocator(this, timeoutOf(args));
         if (seen) {
@@ -156,19 +155,20 @@ export async function controlPage(page: DeskControlledPage): Promise<void> {
   });
   await page.evaluate(() => (window as unknown as { __deskControl?: { activate(): void } }).__deskControl?.activate(), undefined).catch(() => undefined);
   patchLocators(page.locator('html') as object);
+  const methods = page as unknown as Record<string, unknown>;
   // Page shortcuts act on a selector: the same as its locator's first element.
   for (const [name, kind] of Object.entries({ click: 'click', dblclick: 'click', fill: 'type', press: 'key', type: 'type', check: 'click', selectOption: 'click' } as const)) {
-    patchMethod(page, name, async (selector, value) => {
+    patchMethod(methods, name, async (selector, value) => {
       const seen = await describeLocator((page.locator(String(selector)) as { first(): Record<string, Fn> }).first(), 5_000);
       if (seen) await before(page, { kind, what: `${name} ${seen.label || String(selector)}${kind === 'type' ? ` with ${JSON.stringify(String(value ?? '')).slice(0, 40)}` : ''}`, commits: kind !== 'type' && seen.commits });
     });
   }
-  patchMethod(page, 'goto', async (url) => before(page, { kind: 'goto', what: `open ${String(url)}` }));
-  patchMethod(page.keyboard, 'press', async (combo) => ask(page, 'beforeKey', String(combo)));
-  patchMethod(page.keyboard, 'type', async (text) => before(page, { kind: 'type', what: `type ${JSON.stringify(String(text)).slice(0, 40)}` }));
-  patchMethod(page.keyboard, 'insertText', async (text) => before(page, { kind: 'type', what: `type ${JSON.stringify(String(text)).slice(0, 40)}` }));
-  patchMethod(page.mouse, 'click', async (x, y) => ask(page, 'beforePoint', [Number(x), Number(y), 'click']));
-  patchMethod(page.mouse, 'dblclick', async (x, y) => ask(page, 'beforePoint', [Number(x), Number(y), 'click']));
+  patchMethod(methods, 'goto', async (url) => before(page, { kind: 'goto', what: `open ${String(url)}` }));
+  patchMethod(page.keyboard as Record<string, unknown>, 'press', async (combo) => ask(page, 'beforeKey', String(combo)));
+  patchMethod(page.keyboard as Record<string, unknown>, 'type', async (text) => before(page, { kind: 'type', what: `type ${JSON.stringify(String(text)).slice(0, 40)}` }));
+  patchMethod(page.keyboard as Record<string, unknown>, 'insertText', async (text) => before(page, { kind: 'type', what: `type ${JSON.stringify(String(text)).slice(0, 40)}` }));
+  patchMethod(page.mouse as Record<string, unknown>, 'click', async (x, y) => ask(page, 'beforePoint', [Number(x), Number(y), 'click']));
+  patchMethod(page.mouse as Record<string, unknown>, 'dblclick', async (x, y) => ask(page, 'beforePoint', [Number(x), Number(y), 'click']));
 }
 
 /**
