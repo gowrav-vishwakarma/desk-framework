@@ -109,8 +109,9 @@ export function createDeskControl(view: DeskControlView, options: DeskControlOpt
       return { stop: false };
     },
     info(info) {
-      if (info.title !== undefined && info.title !== state.info.title) {
-        // A new test: its own steps, no result yet, and its first screen held again.
+      if (info.title !== undefined && state.info.title !== undefined && info.title !== state.info.title) {
+        // A new test after another: its own steps, no result yet, and its first screen held again. (A page's first
+        // title is no change: its first screen is held already.)
         state.info = {};
         state.result = null;
         lastPlace = null;

@@ -20,6 +20,8 @@ type Step = { kind: 'click' | 'key' | 'type' | 'goto'; what: string; commits?: b
 export interface DeskControlledPage {
   evaluate<R, A>(fn: (arg: A) => R | Promise<R>, arg: A): Promise<R>;
   addInitScript(script: () => void): Promise<unknown>;
+  /** Playwright's: lets the page ask the test for the latest info after a load (kept across navigations). */
+  exposeFunction?(name: string, fn: () => unknown): Promise<void>;
   locator(selector: string): unknown;
   keyboard: object;
   mouse: object;
@@ -41,6 +43,8 @@ const controlled = new WeakSet<object>();
 /** Pages inside `deskControlQuiet`: their steps go straight through. */
 const quiet = new WeakSet<object>();
 const patchedLocators = new WeakSet<object>();
+/** The latest info told to each page's bar (`deskControlInfo`): a freshly loaded page asks for it. */
+const latestInfo = new WeakMap<object, Record<string, unknown>>();
 
 /** A page being torn down or navigating: the step goes on (the page it lands on holds at the next one). */
 const gone = (error: unknown) => /closed|destroyed|navigat|detached/i.test(error instanceof Error ? error.message : String(error));
@@ -153,6 +157,8 @@ export async function controlPage(page: DeskControlledPage): Promise<void> {
   await page.addInitScript(() => {
     (window as unknown as { __DESK_CONTROL_ON__?: boolean }).__DESK_CONTROL_ON__ = true;
   });
+  // Info told while the tab is still blank (before the desk loads), or lost to a full load, is asked for again.
+  await page.exposeFunction?.('__deskControlInfo', () => latestInfo.get(page) ?? null).catch(() => undefined);
   await page.evaluate(() => (window as unknown as { __deskControl?: { activate(): void } }).__deskControl?.activate(), undefined).catch(() => undefined);
   patchLocators(page.locator('html') as object);
   const methods = page as unknown as Record<string, unknown>;
@@ -189,6 +195,9 @@ export async function deskControlQuiet<T>(page: DeskControlledPage, work: () => 
 
 /** Tell the bar which test runs and the step it is in (`step`), with a note (a known gap's meaning). */
 export async function deskControlInfo(page: DeskControlledPage, info: { file?: string; title?: string; step?: string | null; note?: string | null }): Promise<void> {
+  const known = latestInfo.get(page);
+  // A new title is a new test: its info starts afresh, as on the page.
+  latestInfo.set(page, info.title !== undefined && info.title !== known?.title ? { ...info } : { ...known, ...info });
   await page.evaluate((i: Record<string, unknown>) => (window as unknown as ControlWindow).__deskControl?.info(i), info as Record<string, unknown>).catch(() => undefined);
 }
 

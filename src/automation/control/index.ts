@@ -2,7 +2,7 @@ import { previewDeskKey } from '../../keys/dispatcher';
 import { hasModalDeskLayer } from '../../keys/layers';
 import { parseKeyCombo } from '../keys';
 import { createDeskControlBar } from './bar';
-import { createDeskControl, type DeskControl } from './controller';
+import { createDeskControl, type DeskControl, type DeskControlState } from './controller';
 import { idCommits, opCommits, type DeskControlStep } from './decide';
 
 export { createDeskControl, type DeskControl, type DeskControlCommand, type DeskControlInfo, type DeskControlResult, type DeskControlState, type DeskControlView } from './controller';
@@ -109,6 +109,35 @@ function controlDriver(driver: Record<string, unknown>, control: DeskControl, on
 }
 
 /**
+ * A full page load starts a fresh controller: what the viewer sees and chose (the test, its step, Step / To commit /
+ * Play, the speed) is kept in the tab's sessionStorage and taken back when the new page switches on.
+ */
+const KEPT = 'desk-control';
+type Kept = Pick<DeskControlState, 'info' | 'mode' | 'speed' | 'stopped'>;
+
+function keep(state: DeskControlState): void {
+  const kept: Kept = { info: state.info, mode: state.mode, speed: state.speed, stopped: state.stopped };
+  try {
+    sessionStorage.setItem(KEPT, JSON.stringify(kept));
+  } catch {
+    // Storage refused (private mode, quota): a reload then starts the bar afresh.
+  }
+}
+
+function restore(control: DeskControl): void {
+  let kept: Kept | null = null;
+  try {
+    kept = JSON.parse(sessionStorage.getItem(KEPT) ?? 'null') as Kept | null;
+  } catch {
+    kept = null;
+  }
+  if (!kept) return;
+  control.info(kept.info);
+  control.setSpeed(kept.speed);
+  control.command(kept.stopped ? 'stop' : kept.mode);
+}
+
+/**
  * Puts the controlled run on the page (once): the controller on `window.__deskControl`, the driver wrapped. It stays
  * off (every call straight through, no bar) until the tool switches it on: `__DESK_CONTROL_ON__` before the page
  * loads, or `activate()`. So one test build serves normal runs and controlled ones alike.
@@ -121,7 +150,14 @@ export function installDeskControl(): DeskControlPage {
   let control: DeskControl | null = null;
   let bar: ReturnType<typeof createDeskControlBar> | null = null;
   // The bar only exists while on; until then the controller draws nowhere.
-  const view = { render: (state: Parameters<NonNullable<typeof bar>['render']>[0]) => bar?.render(state), ring: (ringOn: boolean) => bar?.ring(ringOn) };
+  const view = {
+    render: (state: DeskControlState) => {
+      if (!bar) return;
+      bar.render(state);
+      keep(state);
+    },
+    ring: (ringOn: boolean) => bar?.ring(ringOn),
+  };
   control = createDeskControl(view, { place: () => location.pathname });
   const activate = () => {
     if (on) return;
@@ -131,6 +167,12 @@ export function installDeskControl(): DeskControlPage {
       (speed) => control!.setSpeed(speed),
     );
     bar.render(control!.state());
+    restore(control!);
+    // The test's latest info, kept on its side (`controlPage`): told before this page loaded, it was lost.
+    const pull = (window as unknown as { __deskControlInfo?: () => Promise<Record<string, unknown> | null> }).__deskControlInfo;
+    void pull?.()
+      .then((info) => info && control!.info(info))
+      .catch(() => undefined);
   };
   const page: DeskControlPage = {
     ...control,

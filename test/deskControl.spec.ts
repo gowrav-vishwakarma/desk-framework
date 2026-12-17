@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { createDeskControlBar } from '../src/automation/control/bar';
 import { createDeskControl, type DeskControlState } from '../src/automation/control/controller';
 import { holdFor, idCommits, opCommits, paceFor, type DeskControlStep } from '../src/automation/control/decide';
-import { controlPage, deskControlQuiet, DESK_CONTROL_STOPPED } from '../src/testkit/control';
+import { controlPage, deskControlInfo, deskControlQuiet, DESK_CONTROL_STOPPED } from '../src/testkit/control';
 
 const click = (what = 'click Add', commits = false): DeskControlStep => ({ kind: 'click', what, commits });
 const typing: DeskControlStep = { kind: 'type', what: "type 'Cash'" };
@@ -198,6 +198,18 @@ describe('controlled run: the Playwright side', () => {
     expect(asked.filter((a) => typeof a === 'object').map((a) => a.fn)).toEqual(['beforeKey']);
   });
 
+  it('info told before the desk loads is kept on the test side: a loaded page asks for it (a new title starts afresh)', async () => {
+    const { page } = fakePage({ stop: false });
+    let ask: (() => unknown) | null = null;
+    Object.assign(page, { exposeFunction: async (name: string, fn: () => unknown) => void (name === '__deskControlInfo' && (ask = fn)) });
+    await controlPage(page as never);
+    await deskControlInfo(page as never, { file: 'c5/07', title: 'SO-1' });
+    await deskControlInfo(page as never, { step: 'header' });
+    expect(ask!()).toEqual({ file: 'c5/07', title: 'SO-1', step: 'header' });
+    await deskControlInfo(page as never, { title: 'SO-2' });
+    expect(ask!()).toEqual({ title: 'SO-2' });
+  });
+
   it('Stop on the bar: the step throws and does not run', async () => {
     const { page, done } = fakePage({ stop: true });
     await controlPage(page as never);
@@ -225,5 +237,22 @@ describe('controlled run: installed in the page', () => {
     await expect(stopped).rejects.toThrow('Stopped from the control bar');
     delete (window as unknown as { __desk?: unknown }).__desk;
     delete (window as unknown as { __deskControl?: unknown }).__deskControl;
+    sessionStorage.clear();
+  });
+
+  it('a full page load keeps what the viewer sees and chose: the test, its mode and speed come back on the new page', async () => {
+    const { installDeskControl } = await import('../src/automation/control');
+    // The page before the load: a test named, Play pressed, speed slow.
+    sessionStorage.setItem('desk-control', JSON.stringify({ info: { file: 'c5/07', title: 'SO-130' }, mode: 'play', speed: 'slow', stopped: false }));
+    const page = installDeskControl();
+    page.activate();
+    const after = page.state();
+    expect([after.info, after.mode, after.speed, after.stopped]).toEqual([{ file: 'c5/07', title: 'SO-130' }, 'play', 'slow', false]);
+    // And what the viewer changes now is kept for the next load.
+    page.command('pause');
+    expect(JSON.parse(sessionStorage.getItem('desk-control')!).mode).toBe('step');
+    page.command('stop');
+    delete (window as unknown as { __deskControl?: unknown }).__deskControl;
+    sessionStorage.clear();
   });
 });
