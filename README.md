@@ -261,15 +261,20 @@ in the lookup's look (the suggest table, theme tokens). `openDeskSpotlight()` op
 - **Entries** (`DeskSpotlightEntry`): kind, label, `path` (where it sits), `about` (one line on what it does),
   `keywords` (other words people use), `related` (ids shown beside it), `key`, `refused`, `open()`.
 - **Ranker** (`DeskSpotlightRanker`): the default `createFuzzySpotlightRanker` has no library. `prepare` splits each entry
-  once; each word typed must match a word (whole, its start, inside it, one typo or a swap, its letters in order);
-  label counts most, then keywords, path, about; synonyms match both ways; starred and recent entries rank higher;
+  once; each word typed must match a word (whole or its plural, its start, inside it, one typo or a swap, its letters in
+  order); label counts most, then keywords, path, about; synonyms match both ways; starred and recent entries rank
+  higher; of equal matches a page leads an action, an action a setting;
   with few results, entries missing one of several words follow. An embeddings ranker can replace or wrap it later:
   same interface, loaded only when on.
 - **Lists** (`deskSpotlightGroups`): nothing typed, the starred entries then the recent ones (`deskPrefs`, per user);
   typed, the hits grouped by source (the best group first), then the related entries of the top hits, then the tails.
 - **Keys inside**: Up/Down move, Enter opens (then remembered as recent), Tab the next group, Ctrl+D star, Esc closes.
 - **A link to one setting**: `?setting=<key>` (with `?tab=` for the tab) puts the `DeskSettingsGrid` cursor on that
-  setting, so a settings entry lands exactly there.
+  setting, so a settings entry lands exactly there. It is a one-time instruction: the grid takes it out of the address
+  after landing (the same link works again; a reload does not jump back), it never asks about unsaved changes (as
+  `?tab=`), and only the grid's own page reads it. With windows on, a link with a query moves the open window still on
+  that page to it (a window moved on to a form is left alone), and `DeskTabs` follows a later `?tab=` on its page,
+  nested strips too.
 
 ## Shell tint: which part of the app this is
 
