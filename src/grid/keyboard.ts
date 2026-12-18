@@ -101,6 +101,11 @@ function mod(input: GridKeyInput): boolean {
   return input.ctrl || input.meta;
 }
 
+/** Ctrl+<key> alone (Cmd on a Mac): copy and paste are Ctrl+C and Ctrl+V only, so Ctrl+Shift+C and Ctrl+Alt+C stay free. */
+function plainMod(input: GridKeyInput): boolean {
+  return mod(input) && !input.shift && !input.alt;
+}
+
 function clamp(value: number, max: number): number {
   if (max < 0) return 0;
   return Math.max(0, Math.min(max, value));
@@ -219,8 +224,8 @@ export function resolveGridKey(input: GridKeyInput, state: GridKeyState): GridKe
     if (state.mode === 'list') return { type: 'none' };
     return { type: 'startEdit' };
   }
-  if (mod(input) && input.key.toLowerCase() === 'c') return { type: 'copy' };
-  if (mod(input) && input.key.toLowerCase() === 'v') {
+  if (plainMod(input) && input.key.toLowerCase() === 'c') return { type: 'copy' };
+  if (plainMod(input) && input.key.toLowerCase() === 'v') {
     if (state.mode === 'list') return { type: 'none' };
     return { type: 'paste' };
   }

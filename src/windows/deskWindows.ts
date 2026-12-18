@@ -1,7 +1,8 @@
 import { computed, ref, shallowRef } from 'vue';
 import type { RouteLocationNormalized, Router } from 'vue-router';
 import { askDeskConfirm } from '../form/confirm';
-import { askDeskLeave, deskWindowDirty } from '../form/leaveGuard';
+import { askDeskLeave, deskWindowDirty, whenDeskLeaveAsked } from '../form/leaveGuard';
+import { trackDeskWork } from '../automation/busy';
 import { releaseReservedDeskCombo } from '../keys/combo';
 import { deskActiveWindowId, setDeskWindowSwitching } from './windowContext';
 
@@ -319,9 +320,17 @@ export function deskWindowsActive(): boolean {
  * Open `fullPath` as a window: a menu pick. An open window from the same menu address comes back instead
  * (where it was left), except that a link with a query (`?tab=…&setting=…`, the spotlight's) moves a window still on
  * that page to it; one moved on to another page (list to form) is left as it was. With windows off, it is a plain
- * navigation.
+ * navigation. Menu picks, menu keys and Spotlight all open through here. The opening is desk work (`waitIdle` waits for it)
+ * until the page is on screen, its code loaded on a first visit, or until the page left asks about unsaved changes.
  */
-export async function openDeskWindow(fullPath: string): Promise<void> {
+export function openDeskWindow(fullPath: string): Promise<void> {
+  const leave = whenDeskLeaveAsked();
+  const opening = openWindow(fullPath);
+  void trackDeskWork(Promise.race([opening, leave.asked]).finally(() => leave.stop()), `open ${fullPath}`);
+  return opening;
+}
+
+async function openWindow(fullPath: string): Promise<void> {
   if (!router) return;
   if (!deskWindowsOn.value) {
     await router.push(fullPath);

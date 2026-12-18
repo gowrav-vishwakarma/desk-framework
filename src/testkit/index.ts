@@ -50,6 +50,7 @@ export {
 } from './windows';
 export { deskChooseLayoutOptions, deskLayoutOption, deskLayoutOptions, type DeskLayoutOptionView } from './formLayout';
 export { deskOpenTab, deskOpenTabDirect, deskTabIds, type DeskTabsView } from './tabs';
+export { deskPressCombo } from './keys';
 export { deskFormDiff, deskFormValues, deskFormWith, deskSettingsIssues, deskSettingsRows, type DeskFormValues, type DeskSettingsRowView } from './settings';
 export { createDeskUser, describeOutcome, expectOk, type DeskUser } from './user';
 export { deskFixtureDefs, type DeskFixtures, type ExtendableTest } from './fixtures';

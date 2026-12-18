@@ -11,3 +11,16 @@ describe('testkit showsWords: an exact lookup pick', () => {
     expect(showsWords('plan (smes)', 'smes')).toBe(true);
   });
 });
+
+describe('testkit deskPressCombo: preset keys as pressed', () => {
+  it('names the physical key after the modifiers, in a fixed order', async () => {
+    const { deskPressCombo } = await import('../src/testkit/keys');
+    expect(deskPressCombo(['ctrl', 'shift', 'g'])).toBe('Control+Shift+KeyG');
+    expect(deskPressCombo(['alt', 'ctrl', 'b'])).toBe('Control+Alt+KeyB');
+    expect(deskPressCombo(['alt', 'f7'])).toBe('Alt+F7');
+    expect(deskPressCombo(['alt', '4'])).toBe('Alt+Digit4');
+    expect(deskPressCombo(['shift', 'alt', 'enter'])).toBe('Shift+Alt+Enter');
+    expect(deskPressCombo([])).toBeNull();
+    expect(() => deskPressCombo(['ctrl', '?'])).toThrow(/no physical key/);
+  });
+});

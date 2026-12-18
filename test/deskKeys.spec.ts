@@ -443,6 +443,17 @@ describe('desk grid tab flow', () => {
     expect(resolveGridKey(tab(true), { ...state, cursor: { row: 1, col: 0 } })).toEqual({ type: 'move', row: 0, col: 2, extend: false });
   });
 
+  it('copies and pastes on Ctrl+C / Ctrl+V only: Ctrl+Shift+C and Ctrl+Alt+C stay free for other keys (2026-12-18)', () => {
+    const ctrl = (key: string, more: Partial<GridKeyInput> = {}): GridKeyInput => ({ key, ctrl: true, meta: false, shift: false, alt: false, ...more });
+    expect(resolveGridKey(ctrl('c'), state)).toEqual({ type: 'copy' });
+    expect(resolveGridKey({ ...ctrl('c'), ctrl: false, meta: true }, state)).toEqual({ type: 'copy' });
+    expect(resolveGridKey(ctrl('v'), state)).toEqual({ type: 'paste' });
+    for (const more of [{ shift: true }, { alt: true }]) {
+      expect(resolveGridKey(ctrl('C', more), state).type).not.toBe('copy');
+      expect(resolveGridKey(ctrl('V', more), state).type).not.toBe('paste');
+    }
+  });
+
   it('leaves the grid on Tab when tabFlow is field', () => {
     expect(resolveGridKey(tab(), { ...state, tabFlow: 'field' })).toEqual({ type: 'exitGrid', via: 'tab', back: false });
     expect(resolveGridKey(tab(true), { ...state, tabFlow: 'field' })).toEqual({ type: 'exitGrid', via: 'tab', back: true });

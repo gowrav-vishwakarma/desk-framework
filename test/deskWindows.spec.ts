@@ -21,6 +21,7 @@ import {
   deskAgeState,
 } from '../src/windows/deskWindows';
 import { deskWindowSwitching } from '../src/windows/windowContext';
+import { pendingDeskWork } from '../src/automation/busy';
 import { answerDeskConfirm, deskConfirmAsked } from '../src/form/confirm';
 import { askDeskLeave, answerDeskLeave, deskIsDirty, deskLeaveAsked, pushDeskDirty } from '../src/form/leaveGuard';
 import { createDeskLayer, deskLayers, popDeskLayer, pushDeskLayer, runDeskAction, addDeskHandlers } from '../src/keys/layers';
@@ -56,6 +57,42 @@ describe('desk windows', () => {
     sessionStorage.clear();
     resetDeskWindows();
     deskWindowsOn.value = true;
+  });
+
+  it('an opening is desk work (waitIdle) until its page is on screen, or until the page left asks about unsaved changes', async () => {
+    // A page's code loads once (the router keeps it): one slow page per pass.
+    let load: () => void = () => undefined;
+    const slow = () => new Promise<typeof Page>((resolve) => { load = () => resolve(Page); });
+    const slowPages = ['/c1/slow-off', '/c1/slow-on'].map((path) => ({ path, component: slow }));
+    const router = createRouter({ history: createMemoryHistory(), routes: [...slowPages, { path: '/:company/:rest(.*)*', component: Page }] });
+    await router.push('/c1');
+    const stop = installDeskWindows(router, config);
+    const ticks = async () => { for (let i = 0; i < 3; i += 1) await new Promise((resolve) => setTimeout(resolve, 0)); };
+    for (const on of [false, true]) {
+      deskWindowsOn.value = on;
+      await router.push('/c1');
+      const opening = openDeskWindow(on ? '/c1/slow-on' : '/c1/slow-off');
+      await ticks();
+      expect(pendingDeskWork().count, `windows ${on ? 'on' : 'off'}: the page's code is still loading`).toBe(1);
+      load();
+      await opening;
+      await ticks();
+      expect(pendingDeskWork().count, 'on screen: nothing pending').toBe(0);
+    }
+    // The page left asks: the opening waits for the answer, but it is no longer desk work (a test answers the question).
+    deskWindowsOn.value = false;
+    const pop = pushDeskDirty(() => true);
+    const guard = router.beforeEach(async () => askDeskLeave());
+    const leaving = openDeskWindow('/c1/other');
+    await ticks();
+    expect(deskLeaveAsked.value).toBe(true);
+    expect(pendingDeskWork().count).toBe(0);
+    answerDeskLeave(true);
+    await leaving;
+    expect(router.currentRoute.value.fullPath).toBe('/c1/other');
+    guard();
+    pop();
+    stop();
   });
 
   it('opens a window per menu pick and brings an open one back where it was left', async () => {
