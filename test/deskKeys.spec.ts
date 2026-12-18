@@ -160,6 +160,14 @@ describe('desk keymap presets', () => {
     expect(save).toMatchObject({ keys: '', level: 'page', source: 'custom', note: 'Saves' });
   });
 
+  it('leaves out the keys a desk does not offer, in the keymap and the keys dialog', async () => {
+    configureDesk({ presets: { p: { 'nav-ledger-list': ['alt', 'l'], 'action-save': ['f2'] } }, presetLabels: [], defaultPreset: 'p', label: (id) => id, offers: (id) => !id.startsWith('nav-') });
+    await loadDeskKeymap(null);
+    expect(deskActionsFor('alt+l')).toEqual([]);
+    expect(deskActionsFor('f2')).toEqual(['action-save']);
+    expect(deskBindingRows().some((row) => row.id === 'nav-ledger-list')).toBe(false);
+  });
+
   it('refuses a combo the browser keeps, takes one from a key it may not share with, leaves a field key its combo', async () => {
     configureDesk({ presets: { p: { 'action-print': ['alt', 'p'], 'nav-ledger-list': ['alt', 'l'] } }, presetLabels: [], defaultPreset: 'p', label: (id) => id });
     await loadDeskKeymap(null);

@@ -37,7 +37,9 @@ async function presetBindings(id: string): Promise<DeskBindings> {
 }
 
 function rebuild(): void {
-  bindings = mergeBindings(loaded.get(preset) ?? {}, overrides, deskHost().extraBindings);
+  const { extraBindings, offers } = deskHost();
+  const merged = mergeBindings(loaded.get(preset) ?? {}, overrides, extraBindings);
+  bindings = offers ? Object.fromEntries(Object.entries(merged).filter(([id]) => offers(id))) : merged;
   index = indexBindings(bindings);
   deskKeymapRevision.value += 1;
 }

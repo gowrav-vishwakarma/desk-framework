@@ -151,6 +151,7 @@ configureDesk({
   presets, // id -> action id -> key list, or a loader (() => import('./tally.json')): only the preset in use is fetched
   presetLabels, // { id, label } shown in the keys dialog
   keyNote: (actionId) => '', // optional short note per key in the keys dialog ("Not built yet")
+  offers: (actionId) => true, // optional: keys this desk has (a panel without the company menu leaves its menu keys out)
   defaultPreset,
   label: (actionId) => 'Human name',
   initialPreset: () => null, // used only when this user has no stored preset

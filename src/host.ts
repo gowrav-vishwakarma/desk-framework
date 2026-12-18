@@ -25,6 +25,11 @@ export interface DeskHost {
   defaultPreset: string;
   /** Human name for an action id, used in the keys dialog. */
   label: (actionId: string) => string;
+  /**
+   * Whether this desk has the action at all (a panel without the company menu has no menu keys). Keys it does not offer
+   * are left out of the keymap and the keys dialog. Without it every preset key is offered.
+   */
+  offers?: (actionId: string) => boolean;
   /** A short note on a key in the keys dialog, such as "Not built yet" for a menu page still to come; '' for none. */
   keyNote?: (actionId: string) => string;
   /** Preset to use when this user has none stored, such as a choice an older app saved. */
