@@ -266,6 +266,72 @@ describe('settings sheet month rows', () => {
     expect(changes).toEqual([['expiry', null]]);
     wrapper.unmount();
   });
+
+  const months = () => [...document.querySelectorAll<HTMLButtonElement>('.desk-calendar-pop .desk-calendar-months button')];
+  const key = (input: HTMLInputElement, name: string) => input.dispatchEvent(new KeyboardEvent('keydown', { key: name, bubbles: true }));
+
+  it('the calendar mark (a button, month rows only) opens the editor on the twelve months of the stored year; a month picked is kept as its 1st', async () => {
+    const changes: Array<[string, unknown]> = [];
+    const state = reactive<Record<string, unknown>>({ made: '2026-09-01', note: 'x', due: '2026-12-18' });
+    const wrapper = mount(DeskSettingsGrid, {
+      attachTo: document.body,
+      props: {
+        rows: sectionRows('s', 'Section', [
+          { key: 'made', label: 'Manufactured', editor: 'month' },
+          { key: 'note', label: 'Note', editor: 'text' },
+          { key: 'due', label: 'Due', editor: 'date' },
+        ]),
+        read: (k: string) => state[k],
+        onChange: (k: string, next: unknown) => {
+          changes.push([k, next]);
+          state[k] = next;
+        },
+      },
+    });
+    // Decoys: a text and a date row show no month mark.
+    expect(wrapper.findAll('[data-setting="note"] .desk-affix, [data-setting="due"] [data-desk-action="due-pick-date"]')).toHaveLength(0);
+    const mark = wrapper.get('[data-setting="made"] button.desk-affix');
+    expect(mark.attributes('data-desk-action')).toBe('made-pick-date');
+    await mark.trigger('mousedown');
+    await flushPromises();
+    expect(months().map((b) => b.textContent?.trim())).toEqual(['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']);
+    expect(document.querySelector('.desk-calendar-pop .desk-calendar-head strong')?.textContent).toBe('2026');
+    expect(months().find((b) => b.classList.contains('on'))?.textContent?.trim()).toBe('Sep');
+    months()[0]!.click();
+    await nextTick();
+    const input = wrapper.get<HTMLInputElement>('[data-setting="made"] input').element;
+    key(input, 'Enter');
+    await flushPromises();
+    expect(changes).toEqual([['made', '2026-01-01']]);
+    expect(wrapper.get('[data-setting="made"]').text()).toContain('Jan 2026');
+    wrapper.unmount();
+  });
+
+  it('F4 opens the calendar on the month typed; Right, Down, PageDown move a month, three, a year (Mar 2027 to Jul 2028); Escape closes it, Enter keeps the month', async () => {
+    const { wrapper, changes } = mountMonth('');
+    const grid = wrapper.element.querySelector('.table-content') ?? wrapper.element;
+    grid.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    await nextTick();
+    const input = wrapper.get<HTMLInputElement>('[data-setting="expiry"] input').element;
+    input.value = '03/2027';
+    input.dispatchEvent(new Event('input'));
+    expect(months(), 'closed until asked').toHaveLength(0);
+    key(input, 'F4');
+    await flushPromises();
+    expect(months().find((b) => b.classList.contains('on'))?.textContent?.trim()).toBe('Mar');
+    for (const name of ['ArrowRight', 'ArrowDown', 'PageDown']) key(input, name);
+    await nextTick();
+    expect(input.value).toBe('Jul 2028');
+    expect(document.querySelector('.desk-calendar-pop .desk-calendar-head strong')?.textContent).toBe('2028');
+    key(input, 'Escape');
+    await nextTick();
+    expect(months(), 'Escape closes the calendar, the editor stays').toHaveLength(0);
+    expect(changes).toEqual([]);
+    key(input, 'Enter');
+    await flushPromises();
+    expect(changes).toEqual([['expiry', '2028-07-01']]);
+    wrapper.unmount();
+  });
 });
 
 describe('settings sheet automation rows', () => {

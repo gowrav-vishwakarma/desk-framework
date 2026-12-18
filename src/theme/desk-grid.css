@@ -1146,23 +1146,17 @@ body.desk-col-dragging {
   background: var(--desk-invalid-bg);
 }
 
-.desk-grid .input-square .desk-date {
+/* A date or month editor in a grid cell or a settings row: its input is the shared `.input-box` (no frame of its own,
+   the cell's cursor is the frame; the whole cell wide). */
+.desk-grid .desk-date.is-grid {
   height: 100%;
 }
 
-.desk-grid .input-square .desk-date input {
-  height: 100%;
-  border: 0;
-  background: var(--desk-row-bg);
-  color: inherit;
-  font: inherit;
-  font-size: var(--desk-font);
-  outline: none;
-  padding: 0 2px;
+.desk-grid .desk-date.is-grid input {
   min-width: 0;
 }
 
-.desk-grid .input-square .desk-date.is-invalid input {
+.desk-grid .desk-date.is-grid.is-invalid input {
   box-shadow: inset 0 0 0 1px var(--desk-error);
 }
 
@@ -1189,7 +1183,8 @@ body.desk-col-dragging {
 }
 
 .desk-calendar-head button,
-.desk-calendar-days button {
+.desk-calendar-days button,
+.desk-calendar-months button {
   border: 0;
   background: transparent;
   color: inherit;
@@ -1212,22 +1207,37 @@ body.desk-col-dragging {
   height: 22px;
 }
 
+/* Month mode (`pick="month"`): the twelve months of the year in the head, three to a row. */
+.desk-calendar-months {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 2px;
+  text-align: center;
+}
+
+.desk-calendar-months button {
+  height: 30px;
+}
+
 .desk-calendar-days button.out {
   color: var(--desk-muted, dimgray);
 }
 
-.desk-calendar-days button:disabled {
+.desk-calendar-days button:disabled,
+.desk-calendar-months button:disabled {
   opacity: 0.35;
   cursor: default;
   text-decoration: line-through;
 }
 
-.desk-calendar-days button.on {
+.desk-calendar-days button.on,
+.desk-calendar-months button.on {
   background: var(--desk-cursor, #007bff);
   color: white;
 }
 
-.desk-calendar-days button.today:not(.on) {
+.desk-calendar-days button.today:not(.on),
+.desk-calendar-months button.today:not(.on) {
   outline: 1px solid var(--desk-cursor, #007bff);
 }
 

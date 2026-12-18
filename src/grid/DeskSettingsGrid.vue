@@ -86,6 +86,7 @@
                       :kind="setting.editor"
                       :options="setting.options ?? []"
                       :select-all="!seeded"
+                      :calendar="calendarOnOpen"
                       @commit="finish(setting, 'next')"
                       @tab="(back) => finish(setting, back ? 'prev' : 'next')"
                       @cancel="cancel"
@@ -118,6 +119,12 @@
                       v-if="editingKey !== setting.key && markKind(setting)"
                       decorative
                       :kind="markKind(setting) === 'search' ? 'search' : 'select'"
+                    />
+                    <DeskMark
+                      v-if="editingKey !== setting.key && setting.editor === 'month' && !setting.readonly"
+                      kind="date"
+                      :field="setting.key"
+                      @press="openMonthCalendar(setting)"
                     />
                     <span v-if="editingKey !== setting.key && (issueOf(setting) || fileRefusal(setting))" class="desk-field-msg desk-set-msg">{{ issueOf(setting) || fileRefusal(setting) }}</span>
                   </td>
@@ -518,9 +525,13 @@ function cancel(): void {
 
 const seeded = ref(false);
 
-function startEdit(seed?: string): void {
+/** The month editor opens with its calendar shown: set by the month row's mark, cleared by every other edit. */
+const calendarOnOpen = ref(false);
+
+function startEdit(seed?: string, opts: { calendar?: boolean } = {}): void {
   const setting = current.value ? settings.value.get(current.value) : undefined;
   if (!setting || setting.readonly) return;
+  calendarOnOpen.value = opts.calendar === true;
   if (setting.editor === 'file') {
     // The picker opens from this key or click; no editor stays open while it has focus.
     current.value = setting.key;
@@ -638,6 +649,17 @@ function onCell(event: MouseEvent, setting: DeskSetting): void {
   // A file cell has no editor to keep a first click for: its click (below) opens the picker at once.
   if (setting.editor === 'file') return;
   if (already && editingKey.value !== setting.key) startEdit();
+}
+
+/** The month row's calendar mark: that row's editor, with the twelve months shown. Its press comes before the cell's. */
+function openMonthCalendar(setting: DeskSetting): void {
+  if (setting.readonly) return;
+  if (editingKey.value && editingKey.value !== setting.key) {
+    const open = settings.value.get(editingKey.value);
+    if (open) commit(open);
+  }
+  current.value = setting.key;
+  startEdit(undefined, { calendar: true });
 }
 
 /** A click on a file cell opens the picker: browsers show one only from a click or a key, never from a mousedown. */

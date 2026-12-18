@@ -7,6 +7,7 @@
   >
     <input
       ref="box"
+      :class="{ 'input-box': variant === 'grid' }"
       :value="focused ? draft : face"
       v-bind="{
         ...(fieldId ? { id: fieldId, 'data-desk-field': fieldId } : {}),

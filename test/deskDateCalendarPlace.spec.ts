@@ -87,3 +87,29 @@ describe('date calendar range', () => {
     expect(wrapper.emitted('update:modelValue')).toBeUndefined();
   });
 });
+
+describe('month calendar (pick="month")', () => {
+  it('shows the twelve months of the view year; months with no day inside min..max are disabled; ‹ › move a year', async () => {
+    const { default: DeskCalendar } = await import('../src/date/DeskCalendar.vue');
+    const wrapper = mount(DeskCalendar, {
+      props: { pick: 'month', view: { y: 2026, m: 7, d: 1 }, selected: '2026-07-01', today: '2026-12-18', min: '2026-03-15', max: '2026-10-01' },
+    });
+    const buttons = wrapper.findAll('.desk-calendar-months button');
+    const state = (name: string) => buttons.find((b) => b.text() === name)!;
+    expect(buttons.map((b) => b.text())).toEqual(['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']);
+    expect(wrapper.get('.desk-calendar-head strong').text()).toBe('2026');
+    expect(['Feb', 'Mar', 'Oct', 'Nov'].map((name) => state(name).attributes('disabled') !== undefined)).toEqual([true, false, false, true]);
+    expect(state('Jul').classes()).toContain('on');
+    expect(state('Dec').classes()).toContain('today');
+    await state('Aug').trigger('click');
+    const heads = wrapper.findAll('.desk-calendar-head button');
+    await heads[0]!.trigger('click');
+    await heads[1]!.trigger('click');
+    expect(wrapper.emitted('pick')).toEqual([['2026-08-01']]);
+    expect(wrapper.emitted('shift')).toEqual([[-12], [12]]);
+    // Day mode is unchanged: no month grid.
+    await wrapper.setProps({ pick: 'day' });
+    expect(wrapper.findAll('.desk-calendar-months')).toHaveLength(0);
+    expect(wrapper.findAll('.desk-calendar-days button')).toHaveLength(42);
+  });
+});
