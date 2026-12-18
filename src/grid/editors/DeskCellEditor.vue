@@ -21,6 +21,17 @@
     @back="(via) => (via === 'enter' ? emit('back') : emit('tab', true))"
     @cancel="emit('cancel')"
   />
+  <DeskMonthInput
+    v-else-if="kind === 'month'"
+    variant="grid"
+    :model-value="text === '' ? null : text"
+    :select-all="selectAll ?? true"
+    :calendar="calendar === true"
+    @update:model-value="text = $event ?? ''"
+    @advance="(via) => (via === 'tab' ? emit('tab', false) : emit('commit'))"
+    @back="(via) => (via === 'enter' ? emit('back') : emit('tab', true))"
+    @cancel="emit('cancel')"
+  />
   <template v-else>
     <input
       ref="box"
@@ -45,6 +56,7 @@ import { computed, onMounted, ref } from 'vue';
 import type { DeskSelectOption } from '../types';
 import DeskCombo from '../../form/DeskCombo.vue';
 import DeskDateInput from '../../date/DeskDateInput.vue';
+import DeskMonthInput from '../../date/DeskMonthInput.vue';
 import DeskContextMenu from '../../menu/DeskContextMenu.vue';
 import { useDeskContextMenu, type DeskFieldMenu } from '../../menu/fieldMenu';
 import { YES_NO } from '../../form/yesNo';
@@ -62,6 +74,8 @@ const props = defineProps<{
   menu?: DeskFieldMenu;
   /** What the cell keeps of what is typed (`typingFor` of the column: by default a number cell takes numbers only). */
   filter?: DeskTyping | null;
+  /** A month cell opens with its calendar shown (the settings row's calendar mark). */
+  calendar?: boolean;
 }>();
 const emit = defineEmits<{
   commit: [];
