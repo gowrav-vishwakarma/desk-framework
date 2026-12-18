@@ -34,8 +34,11 @@ export interface DeskSpotlightEntry {
 export interface DeskSpotlightSource {
   /** The group title its entries show under ("Pages", "Settings", "Actions"). */
   label: string;
-  /** Everything it offers, read when the spotlight opens (kept by the source while nothing changed). */
-  entries?: () => readonly DeskSpotlightEntry[];
+  /**
+   * Everything it offers, read when the spotlight opens. A promise is fine (an index loaded on first use, out of the
+   * main bundle): its entries join the list when it resolves.
+   */
+  entries?: () => readonly DeskSpotlightEntry[] | Promise<readonly DeskSpotlightEntry[]>;
   /**
    * Entries found elsewhere for the query (records on the server, later): called after a pause in typing, aborted when
    * the query changes. Shown under the source's label, after the local groups.

@@ -113,9 +113,22 @@ watch(deskSpotlightOpen, (open) => {
   query.value = '';
   active.value = 0;
   found.value = [];
-  items.value = props.sources.flatMap((source) => (source.entries?.() ?? []).map((entry) => ({ group: source.label, entry })));
-  ranker.value.prepare(items.value.map((item) => item.entry));
+  opening += 1;
+  const mine = opening;
+  items.value = [];
+  for (const source of props.sources) {
+    const entries = source.entries?.() ?? [];
+    if (Array.isArray(entries)) add(source.label, entries);
+    else void (entries as Promise<readonly DeskSpotlightEntry[]>).then((late) => mine === opening && add(source.label, late), () => undefined);
+  }
 });
+
+/** The spotlight's opening a late source belongs to: an answer for an earlier one is dropped. */
+let opening = 0;
+function add(group: string, entries: readonly DeskSpotlightEntry[]): void {
+  items.value = [...items.value, ...entries.map((entry) => ({ group, entry }))];
+  ranker.value.prepare(items.value.map((item) => item.entry));
+}
 
 const groups = computed(() => {
   const local = deskSpotlightGroups(query.value, items.value, ranker.value, deskSpotlightSaved.value, props.limit);
