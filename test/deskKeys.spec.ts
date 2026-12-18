@@ -32,6 +32,11 @@ describe('desk combos', () => {
     expect(toCombo(key({ key: 'S', code: 'KeyS', shift: true, ctrl: true }))).toBe('ctrl+shift+s');
     expect(toCombo(key({ key: '¡', code: 'Digit1', alt: true }))).toBe('alt+1');
     expect(toCombo(key({ key: 'F8', code: 'F8' }))).toBe('f8');
+    // A key the browser cannot name (Chrome + IBus on Linux: Ctrl+Space) is read from its physical code; an unnamed key
+    // with no known code stays as it came and matches nothing.
+    expect(toCombo(key({ key: 'Unidentified', code: 'Space', ctrl: true }))).toBe('ctrl+space');
+    expect(toCombo(key({ key: 'Unidentified', code: 'NumpadEnter', ctrl: true }))).toBe('ctrl+enter');
+    expect(toCombo(key({ key: 'Unidentified', code: 'IntlRo', ctrl: true }))).toBe('ctrl+unidentified');
     expect(toCombo(key({ key: 'Control', ctrl: true }))).toBeNull();
   });
 
