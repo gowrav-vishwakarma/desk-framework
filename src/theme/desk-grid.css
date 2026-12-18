@@ -1146,23 +1146,17 @@ body.desk-col-dragging {
   background: var(--desk-invalid-bg);
 }
 
-.desk-grid .input-square .desk-date {
+/* A date or month editor in a grid cell or a settings row: its input is the shared `.input-box` (no frame of its own,
+   the cell's cursor is the frame; the whole cell wide). */
+.desk-grid .desk-date.is-grid {
   height: 100%;
 }
 
-.desk-grid .input-square .desk-date input {
-  height: 100%;
-  border: 0;
-  background: var(--desk-row-bg);
-  color: inherit;
-  font: inherit;
-  font-size: var(--desk-font);
-  outline: none;
-  padding: 0 2px;
+.desk-grid .desk-date.is-grid input {
   min-width: 0;
 }
 
-.desk-grid .input-square .desk-date.is-invalid input {
+.desk-grid .desk-date.is-grid.is-invalid input {
   box-shadow: inset 0 0 0 1px var(--desk-error);
 }
 

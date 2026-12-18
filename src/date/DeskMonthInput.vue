@@ -2,6 +2,7 @@
   <div class="desk-date" :class="{ 'is-grid': variant === 'grid', 'is-invalid': invalid }">
     <input
       ref="box"
+      :class="{ 'input-box': variant === 'grid' }"
       :value="focused ? draft : face"
       v-bind="{
         ...(fieldId ? { id: fieldId, 'data-desk-field': fieldId } : {}),
