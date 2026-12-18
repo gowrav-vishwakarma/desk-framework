@@ -221,7 +221,9 @@ export { default as DeskWindowHost } from './windows/DeskWindowHost.vue';
 export { default as DeskWindowTaskbar } from './windows/DeskWindowTaskbar.vue';
 export {
   activateDeskWindow,
+  askCloseDeskWindow,
   closeDeskWindow,
+  DESK_WINDOW_DOUBLE_MS,
   deskActiveWindow,
   deskActiveWindowId,
   deskWindows,

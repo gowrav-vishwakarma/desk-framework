@@ -3,7 +3,9 @@ import { createMemoryHistory, createRouter, type Router } from 'vue-router';
 import { defineComponent } from 'vue';
 import {
   activateDeskWindow,
+  askCloseDeskWindow,
   closeDeskWindow,
+  DESK_WINDOW_DOUBLE_MS,
   deskActiveWindowId,
   deskKeptWindowNames,
   deskWindows,
@@ -19,6 +21,7 @@ import {
   deskAgeState,
 } from '../src/windows/deskWindows';
 import { deskWindowSwitching } from '../src/windows/windowContext';
+import { answerDeskConfirm, deskConfirmAsked } from '../src/form/confirm';
 import { askDeskLeave, answerDeskLeave, deskIsDirty, deskLeaveAsked, pushDeskDirty } from '../src/form/leaveGuard';
 import { createDeskLayer, deskLayers, popDeskLayer, pushDeskLayer, runDeskAction, addDeskHandlers } from '../src/keys/layers';
 
@@ -140,6 +143,59 @@ describe('desk windows', () => {
     expect(await closing).toBe(false);
     // Shown to ask, not reopened: it keeps its place.
     expect(titles()).toEqual(['items', 'accounts']);
+    pop();
+    stop();
+  });
+
+  it('closes a window on the same Ctrl+number twice in quick succession, after asking; slow or different presses only switch', async () => {
+    const { stop } = await start();
+    await openDeskWindow('/c1/accounts');
+    await openDeskWindow('/c1/items');
+    await openDeskWindow('/c1/ledger');
+    const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
+    // Slow presses of one key, and quick presses of two keys, switch and never ask.
+    await nthDeskWindow(3, 1_000);
+    await nthDeskWindow(3, 1_000 + DESK_WINDOW_DOUBLE_MS + 1);
+    await nthDeskWindow(2, 1_000 + DESK_WINDOW_DOUBLE_MS + 50);
+    expect(deskConfirmAsked.value).toBeNull();
+    expect(active()).toBe('items');
+    // Twice quickly: asks about the window of that number, the user keeps it.
+    await nthDeskWindow(3, 5_000);
+    let closing = nthDeskWindow(3, 5_200);
+    await settle();
+    expect(active()).toBe('accounts');
+    expect(deskConfirmAsked.value?.message).toBe('Close accounts?');
+    answerDeskConfirm(false);
+    await closing;
+    expect(titles()).toEqual(['ledger', 'items', 'accounts']);
+    // A third quick press starts again: it switches, it does not ask.
+    await nthDeskWindow(3, 5_300);
+    expect(deskConfirmAsked.value).toBeNull();
+    // Twice quickly again, the user says Close.
+    await nthDeskWindow(1, 9_000);
+    closing = nthDeskWindow(1, 9_100);
+    await settle();
+    expect(deskConfirmAsked.value?.message).toBe('Close ledger?');
+    answerDeskConfirm(true);
+    await closing;
+    expect(titles()).toEqual(['items', 'accounts']);
+    stop();
+  });
+
+  it('asks only the unsaved-changes question when the window to close has changes', async () => {
+    const { stop } = await start();
+    await openDeskWindow('/c1/accounts');
+    const accounts = deskActiveWindowId.value!;
+    await openDeskWindow('/c1/items');
+    const pop = pushDeskDirty(() => true, null, accounts);
+    const closing = askCloseDeskWindow(accounts);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(deskConfirmAsked.value).toBeNull();
+    expect(deskLeaveAsked.value).toBe(true);
+    answerDeskLeave(true);
+    expect(await closing).toBe(true);
+    expect(titles()).toEqual(['items']);
     pop();
     stop();
   });

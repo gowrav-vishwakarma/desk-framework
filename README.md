@@ -236,7 +236,8 @@ A host that wants each menu pick in its own window renders `DeskWindowHost` wher
   longest, never the one on screen or one with unsaved changes. When the row runs short of width the first three tabs and the
   one on screen stay whole and the rest squeeze (CSS only), keeping their number and age colour; a squeezed tab opens up under
   the pointer.
-- Keys: Alt+PageDown / Alt+PageUp next / previous, Ctrl+1..9 the window whose tab shows that number, Ctrl+Alt+M minimize,
+- Keys: Alt+PageDown / Alt+PageUp next / previous, Ctrl+1..9 the window whose tab shows that number (the same key twice
+  within half a second asks to close it: `askCloseDeskWindow`; unsaved changes ask that question instead), Ctrl+Alt+M minimize,
   Ctrl+Alt+W close, Ctrl+R reload the window on screen (`releaseReservedDeskCombo`: with windows off, Ctrl+R is the browser's
   reload again; Ctrl+Shift+R always is). Ctrl+W / Ctrl+T / Ctrl+N stay the browser's: Chrome never hands them to a page.
   Alt+1..4 are the presets' quick entries.
