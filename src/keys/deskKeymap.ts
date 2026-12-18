@@ -24,16 +24,17 @@ interface StoredKeymap {
 /** Outlining the jump target while its modifier is held. On unless the user turned it off. */
 let jumpPreview = true;
 
-/** The preset's bindings, fetched once when the host gives a loader. */
-async function presetBindings(id: string): Promise<DeskBindings> {
-  const known = loaded.get(id);
-  if (known) return known;
+/** A preset the host gave as bindings is known at once; a loader's is fetched once. */
+async function presetBindings(id: string): Promise<void> {
+  if (loaded.has(id)) return;
   const source = deskHost().presets[id];
-  if (!source) return {};
-  const value = typeof source === 'function' ? await (source as DeskPresetLoader)() : source;
-  const bindingsOf = ('default' in value && typeof value.default === 'object' ? value.default : value) as DeskBindings;
-  loaded.set(id, bindingsOf);
-  return bindingsOf;
+  if (!source) return;
+  if (typeof source !== 'function') {
+    loaded.set(id, source);
+    return;
+  }
+  const value = await (source as DeskPresetLoader)();
+  loaded.set(id, ('default' in value && typeof value.default === 'object' ? value.default : value) as DeskBindings);
 }
 
 function rebuild(): void {
@@ -81,9 +82,11 @@ export async function loadDeskKeymap(userId: string | number | null | undefined)
   preset = wanted && available[wanted] ? wanted : deskHost().defaultPreset;
   overrides = parseBindings(stored.bindings);
   jumpPreview = stored.jumpPreview !== false;
-  rebuild();
+  loaded.clear();
   const wantedPreset = preset;
-  await presetBindings(wantedPreset);
+  const fetching = presetBindings(wantedPreset);
+  rebuild();
+  await fetching;
   if (preset === wantedPreset) rebuild();
 }
 

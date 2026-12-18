@@ -160,6 +160,12 @@ describe('desk keymap presets', () => {
     expect(save).toMatchObject({ keys: '', level: 'page', source: 'custom', note: 'Saves' });
   });
 
+  it('uses a preset given as bindings at once, before the load resolves', () => {
+    configureDesk({ presets: { p: { 'action-save': ['f2'] } }, presetLabels: [], defaultPreset: 'p', label: (id) => id });
+    void loadDeskKeymap(null);
+    expect(deskActionsFor('f2')).toEqual(['action-save']);
+  });
+
   it('leaves out the keys a desk does not offer, in the keymap and the keys dialog', async () => {
     configureDesk({ presets: { p: { 'nav-ledger-list': ['alt', 'l'], 'action-save': ['f2'] } }, presetLabels: [], defaultPreset: 'p', label: (id) => id, offers: (id) => !id.startsWith('nav-') });
     await loadDeskKeymap(null);
