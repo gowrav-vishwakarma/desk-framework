@@ -129,8 +129,8 @@ describe('desk keymap', () => {
     for (const [id, keys] of Object.entries(DESK_EXTRA)) expect(comboConflicts(own, id, presetToCombo(keys)!), id).toEqual([]);
   });
 
-  it('knows the combos the browser keeps (Cmd on a Mac reads as Ctrl), and binds none of them itself', () => {
-    for (const combo of ['ctrl+w', 'ctrl+t', 'ctrl+n', 'ctrl+shift+w', 'ctrl+shift+n', 'ctrl+tab', 'alt+f4']) expect(isBrowserKeptCombo(combo), combo).toBe(true);
+  it('knows the combos the browser or the system keeps (Cmd on a Mac reads as Ctrl), and binds none of them itself', () => {
+    for (const combo of ['ctrl+w', 'ctrl+t', 'ctrl+n', 'ctrl+shift+w', 'ctrl+shift+n', 'ctrl+tab', 'alt+f4', 'ctrl+alt+t', 'ctrl+alt+l', 'ctrl+alt+f2', 'ctrl+alt+arrowleft']) expect(isBrowserKeptCombo(combo), combo).toBe(true);
     expect(isBrowserKeptCombo('ctrl+alt+w')).toBe(false);
     for (const keys of Object.values(DESK_EXTRA)) expect(isBrowserKeptCombo(presetToCombo(keys)!), keys.join('+')).toBe(false);
   });

@@ -63,7 +63,7 @@ useDeskLayer({
 });
 ```
 
-A dialog passes extra keys with the `keys` prop. `DeskDialog` already binds `action-save` and `action-form-save` to accept, and `action-cancel` to close.
+A dialog passes extra keys with the `keys` prop. `DeskDialog` already binds `action-save` and `action-save-form` to accept, and `action-cancel` to close.
 
 ```vue
 <DeskDialog v-model:open="open" :keys="{ 'action-delete': clearCurrent }" @accept="apply" />

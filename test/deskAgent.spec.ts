@@ -26,7 +26,7 @@ describe('the commit gate: an AI agent never commits for the user', () => {
 
   it("commit keys are the framework's Save and delete keys and the host's own; a write request is refused unless it only reads", async () => {
     configureDesk({ ...host, automation: { enabled: () => true, commitActions: ['action-post'] } });
-    expect(['action-save', 'action-form-save', 'action-delete', 'action-post', 'action-next'].map(isCommitAction)).toEqual([true, true, true, true, false]);
+    expect(['action-save', 'action-save-form', 'action-delete', 'action-post', 'action-next'].map(isCommitAction)).toEqual([true, true, true, true, false]);
     const reads = (url: string) => url.startsWith('/reports/');
     const answers = await runAsAgent(async () => [agentWriteRefusal('get', '/items'), agentWriteRefusal('post', '/reports/stock', reads), agentWriteRefusal('post', '/items?x=1', reads), agentWriteRefusal('delete', '/items/4', reads)]);
     expect(answers.map((answer) => answer?.error ?? null)).toEqual([null, null, expect.stringContaining('write POST /items'), expect.stringContaining('write DELETE /items/4')]);

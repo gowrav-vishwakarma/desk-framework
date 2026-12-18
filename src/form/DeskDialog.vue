@@ -138,7 +138,7 @@ const layer = provideDeskLayer({
   active: open,
   handlers: {
     'action-save': accept,
-    'action-form-save': accept,
+    'action-save-form': accept,
     'action-cancel': close,
     ...props.keys,
   },

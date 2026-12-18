@@ -83,7 +83,7 @@ Call `waitIdle()` after a navigation or a save. Start with `snapshot({ format: '
 | `act(path, 'set', { key, value })` | One cell of a settings grid. Same lookup and select rules. |
 | `act(grid, 'setCell', { row, col, value })` | Type into an entry-grid cell and commit it. `row` is the index. |
 | `act(grid, 'openCellDialog', { row, col })` | Open the cell's dialog. `rows(grid, { limit, columns })` reads what is on screen. |
-| `act(dialog, 'accept')` / `'cancel'` | OK or Cancel. `press` with `{ id }` runs a named button or page action (`action-form-save`). |
+| `act(dialog, 'accept')` / `'cancel'` | OK or Cancel. `press` with `{ id }` runs a named button or page action (`action-save-form`). |
 | `navigate(target)` | A route the host knows (`payment/add`). |
 | `prefs.read` / `prefs.write` | The desk preference store. |
 

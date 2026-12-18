@@ -296,7 +296,7 @@ useDeskDirty(
 useDeskLayer({
   handlers: {
     'action-save': () => void save(),
-    'action-form-save': () => void save(),
+    'action-save-form': () => void save(),
   },
 });
 

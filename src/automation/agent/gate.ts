@@ -43,7 +43,7 @@ export function agentCommitRefusal(what: string): AgentRefusal | null {
 }
 
 /** Key actions that commit (the Save keys, delete): the framework's, and the host's own (`automation.commitActions`). */
-const FRAMEWORK_COMMIT_ACTIONS = ['action-save', 'action-form-save', 'action-save-close', 'action-delete'];
+const FRAMEWORK_COMMIT_ACTIONS = ['action-save', 'action-save-form', 'action-save-close', 'action-delete'];
 
 export function isCommitAction(actionId: string): boolean {
   return FRAMEWORK_COMMIT_ACTIONS.includes(actionId) || (deskHost().automation?.commitActions ?? []).includes(actionId);

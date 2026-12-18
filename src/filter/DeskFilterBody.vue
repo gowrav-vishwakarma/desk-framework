@@ -78,5 +78,5 @@ function onEscape(event: KeyboardEvent): void {
 /** The button, Ctrl+S and Enter share one run. */
 const applyTask = useDeskTask(apply);
 
-useDeskLayer({ handlers: { 'action-save': () => void applyTask.run(), 'action-form-save': () => void applyTask.run(), 'action-cancel': cancel } });
+useDeskLayer({ handlers: { 'action-save': () => void applyTask.run(), 'action-save-form': () => void applyTask.run(), 'action-cancel': cancel } });
 </script>

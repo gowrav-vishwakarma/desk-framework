@@ -19,7 +19,7 @@ describe('desk open editors', () => {
   it('writes before save or OK, and leaves the editor alone for cancel, close and moves', () => {
     const commit = vi.fn();
     const release = registerOpenEditor(commit);
-    commitEditorsBefore(['action-save', 'action-form-save']);
+    commitEditorsBefore(['action-save', 'action-save-form']);
     expect(commit).toHaveBeenCalledTimes(1);
     commitEditorsBefore(['settlement-config']);
     expect(commit).toHaveBeenCalledTimes(2);

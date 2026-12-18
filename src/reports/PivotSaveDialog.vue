@@ -10,7 +10,7 @@
       <p v-if="message" class="desk-error">{{ message }}</p>
       <div class="desk-footer-bar">
         <DeskButton data-form-save-btn :loading="saving" @click="submit"
-          >{{ deskKeyLabel('action-form-save') }} Save</DeskButton
+          >{{ deskKeyLabel('action-save-form') }} Save</DeskButton
         >
         <button data-desk-field="pivot-save-cancel" type="button" @click="open = false">Cancel</button>
       </div>

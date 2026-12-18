@@ -134,7 +134,9 @@ export function isBareCombo(combo: DeskCombo): boolean {
 
 /**
  * Combos the browser or the system keeps: Chrome never hands them to a page (new window or tab, close, switch tab,
- * quit; Cmd on a Mac reads as Ctrl here), so a key bound to one would never run. Presets and the keys dialog refuse them.
+ * quit; Cmd on a Mac reads as Ctrl here), and the system takes others first (Linux desktops: Ctrl+Alt+T a terminal,
+ * Ctrl+Alt+L the lock screen, Ctrl+Alt+Arrows the workspaces, Ctrl+Alt+F1..F12 the consoles; Ctrl+Alt+Delete). A key
+ * bound to one would never run, so presets and the keys dialog refuse them.
  */
 const BROWSER_KEPT_COMBOS: ReadonlySet<DeskCombo> = new Set([
   'ctrl+n',
@@ -148,6 +150,14 @@ const BROWSER_KEPT_COMBOS: ReadonlySet<DeskCombo> = new Set([
   'ctrl+tab',
   'ctrl+shift+tab',
   'alt+f4',
+  'ctrl+alt+t',
+  'ctrl+alt+l',
+  'ctrl+alt+delete',
+  'ctrl+alt+arrowup',
+  'ctrl+alt+arrowdown',
+  'ctrl+alt+arrowleft',
+  'ctrl+alt+arrowright',
+  ...Array.from({ length: 12 }, (_, index) => `ctrl+alt+f${index + 1}`),
 ]);
 
 export function isBrowserKeptCombo(combo: DeskCombo): boolean {

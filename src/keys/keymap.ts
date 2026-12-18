@@ -10,7 +10,8 @@ export const DESK_EXTRA: DeskBindings = {
   'desk-keys': ['ctrl', 'alt', 'k'],
   // The spotlight (spotlight/DeskSpotlight.vue): search pages, settings and actions from anywhere.
   'desk-spotlight': ['ctrl', 'space'],
-  'desk-theme': ['ctrl', 'alt', 't'],
+  // Not Ctrl+Alt+T: a Linux desktop opens a terminal on it.
+  'desk-theme': ['ctrl', 'shift', 'alt', 't'],
   'grid-cell-dialog': ['ctrl', 'enter'],
   'lookup-star': ['ctrl', 'd'],
   'file-view': ['space'],
