@@ -15,6 +15,12 @@
     </div>
     <div ref="listEl" class="desk-spotlight-list">
       <table class="desk-suggest-table">
+        <colgroup>
+          <col class="desk-spotlight-col-kind" />
+          <col />
+          <col class="desk-spotlight-col-path" />
+          <col class="desk-spotlight-col-key" />
+        </colgroup>
         <tbody>
           <template v-for="group in shown" :key="group.label">
             <tr class="hit head desk-spotlight-group">
@@ -33,9 +39,9 @@
               <td class="desk-spotlight-kind" aria-hidden="true">{{ starred(row.hit.entry.id) ? '★' : KIND_MARK[row.hit.entry.kind] }}</td>
               <td class="desk-spotlight-name">
                 <span v-for="(part, at) in segments(row.hit)" :key="at" :class="{ 'desk-spotlight-mark': part.mark }">{{ part.text }}</span>
-                <span v-if="row.hit.entry.about" class="desk-spotlight-about">{{ row.hit.entry.about }}</span>
+                <span v-if="row.hit.entry.about" class="desk-spotlight-about" :title="row.hit.entry.about">{{ row.hit.entry.about }}</span>
               </td>
-              <td class="desk-spotlight-path">{{ row.hit.entry.path }}</td>
+              <td class="desk-spotlight-path" :title="row.hit.entry.path">{{ row.hit.entry.path }}</td>
               <td class="desk-spotlight-key"><kbd v-if="row.hit.entry.key">{{ row.hit.entry.key }}</kbd></td>
             </tr>
           </template>
@@ -275,6 +281,20 @@ useDeskLayer({ handlers: { 'desk-spotlight': () => (deskSpotlightOpen.value = !d
   min-height: 0;
   overflow: auto;
 }
+.desk-spotlight-list .desk-suggest-table {
+  width: 100%;
+  /* Fixed columns (the colgroup): a long description or path is cut, never widens the list or wraps the row. */
+  table-layout: fixed;
+}
+.desk-spotlight-col-kind {
+  width: 2em;
+}
+.desk-spotlight-col-path {
+  width: 34%;
+}
+.desk-spotlight-col-key {
+  width: 7em;
+}
 .desk-spotlight-list .desk-suggest-table td {
   padding: 4px 8px;
 }
@@ -288,12 +308,16 @@ useDeskLayer({ handlers: { 'desk-spotlight': () => (deskSpotlightOpen.value = !d
   background: var(--desk-suggest-active);
 }
 .desk-spotlight-kind {
-  width: 1.6em;
   color: var(--desk-muted);
   text-align: center;
 }
-.desk-spotlight-name {
-  white-space: normal;
+/* One line each: the name, its description (whole on hover), the menu path. */
+.desk-spotlight-name,
+.desk-spotlight-about,
+.desk-spotlight-path {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .desk-spotlight-mark {
   color: var(--desk-link);
@@ -308,7 +332,6 @@ useDeskLayer({ handlers: { 'desk-spotlight': () => (deskSpotlightOpen.value = !d
   color: var(--desk-muted);
 }
 .desk-spotlight-key {
-  width: 1%;
   text-align: right;
 }
 .desk-spotlight-list .is-refused .desk-spotlight-name {

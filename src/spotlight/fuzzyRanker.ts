@@ -4,7 +4,7 @@ import type { DeskSpotlightEntry, DeskSpotlightHit, DeskSpotlightRanker } from '
  * The spotlight's default ranker: plain fuzzy matching, no library, built for a slow PC. `prepare` lowercases and splits
  * every entry once; `rank` then only compares short words (a few hundred entries: well under a millisecond a key).
  *
- * Each word typed must match a word of the entry: whole, its start, inside it (3+ letters), with one typo (5+ letters),
+ * Each word typed must match a word of the entry: whole (or its plural), its start, inside it (3+ letters), with one typo (5+ letters),
  * or as its letters in order from the first one ("whs" for warehouse). A match counts most in the label, then the
  * keywords, the menu path, the description. A word with a synonym (godown: warehouse) matches either. With too few
  * results, entries missing one of several words follow, lower.
@@ -32,6 +32,8 @@ interface Prepared {
 }
 
 const WEIGHT = { label: 4, keywords: 3, path: 2, about: 1 } as const;
+/** Of two equal matches, a page (where a thing is made) before an action, before a setting (many, and alike). */
+const KIND_LEAD: Partial<Record<DeskSpotlightEntry['kind'], number>> = { page: 0.05, action: 0.03 };
 /** Fewer full matches than this and entries missing one word fill in. */
 const ENOUGH = 5;
 
@@ -73,9 +75,15 @@ function isSubsequence(token: string, word: string): boolean {
   return at === token.length;
 }
 
+/** The same word, or one of them its plural (s / es): "warehouses" is "warehouse". */
+function sameWord(token: string, word: string): boolean {
+  const [short, long] = token.length <= word.length ? [token, word] : [word, token];
+  return long === short || long === `${short}s` || long === `${short}es`;
+}
+
 /** How well one typed word matches one word of an entry, 0 to 1. */
 export function wordScore(token: string, word: string): number {
-  if (word === token) return 1;
+  if (sameWord(token, word)) return 1;
   if (word.startsWith(token)) return 0.9;
   if (token.length >= 3 && word.includes(token)) return 0.6;
   if (token.length >= 5 && withinOneEdit(token, word)) return 0.55;
@@ -179,8 +187,8 @@ export function createFuzzySpotlightRanker(options: DeskSpotlightFuzzyOptions = 
       if (missing > 1 || (missing === 1 && tokens.length < 2)) continue;
       if (allInLabel) score += 2;
       if (tokens[0] && item.label.startsWith(tokens[0])) score += 1;
-      // Of two equal matches the shorter label is the nearer one.
-      score += (options.boost?.(item.entry.id) ?? 0) - item.label.length * 0.01;
+      // Of two equal matches the shorter label is the nearer one; a page leads a setting.
+      score += (options.boost?.(item.entry.id) ?? 0) + (KIND_LEAD[item.entry.kind] ?? 0) - item.label.length * 0.01;
       const hit: DeskSpotlightHit = { entry: item.entry, score, marks: mergeMarks(marks) };
       (missing === 0 ? full : partial).push(hit);
     }

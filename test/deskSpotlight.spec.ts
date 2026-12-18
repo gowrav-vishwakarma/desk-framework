@@ -77,6 +77,10 @@ describe('desk spotlight: the fuzzy ranker', () => {
 
   it('scores words: whole, start, inside, one typo, letters in order', () => {
     expect(wordScore('sales', 'sales')).toBe(1);
+    // A plural is the word itself, both ways; a longer ending is not ("warehouseman" is a start, lower).
+    expect(wordScore('warehouse', 'warehouses')).toBe(1);
+    expect(wordScore('boxes', 'box')).toBe(1);
+    expect(wordScore('warehouse', 'warehouseman')).toBe(0.9);
     expect(wordScore('sal', 'salesman')).toBe(0.9);
     expect(wordScore('man', 'salesman')).toBe(0.6);
     expect(wordScore('ledgre', 'ledger')).toBe(0.55);
@@ -107,6 +111,21 @@ describe('desk spotlight: what it lists', () => {
     expect(groups.map((group) => group.label)).toEqual(['Settings', 'Pages', 'Related']);
     expect(groups[0]!.hits[0]!.entry.id).toBe('s-addon-warehouse');
     expect(groups[2]!.hits.map((hit) => hit.entry.id)).toEqual(['branches']);
+  });
+
+  it('of equal matches lists the page (where a thing is made) before the settings of the same name', () => {
+    // As Ankpal's "godown": the Places tab "Warehouses" against many settings named "Warehouse" (decoys, alike).
+    const items: DeskSpotlightItem[] = [
+      ...['Preferences › Sales', 'Preferences › Purchase', 'Addon Setup'].map((path, at) => ({ group: 'Settings', entry: entry(`s-${at}`, 'Warehouse', { kind: 'setting', path }) })),
+      { group: 'Pages', entry: entry('places-warehouses', 'Warehouses', { path: 'Settings / Company Setup › Places' }) },
+    ];
+    const own = createFuzzySpotlightRanker({ synonyms: { warehouse: ['godown'] } });
+    own.prepare(items.map((item) => item.entry));
+    for (const query of ['warehouse', 'godown']) {
+      const groups = deskSpotlightGroups(query, items, own, { stars: [], recent: [] });
+      expect(groups.map((group) => group.label)).toEqual(['Pages', 'Settings']);
+      expect(groups[1]!.hits).toHaveLength(3);
+    }
   });
 
   it('opens with Ctrl+Space, a desk key free in the presets', () => {
