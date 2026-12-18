@@ -197,6 +197,8 @@ The check runs before the key is claimed, so a page that turns it off keeps the 
 
 ## Tab keys
 
+In a dialog, a button is a field like any other: plain Left and Right on a button (one with `data-desk-field`) make the same move as Ctrl+Left and Ctrl+Right, to the nearest shown, enabled field that way, without wrapping (`focus/dialogButtonKeys.ts`, called by `DeskDialog`). Ctrl+Arrow stays the field move above and Ctrl+Shift+Arrow the tab keys; a plain arrow in a text field still moves its caret, and a widget that uses the arrow (a grid) keeps it.
+
 Ctrl+Shift+Left and Ctrl+Shift+Right (`desk-tab-prev`, `desk-tab-next`) switch tabs on a page that has them. They appear in the Keys dialog like any other action. Only a page that registers a handler for them claims the keys; on every other page they stay native, so text selection by word still works.
 
 The account form registers both handlers and wraps around at either end. After a switch, focus lands on the first field of the new tab, and Ctrl+Arrow then moves between the fields of that tab (only fields that are mounted are seen). Ctrl+Enter still jumps between the top fields and the open tab.

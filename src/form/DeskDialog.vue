@@ -12,6 +12,7 @@
 import { nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
 import { provideDeskLayer } from '../keys/useDeskLayer';
 import { focusPrevDeskField, onDeskCheckboxKey } from '../focus/useDeskFocus';
+import { moveFromDialogButton } from '../focus/dialogButtonKeys';
 import { deskLayers, topDeskLayer, type DeskHandlerInput } from '../keys/layers';
 import { commitOpenEditors } from './openEditors';
 import { useDeskAutomationNode } from '../automation/registry';
@@ -117,6 +118,7 @@ function accept(): void {
 
 function onPanelKeydown(event: KeyboardEvent): void {
   if (event.defaultPrevented) return;
+  if (event.currentTarget instanceof HTMLElement && moveFromDialogButton(event, event.currentTarget)) return;
   if (event.key !== 'Enter' || !event.shiftKey || event.ctrlKey || event.metaKey || event.altKey) return;
   const target = event.target;
   if (!(target instanceof HTMLElement)) return;
