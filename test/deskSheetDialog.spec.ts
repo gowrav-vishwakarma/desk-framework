@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { defineComponent, nextTick, reactive, ref } from 'vue';
 import { flushPromises, mount } from '@vue/test-utils';
+import { createMemoryHistory, createRouter } from 'vue-router';
 import DeskSettingsGrid from '../src/grid/DeskSettingsGrid.vue';
 import DeskSheetDialog from '../src/form/DeskSheetDialog.vue';
 import { sectionRows } from '../src/grid/settings';
@@ -92,6 +93,38 @@ describe('settings sheet marks', () => {
     expect(wrapper.get('[data-setting="who"]').classes()).toContain('marker-lookup');
     expect(wrapper.get('[data-setting="note"]').find('.desk-affix').exists()).toBe(false);
     wrapper.unmount();
+  });
+});
+
+describe('settings sheet link to one setting', () => {
+  // The spotlight opens a settings page at `?setting=<key>`: the cursor lands there, not on the first cell; a grid
+  // that does not show that key keeps its first cell (a page may hold several grids).
+  const rows = sectionRows('s', 'Section', [
+    { key: 'first', label: 'First', editor: 'text' },
+    { key: 'second', label: 'Second', editor: 'text' },
+    { key: 'itemSettings.warehouse', label: 'Warehouse', editor: 'check' },
+  ]);
+  async function at(query: Record<string, string>) {
+    const router = createRouter({ history: createMemoryHistory(), routes: [{ path: '/s', component: { render: () => null } }] });
+    await router.push({ path: '/s', query });
+    return mount(DeskSettingsGrid, { attachTo: document.body, global: { plugins: [router] }, props: { rows, read: () => '' } });
+  }
+
+  it('puts the cursor on the linked setting', async () => {
+    const wrapper = await at({ setting: 'itemSettings.warehouse' });
+    await nextTick();
+    expect(wrapper.get('[data-setting="itemSettings.warehouse"]').classes()).toContain('desk-set-current');
+    expect(wrapper.get('[data-setting="first"]').classes()).not.toContain('desk-set-current');
+    wrapper.unmount();
+  });
+
+  it('starts on the first cell without a link, or with a link to a setting it does not show', async () => {
+    for (const query of [{}, { setting: 'elsewhere' }]) {
+      const wrapper = await at(query);
+      await nextTick();
+      expect(wrapper.get('[data-setting="first"]').classes()).toContain('desk-set-current');
+      wrapper.unmount();
+    }
   });
 });
 
