@@ -258,12 +258,15 @@ in the lookup's look (the suggest table, theme tokens). `openDeskSpotlight()` op
   (Ankpal: Ask Support AI). `search(query, signal)` is for entries found elsewhere, asked after a pause in typing and
   aborted when the query changes: **records** (accounts, products, vouchers by number) come this way later, as their own
   source with a server search; nothing in the overlay changes for them.
-- **Entries** (`DeskSpotlightEntry`): kind, label, `path` (where it sits), `about` (one line on what it does),
+- **Entries** (`DeskSpotlightEntry`): kind, label, `trail` (where inside its page, shown before the label:
+  "Master Setup › Inventory Setup › Manage Batch"), `path` (the menu), `about` (a few words on what it does, not a help
+  text: rows stay one line),
   `keywords` (other words people use), `related` (ids shown beside it), `key`, `refused`, `open()`.
 - **Ranker** (`DeskSpotlightRanker`): the default `createFuzzySpotlightRanker` has no library. `prepare` splits each entry
   once; each word typed must match a word (whole or its plural, its start, inside it, one typo or a swap, its letters in
   order); label counts most, then keywords, path, about; synonyms match both ways; starred and recent entries rank
-  higher; of equal matches a page leads an action, an action a setting;
+  higher; of equal matches a page leads an action, an action a setting; settings (`quietKinds`) come after every other
+  match unless one's name is exactly what was typed or a kind word is typed ("warehouse setting" puts settings first);
   with few results, entries missing one of several words follow. An embeddings ranker can replace or wrap it later:
   same interface, loaded only when on.
 - **Lists** (`deskSpotlightGroups`): nothing typed, the starred entries then the recent ones (`deskPrefs`, per user);
