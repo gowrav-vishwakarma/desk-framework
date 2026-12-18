@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { defineComponent, nextTick, reactive, ref } from 'vue';
 import { flushPromises, mount } from '@vue/test-utils';
-import { createMemoryHistory, createRouter } from 'vue-router';
+import { createMemoryHistory, createRouter, RouterView } from 'vue-router';
+import { deskLeaveAsked, useDeskDirty } from '../src/form/leaveGuard';
 import DeskSettingsGrid from '../src/grid/DeskSettingsGrid.vue';
 import DeskSheetDialog from '../src/form/DeskSheetDialog.vue';
 import { sectionRows } from '../src/grid/settings';
@@ -115,6 +116,32 @@ describe('settings sheet link to one setting', () => {
     await nextTick();
     expect(wrapper.get('[data-setting="itemSettings.warehouse"]').classes()).toContain('desk-set-current');
     expect(wrapper.get('[data-setting="first"]').classes()).not.toContain('desk-set-current');
+    wrapper.unmount();
+  });
+
+  it('follows a later link on its own page (an unsaved page is not asked about), takes it out of the address, and the same link works again', async () => {
+    const Page = defineComponent({
+      components: { DeskSettingsGrid },
+      setup() {
+        useDeskDirty(() => true);
+        return { rows, read: () => '' };
+      },
+      template: '<DeskSettingsGrid :rows="rows" :read="read" />',
+    });
+    const router = createRouter({ history: createMemoryHistory(), routes: [{ path: '/s', component: Page }, { path: '/other', component: { render: () => null } }] });
+    await router.push('/s');
+    const wrapper = mount(RouterView, { attachTo: document.body, global: { plugins: [router] } });
+    await flushPromises();
+    const current = () => wrapper.find('.desk-set-current').attributes('data-setting');
+    expect(current()).toBe('first');
+    for (const key of ['itemSettings.warehouse', 'second', 'itemSettings.warehouse']) {
+      await router.push({ path: '/s', query: { setting: key } });
+      await flushPromises();
+      expect(current()).toBe(key);
+      // A one-time instruction: gone from the address, so the next identical link is a change again.
+      expect(router.currentRoute.value.query).toEqual({});
+    }
+    expect(deskLeaveAsked.value).toBe(false);
     wrapper.unmount();
   });
 

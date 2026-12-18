@@ -314,7 +314,9 @@ export function deskWindowsActive(): boolean {
 
 /**
  * Open `fullPath` as a window: a menu pick. An open window from the same menu address comes back instead
- * (where it was left). With windows off, it is a plain navigation.
+ * (where it was left), except that a link with a query (`?tab=…&setting=…`, the spotlight's) moves a window still on
+ * that page to it; one moved on to another page (list to form) is left as it was. With windows off, it is a plain
+ * navigation.
  */
 export async function openDeskWindow(fullPath: string): Promise<void> {
   if (!router) return;
@@ -332,7 +334,9 @@ export async function openDeskWindow(fullPath: string): Promise<void> {
   const open = deskWindows.value.find((win) => win.origin === origin);
   if (open) {
     toFront(open);
-    await activateDeskWindow(open.id);
+    const relink = Object.keys(resolved.query).length > 0 && pathOf(open.fullPath) === resolved.path && open.fullPath !== resolved.fullPath;
+    if (relink) await go(resolved.fullPath, open.id);
+    else await activateDeskWindow(open.id);
     persist();
     return;
   }
