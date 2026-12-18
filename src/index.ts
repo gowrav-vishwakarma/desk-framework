@@ -192,7 +192,7 @@ export { claimDeskKey, focusLateInitial, focusLayerInitial, isDeskNavKey, onDesk
 export { default as DeskMark } from './form/DeskMark.vue';
 export { default as DeskSheetDialog } from './form/DeskSheetDialog.vue';
 export { default as DeskTabs } from './form/DeskTabs.vue';
-export { TAB_QUERY_KEY, joinTabPath, splitTabPath } from './form/deskTabRoute';
+export { SETTING_QUERY_KEY, TAB_QUERY_KEY, joinTabPath, splitTabPath } from './form/deskTabRoute';
 export { default as DeskFormZone } from './formLayout/DeskFormZone.vue';
 export { default as DeskLayoutDesigner } from './formLayout/designer/DeskLayoutDesigner.vue';
 export { layoutOptionsOnTab, layoutOptionValue, layoutOptionValues, shownLayoutOptions } from './formLayout/options';
@@ -234,6 +234,10 @@ export {
   stepDeskWindow,
 } from './windows/deskWindows';
 export { useDeskFreshness, useDeskWindowPaging } from './windows/useDeskFreshness';
+export type { DeskSpotlightEntry, DeskSpotlightHit, DeskSpotlightKind, DeskSpotlightRanker, DeskSpotlightSource } from './spotlight/types';
+export { createFuzzySpotlightRanker, type DeskSpotlightFuzzyOptions } from './spotlight/fuzzyRanker';
+export { deskSpotlightGroups, deskSpotlightOpen, openDeskSpotlight, type DeskSpotlightGroup, type DeskSpotlightItem } from './spotlight/spotlight';
+export { default as DeskSpotlight } from './spotlight/DeskSpotlight.vue';
 export type { DeskFreshness, DeskWindow, DeskWindowPlace, DeskWindowsConfig } from './windows/deskWindows';
 export { default as DeskToolbarMenu } from './layout/DeskToolbarMenu.vue';
 export { useDeskToolbar } from './layout/toolbar';

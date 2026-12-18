@@ -8,6 +8,8 @@ export type DeskBindingSource = 'preset' | 'custom' | 'desk';
 /** Desk-only actions with their default keys. Presets and user overrides win over these. */
 export const DESK_EXTRA: DeskBindings = {
   'desk-keys': ['ctrl', 'alt', 'k'],
+  // The spotlight (spotlight/DeskSpotlight.vue): search pages, settings and actions from anywhere.
+  'desk-spotlight': ['ctrl', 'space'],
   'desk-theme': ['ctrl', 'alt', 't'],
   'grid-cell-dialog': ['ctrl', 'enter'],
   'lookup-star': ['ctrl', 'd'],

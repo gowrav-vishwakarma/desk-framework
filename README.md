@@ -247,6 +247,38 @@ A host that wants each menu pick in its own window renders `DeskWindowHost` wher
   on, `navigate` is a menu pick too. A test runner sets `window.__DESK_WINDOWS__` (true / false) in an init script; `?deskWindows=1|0` in the address wins over it; else the user's choice. Automation alone cannot tell a test from a person (the in-app AI turns it on too).
 - The user turns windows on or off with `setDeskWindowsOn`, kept in localStorage.
 
+## Spotlight (Ctrl+Space)
+
+`<DeskSpotlight :sources :synonyms />` (in the shell's `overlay` slot): one search box over everything a user can go to,
+in the lookup's look (the suggest table, theme tokens). `openDeskSpotlight()` opens it from a button; the key is
+`desk-spotlight` (Ctrl+Space; macOS and some Linux input methods take Ctrl+Space first: the user rebinds it).
+
+- **Sources** (`spotlight/types.ts`, `DeskSpotlightSource`): the host's. `entries()` is read at each opening (pages from
+  the menu as the user sees it, with its refusal marks; settings; actions); `tail(query)` adds a last row for any query
+  (Ankpal: Ask Support AI). `search(query, signal)` is for entries found elsewhere, asked after a pause in typing and
+  aborted when the query changes: **records** (accounts, products, vouchers by number) come this way later, as their own
+  source with a server search; nothing in the overlay changes for them.
+- **Entries** (`DeskSpotlightEntry`): kind, label, `trail` (where inside its page, shown before the label:
+  "Master Setup › Inventory Setup › Manage Batch"), `path` (the menu), `about` (a few words on what it does, not a help
+  text: rows stay one line),
+  `keywords` (other words people use), `related` (ids shown beside it), `key`, `refused`, `open()`.
+- **Ranker** (`DeskSpotlightRanker`): the default `createFuzzySpotlightRanker` has no library. `prepare` splits each entry
+  once; each word typed must match a word (whole or its plural, its start, inside it, one typo or a swap, its letters in
+  order); label counts most, then keywords, path, about; synonyms match both ways; starred and recent entries rank
+  higher; of equal matches a page leads an action, an action a setting; settings (`quietKinds`) come after every other
+  match unless one's name is exactly what was typed or a kind word is typed ("warehouse setting" puts settings first);
+  with few results, entries missing one of several words follow. An embeddings ranker can replace or wrap it later:
+  same interface, loaded only when on.
+- **Lists** (`deskSpotlightGroups`): nothing typed, the starred entries then the recent ones (`deskPrefs`, per user);
+  typed, the hits grouped by source (the best group first), then the related entries of the top hits, then the tails.
+- **Keys inside**: Up/Down move, Enter opens (then remembered as recent), Tab the next group, Ctrl+D star, Esc closes.
+- **A link to one setting**: `?setting=<key>` (with `?tab=` for the tab) puts the `DeskSettingsGrid` cursor on that
+  setting, so a settings entry lands exactly there. It is a one-time instruction: the grid takes it out of the address
+  after landing (the same link works again; a reload does not jump back), it never asks about unsaved changes (as
+  `?tab=`), and only the grid's own page reads it. With windows on, a link with a query moves the open window still on
+  that page to it (a window moved on to a form is left alone), and `DeskTabs` follows a later `?tab=` on its page,
+  nested strips too.
+
 ## Shell tint: which part of the app this is
 
 `<DeskShell tint="partner">` marks the shell (`data-desk-tint`) so a user always knows which part of the app they are

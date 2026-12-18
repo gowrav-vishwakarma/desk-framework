@@ -74,6 +74,27 @@ describe('desk windows', () => {
     stop();
   });
 
+  it('a link with a query moves the open window still on that page to it; one on another page stays put', async () => {
+    const { router, stop } = await start();
+    await openDeskWindow('/c1/settings?tab=general');
+    await openDeskWindow('/c1/items');
+    // The spotlight's setting link: the settings window, still on its page, goes to the asked tab and setting.
+    await openDeskWindow('/c1/settings?tab=inventory&setting=itemSettings.manageBatch');
+    expect(router.currentRoute.value.fullPath).toBe('/c1/settings?tab=inventory&setting=itemSettings.manageBatch');
+    expect(titles()).toEqual(['settings', 'items']);
+    // A menu pick without a query brings it back where it was left (the link's address).
+    await openDeskWindow('/c1/items');
+    await openDeskWindow('/c1/settings');
+    expect(router.currentRoute.value.fullPath).toBe('/c1/settings?tab=inventory&setting=itemSettings.manageBatch');
+    // The items window moved on to a form: a query link to the list does not throw the form away.
+    await openDeskWindow('/c1/items');
+    await router.push('/c1/items/5/edit');
+    await openDeskWindow('/c1/items?status=active');
+    expect(router.currentRoute.value.fullPath).toBe('/c1/items/5/edit');
+    expect(deskWindows.value).toHaveLength(2);
+    stop();
+  });
+
   it('minimizes to the last used window, and to the desktop when none is left up', async () => {
     const { router, stop } = await start();
     await openDeskWindow('/c1/accounts');

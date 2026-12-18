@@ -153,6 +153,8 @@
 
 <script setup lang="ts">
 import { computed, inject, nextTick, onMounted, onUnmounted, ref, watch, watchEffect } from 'vue';
+import { routeLocationKey, routerKey } from 'vue-router';
+import { SETTING_QUERY_KEY } from '../form/deskTabRoute';
 import DeskCurrencyInput from '../currency/DeskCurrencyInput.vue';
 import { registerOpenEditor } from '../form/openEditors';
 import { deskHost } from '../host';
@@ -797,7 +799,9 @@ useDeskLayer({
     {
       id: gridId,
       focus: () => {
-        moveTo(cells.value[0] ?? null);
+        // A link to one setting keeps the cursor there when the page's first focus arrives.
+        if (!linkHeld) moveTo(cells.value[0] ?? null);
+        linkHeld = false;
         scroller.value?.focus();
         return true;
       },
@@ -829,7 +833,7 @@ watch(
 );
 
 onMounted(() => {
-  moveTo(cells.value[0] ?? null);
+  if (!linked) moveTo(cells.value[0] ?? null);
   void fillEmptyCurrency();
 });
 
@@ -843,19 +847,49 @@ async function fillEmptyCurrency(): Promise<void> {
   }
 }
 
+/** The cursor on the setting `key`, in view, with focus; false when it is not shown here. */
+function landOn(key: string): boolean {
+  const cell = cells.value.find((item) => item.key === key);
+  if (!cell || !scroller.value) return false;
+  moveTo(cell);
+  scroller.value.focus();
+  scroller.value.querySelector<HTMLElement>(`[data-setting="${CSS.escape(key)}"]`)?.scrollIntoView({ block: 'nearest' });
+  return true;
+}
+
+// A link to one setting (`?setting=<key>`, from the spotlight): the grid that shows it puts the cursor there as soon as
+// the setting shows (rows come after the values load), then takes the key out of the address: it is a one-time
+// instruction, so the same link works again and a reload does not jump back. Only its own page's address counts (a kept
+// window's grid stays mounted while another page is on screen).
+const route = inject(routeLocationKey, null);
+const router = inject(routerKey, null);
+const ownPath = route?.path;
+let linked = false;
+let linkHeld = false;
+let landedOn: string | null = null;
+watchEffect(() => {
+  const wanted = route?.query[SETTING_QUERY_KEY];
+  if (typeof wanted !== 'string') {
+    landedOn = null;
+    return;
+  }
+  if (route?.path !== ownPath || wanted === landedOn || !cells.value.some((cell) => cell.key === wanted)) return;
+  landedOn = wanted;
+  linked = true;
+  linkHeld = true;
+  void nextTick(() => {
+    landOn(wanted);
+    if (!router || !route || route.query[SETTING_QUERY_KEY] !== wanted) return;
+    const query = { ...route.query };
+    delete query[SETTING_QUERY_KEY];
+    void router.replace({ query });
+  });
+});
+
 // Each visible key is a field, so an issue for it shows on the cell; a server issue on it puts the cursor there.
 watchEffect((onCleanup) => {
   if (!formIssues) return;
-  const stops = [...settings.value.keys()].map((key) =>
-    formIssues.mount(key, () => {
-      const cell = cells.value.find((item) => item.key === key);
-      if (!cell || !scroller.value) return false;
-      moveTo(cell);
-      scroller.value.focus();
-      scroller.value.querySelector<HTMLElement>(`[data-setting="${CSS.escape(key)}"]`)?.scrollIntoView({ block: 'nearest' });
-      return true;
-    }),
-  );
+  const stops = [...settings.value.keys()].map((key) => formIssues.mount(key, () => landOn(key)));
   onCleanup(() => {
     for (const stop of stops) stop();
   });

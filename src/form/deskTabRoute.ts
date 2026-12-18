@@ -1,4 +1,6 @@
 export const TAB_QUERY_KEY = 'tab';
+/** `?setting=<key>`: the settings grid showing that setting puts its cursor there (`DeskSettingsGrid`, the spotlight's links). */
+export const SETTING_QUERY_KEY = 'setting';
 
 /** One segment from `?tab=outer/inner`. Empty or missing becomes `[]`. */
 export function splitTabPath(raw: unknown): string[] {

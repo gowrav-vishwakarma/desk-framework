@@ -410,6 +410,35 @@ function leave(): void {
 
 onMounted(() => attach(0));
 onActivated(() => attach(0));
+
+/** The page this strip is on: a kept window's page stays mounted while others are on screen, and their `?tab=` is not
+ * its. No router (a strip in a designer or a test): nothing to follow. */
+const ownPath = (route as typeof route | undefined)?.path;
+let attached = false;
+onMounted(() => (attached = true));
+onActivated(() => (attached = true));
+onDeactivated(() => (attached = false));
+// A link to another tab of the page on screen (the spotlight's `?tab=…&setting=…`): the strip follows it, as it does on
+// mount. Its own URL writes match the chain and change nothing; a dirty tab still asks first (the page's own pick).
+watch(
+  () => (ownPath === undefined ? undefined : route.query[TAB_QUERY_KEY]),
+  (raw) => {
+    if (!attached || ownPath === undefined || route.path !== ownPath || !urlSyncEnabled() || rootOf(group) !== group) return;
+    const segments = splitTabPath(raw);
+    if (!segments.length || joinTabPath(segments) === joinTabPath(chainIds(group))) return;
+    // Down the open chain to the first strip on another tab; the strips under the one it picks mount and read the rest.
+    let at: TabGroup | null = group;
+    let depth = 0;
+    while (at && segments[depth] && at.value() === segments[depth]) {
+      at = at.child;
+      depth += 1;
+    }
+    const id = segments[depth];
+    if (!at || !id || !at.openTabs().some((tab) => tab.id === id)) return;
+    group.restore = depth < segments.length - 1 ? [...segments] : null;
+    at.select(id);
+  },
+);
 onDeactivated(leave);
 onUnmounted(leave);
 

@@ -2,10 +2,22 @@ import { defineComponent, nextTick, ref } from 'vue';
 import { flushPromises, mount } from '@vue/test-utils';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
-vi.mock('vue-router', () => ({
-  useRoute: () => ({ path: '/', fullPath: '/', params: {}, query: {}, meta: {} }),
-  useRouter: () => ({ replace: () => Promise.resolve(), push: () => Promise.resolve() }),
-}));
+// One reactive route for every strip: a test moves its query (a link) and the strips' own writes land in it.
+const testRoute = vi.hoisted(() => ({ value: null as null | { path: string; fullPath: string; params: object; query: Record<string, unknown>; meta: object } }));
+vi.mock('vue-router', async () => {
+  const { reactive } = await import('vue');
+  testRoute.value = reactive({ path: '/', fullPath: '/', params: {}, query: {}, meta: {} });
+  return {
+    useRoute: () => testRoute.value,
+    useRouter: () => ({
+      replace: (to: { query?: Record<string, unknown> }) => {
+        if (to.query) testRoute.value!.query = to.query;
+        return Promise.resolve();
+      },
+      push: () => Promise.resolve(),
+    }),
+  };
+});
 import DeskDialog from '../src/form/DeskDialog.vue';
 import DeskTabs from '../src/form/DeskTabs.vue';
 import DeskForm from '../src/form/DeskForm.vue';
@@ -109,6 +121,45 @@ describe('nested desk tabs', () => {
     await settle();
     expect(outer.value).toBe('2');
     expect(right.value).toBe('b');
+    host.unmount();
+  });
+
+  it('follows a later ?tab= link on its own page down the nested strips, and not one on another page', async () => {
+    const outer = ref('1');
+    const left = ref('a');
+    const right = ref('a');
+    const Page = defineComponent({
+      components: { DeskPageLayer, DeskTabs },
+      setup() {
+        return { outer, left, right, OUTER, INNER };
+      },
+      template: `
+        <DeskPageLayer>
+          <DeskTabs :model-value="outer" :tabs="OUTER" @update:model-value="outer = $event">
+            <DeskTabs v-if="outer === '1'" :model-value="left" :tabs="INNER" @update:model-value="left = $event" />
+            <DeskTabs v-else :model-value="right" :tabs="INNER" @update:model-value="right = $event" />
+          </DeskTabs>
+        </DeskPageLayer>
+      `,
+    });
+    const host = mount(Page, { attachTo: document.body });
+    await settle();
+    const route = testRoute.value!;
+    // A link to the other outer tab and its inner B (the spotlight's `?tab=2/b`): both strips move.
+    route.query = { tab: '2/b' };
+    await settle();
+    expect([outer.value, right.value]).toEqual(['2', 'b']);
+    // Same outer tab, another inner one: only the inner strip moves.
+    route.query = { tab: '2/a' };
+    await settle();
+    expect([outer.value, right.value]).toEqual(['2', 'a']);
+    // Another page on screen (a kept window's strips stay mounted): its ?tab is not theirs.
+    route.path = '/other';
+    route.query = { tab: '1' };
+    await settle();
+    expect(outer.value).toBe('2');
+    route.path = '/';
+    route.query = {};
     host.unmount();
   });
 
