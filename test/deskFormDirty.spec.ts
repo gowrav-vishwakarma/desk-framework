@@ -63,6 +63,49 @@ describe('desk form dirty tracker', () => {
   });
 });
 
+describe('parts saved by the form\'s own Save (withForm)', () => {
+  it('asks every dirty withForm part before the save, saves them in turn after it, stops at the first refusal', async () => {
+    const form = record();
+    const changes = useDeskFormDirty(() => form, { ignore: ['ready'] });
+    changes.arm();
+    const saved: string[] = [];
+    let aLines = 1;
+    let bReady = false;
+    const part = (name: string, lines: () => number, ready: () => boolean, ok: boolean) => ({
+      dirty: () => lines() > 0,
+      ready,
+      save: async () => {
+        saved.push(name);
+        return ok;
+      },
+      withForm: true,
+      guard: 'page' as const,
+      node: () => null,
+    });
+    changes.addPart(part('a', () => aLines, () => true, true));
+    changes.addPart(part('b', () => 1, () => bReady, false));
+    // A part that saves on its own (no withForm) is neither asked nor saved by the form's Save.
+    changes.addPart({ dirty: () => true, ready: () => false, save: async () => (saved.push('own'), true), guard: 'page', node: () => null });
+    // A withForm part that is clean is not asked either.
+    changes.addPart(part('clean', () => 0, () => false, true));
+
+    expect(changes.partsDirty.value).toBe(true);
+    expect(changes.readyToSave()).toBe(false);
+    bReady = true;
+    expect(changes.readyToSave()).toBe(true);
+    expect(await changes.saveWithForm()).toBe(false);
+    expect(saved).toEqual(['a', 'b']);
+
+    // Only clean withForm parts left: nothing to do, and the save is a success.
+    aLines = 0;
+    const onlyClean = useDeskFormDirty(() => record());
+    onlyClean.addPart(part('clean', () => 0, () => false, true));
+    expect(onlyClean.partsDirty.value).toBe(false);
+    expect(onlyClean.readyToSave()).toBe(true);
+    expect(await onlyClean.saveWithForm()).toBe(true);
+  });
+});
+
 describe('DeskForm arms its tracker on a tool\'s act', () => {
   it('a change before any input is the baseline; after a desk-act from inside the form, a change is an edit', async () => {
     const { mount } = await import('@vue/test-utils');

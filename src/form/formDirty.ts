@@ -18,6 +18,16 @@ export interface DeskFormPart {
    * that would unmount it asks first.
    */
   guard?: 'page' | 'swap';
+  /**
+   * The form's own Save saves this part too, after the record (`readyToSave` before it, `saveWithForm` after it), so
+   * the person never needs a second Save. Without it the part saves on its own and is offered only when leaving.
+   */
+  withForm?: boolean;
+  /**
+   * Before the form saves anything: false stops the whole save (the part says why, on screen). Only asked of a
+   * `withForm` part that is dirty.
+   */
+  ready?: () => boolean;
 }
 
 interface RegisteredPart extends DeskFormPart {
@@ -48,6 +58,15 @@ export interface DeskFormDirty {
   addPart(part: RegisteredPart): () => void;
   /** Used by DeskForm: one save for the page leave question when only parts that can save are dirty. */
   pendingSave(): (() => Promise<boolean>) | null;
+  /** Before the form's Save sends the record: every dirty `withForm` part is ready (each says why it is not). */
+  readyToSave(): boolean;
+  /**
+   * After the form's Save sent the record: saves each dirty `withForm` part in turn, stopping at the first that does
+   * not go through (false). True when all went through, or none was dirty.
+   */
+  saveWithForm(): Promise<boolean>;
+  /** A dirty `withForm` part: the form's Save has work even when the record itself is unchanged. */
+  readonly partsDirty: ComputedRef<boolean>;
   /** Used by DeskTabs: `true` when nothing would be lost, else the answer to the question it asks. */
   beforeSwap(pane: Element | null): true | Promise<boolean>;
 }
@@ -104,6 +123,8 @@ export function useDeskFormDirty<T extends object>(source: () => T, options: Des
   });
 
   const dirty = computed(() => changed.value.length > 0 || parts.some((part) => part.dirty()));
+  const withForm = () => parts.filter((part) => part.withForm === true && part.dirty());
+  const partsDirty = computed(() => withForm().length > 0);
 
   function rebase(...keys: string[]): void {
     const now = current.value;
@@ -165,6 +186,17 @@ export function useDeskFormDirty<T extends object>(source: () => T, options: Des
       if (changed.value.length > 0) return null;
       return saveAll(parts.filter((part) => part.dirty()));
     },
+    readyToSave() {
+      // Every part asked (not stopping at the first), so each shows its own reason.
+      return withForm()
+        .map((part) => part.ready?.() ?? true)
+        .every(Boolean);
+    },
+    async saveWithForm() {
+      for (const part of withForm()) if (part.save && !(await part.save())) return false;
+      return true;
+    },
+    partsDirty,
     beforeSwap(pane) {
       const lost = parts.filter((part) => part.guard === 'swap' && part.dirty() && (!pane || !part.node() || pane.contains(part.node())));
       if (lost.length === 0) return true;
@@ -176,7 +208,8 @@ export function useDeskFormDirty<T extends object>(source: () => T, options: Des
 
 /**
  * Registers a sub-form with the DeskForm around it. Call it in the part's setup. The form's leave
- * check then counts the part, and a `swap` part is asked about before a tab switch drops it.
+ * check then counts the part, and a `swap` part is asked about before a tab switch drops it. A `withForm` part is
+ * saved by the form's own Save: the page calls `readyToSave()` before sending its record and `saveWithForm()` after.
  */
 export function useDeskFormPart(part: DeskFormPart): void {
   const form = inject(DESK_FORM_DIRTY, null);
