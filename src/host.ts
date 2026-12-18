@@ -15,12 +15,18 @@ export interface DeskPresetChoice {
  * What a host app gives the framework. The framework does not import the product.
  * Call `configureDesk` once, before `loadDeskKeymap` and before any lookup opens.
  */
+/** A preset fetched when chosen (a dynamic `import()` of its JSON), so the browser loads only the one in use. */
+export type DeskPresetLoader = () => Promise<DeskBindings | { default: DeskBindings }>;
+
 export interface DeskHost {
-  presets: Record<string, DeskBindings>;
+  /** Key presets by id: the bindings, or a loader that fetches them when the preset is chosen. */
+  presets: Record<string, DeskBindings | DeskPresetLoader>;
   presetLabels: DeskPresetChoice[];
   defaultPreset: string;
   /** Human name for an action id, used in the keys dialog. */
   label: (actionId: string) => string;
+  /** A short note on a key in the keys dialog, such as "Not built yet" for a menu page still to come; '' for none. */
+  keyNote?: (actionId: string) => string;
   /** Preset to use when this user has none stored, such as a choice an older app saved. */
   initialPreset?: () => string | null;
   /**

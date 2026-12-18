@@ -132,6 +132,28 @@ export function isBareCombo(combo: DeskCombo): boolean {
   return !/^f\d{1,2}$/.test(key);
 }
 
+/**
+ * Combos the browser or the system keeps: Chrome never hands them to a page (new window or tab, close, switch tab,
+ * quit; Cmd on a Mac reads as Ctrl here), so a key bound to one would never run. Presets and the keys dialog refuse them.
+ */
+const BROWSER_KEPT_COMBOS: ReadonlySet<DeskCombo> = new Set([
+  'ctrl+n',
+  'ctrl+shift+n',
+  'ctrl+t',
+  'ctrl+shift+t',
+  'ctrl+w',
+  'ctrl+shift+w',
+  'ctrl+q',
+  'ctrl+shift+q',
+  'ctrl+tab',
+  'ctrl+shift+tab',
+  'alt+f4',
+]);
+
+export function isBrowserKeptCombo(combo: DeskCombo): boolean {
+  return BROWSER_KEPT_COMBOS.has(combo);
+}
+
 /** Clipboard and undo stay native while typing, even when a preset binds them. */
 const NATIVE_TEXT_COMBOS = new Set(['ctrl+c', 'ctrl+v', 'ctrl+x', 'ctrl+z', 'ctrl+y', 'meta+c', 'meta+v', 'meta+x', 'meta+z']);
 /** Browser reload is not taken, unless a part of the desk releases it for a while (`releaseReservedDeskCombo`). */

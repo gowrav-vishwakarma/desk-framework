@@ -148,8 +148,9 @@ Call `configureDesk` once, before `loadDeskKeymap` and before a lookup opens. An
 
 ```ts
 configureDesk({
-  presets, // action id -> key list
+  presets, // id -> action id -> key list, or a loader (() => import('./tally.json')): only the preset in use is fetched
   presetLabels, // { id, label } shown in the keys dialog
+  keyNote: (actionId) => '', // optional short note per key in the keys dialog ("Not built yet")
   defaultPreset,
   label: (actionId) => 'Human name',
   initialPreset: () => null, // used only when this user has no stored preset
@@ -167,6 +168,25 @@ configureDesk({
 registerDeskTheme({ id, label, swatches }); // optional extra theme, CSS under :root[data-desk-theme='<id>']
 setDeskDefaultTheme(id); // optional: the theme of users who never chose one (Light otherwise); a saved choice always wins
 ```
+
+### Keys
+
+Every key is an action id with a key list; the preset gives them, the user changes any of them in the keys dialog
+(Ctrl+Alt+K), framework keys included (Ctrl+Arrow moves, Ctrl+Enter jump, window keys). A key acts at one level
+(`keys/keymap.ts` `keyLevel`), in the order a press reaches them:
+
+- **In a field** (`DESK_FIELD_KEYS`): the focused field, grid or lookup (line dialog, star in cache, column filter,
+  field help, file keys). A lookup with an editor also answers the page's New and Edit keys on its own row.
+- **On the page**: the page or dialog on top (`action-…` and the page's own ids).
+- **Everywhere**: the shell (`nav-…` menu pages, `quick-…` entries, `desk-…` windows, moves, search).
+
+Two keys may share a combo only when a field key is one of them (inside its field it acts, the other works everywhere
+else), or both are field keys that never hold focus together (`DESK_SHARED_FIELD_KEYS`). A page key and an everywhere key
+may not: on that page the everywhere key would never run. Combos the browser keeps (`isBrowserKeptCombo`: Ctrl+W, T, N,
+Q, Tab, with Shift too; Alt+F4) never reach a page and are refused. The keys dialog applies the same rules
+(`deskKeyChange`): a kept combo is refused, a clashing one moves only after the user agrees. Hosts guard their presets
+with `comboConflicts` and `isBrowserKeptCombo` in a unit test. The jump outline while holding the key shows only for a
+Ctrl (Cmd) jump key: a held Alt is the menu's tap.
 
 ### Numbers and currencies
 

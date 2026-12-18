@@ -64,15 +64,52 @@ export function bindingSource(id: string, overrides: DeskBindings, host: DeskBin
   return 'preset';
 }
 
-/** Navigation runs from the shell; everything else runs on a page or dialog. */
-export function scopeClass(id: string): 'global' | 'page' {
+/**
+ * Where a key acts, in the order a key press reaches them:
+ * - `field`: the focused field, grid or lookup handles it first (a lookup's own keys, a grid's line dialog);
+ * - `page`: the page or dialog on top (Save, New, Edit; a lookup with an editor runs New and Edit on its own row);
+ * - `global`: the shell, from anywhere (menu pages, quick entries, windows, search).
+ */
+export type DeskKeyLevel = 'field' | 'page' | 'global';
+
+/** The framework's field keys: they act only inside their field, grid or lookup. */
+export const DESK_FIELD_KEYS: ReadonlySet<string> = new Set([
+  'grid-cell-dialog',
+  'lookup-star',
+  'file-view',
+  'grid-filter-open',
+  'field-help',
+  'file-remove',
+  'file-move-back',
+  'file-move-on',
+]);
+
+/**
+ * Field keys that share a combo by design: they act in places that never hold focus together (the column filter on a
+ * grid, the help of a field), so one press never reaches both.
+ */
+export const DESK_SHARED_FIELD_KEYS: readonly (readonly string[])[] = [['grid-filter-open', 'field-help']];
+
+export function keyLevel(id: string): DeskKeyLevel {
+  if (DESK_FIELD_KEYS.has(id)) return 'field';
   return id.startsWith('nav-') || id.startsWith('quick-') || id.startsWith('desk-') ? 'global' : 'page';
 }
 
-/** Other actions in the same scope class that already use this combo. */
+/**
+ * Whether two keys may share a combo. A field key may share with a page or global key: inside its field it acts, and
+ * the other key works everywhere else. A page key and a global key may not: on that page the global key would never
+ * be reached. Two keys of one level may not, except field keys that never hold focus together.
+ */
+export function keysMayShare(a: string, b: string): boolean {
+  const levelA = keyLevel(a);
+  const levelB = keyLevel(b);
+  if (levelA !== levelB) return levelA === 'field' || levelB === 'field';
+  return levelA === 'field' && DESK_SHARED_FIELD_KEYS.some((group) => group.includes(a) && group.includes(b));
+}
+
+/** Other keys bound to this combo that may not share it with `actionId`. */
 export function comboConflicts(bindings: DeskBindings, actionId: string, combo: DeskCombo): string[] {
-  const scope = scopeClass(actionId);
   return Object.entries(bindings)
-    .filter(([id, keys]) => id !== actionId && scopeClass(id) === scope && presetToCombo(keys) === combo)
+    .filter(([id, keys]) => id !== actionId && presetToCombo(keys) === combo && !keysMayShare(id, actionId))
     .map(([id]) => id);
 }

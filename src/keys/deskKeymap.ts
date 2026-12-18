@@ -1,7 +1,8 @@
 import { ref } from 'vue';
 import { deskHost } from '../host';
-import { formatCombo, presetToCombo, type DeskCombo } from './combo';
-import { bindingSource, comboConflicts, indexBindings, mergeBindings, type DeskBindingSource, type DeskBindings } from './keymap';
+import { comboToPreset, formatCombo, isBrowserKeptCombo, presetToCombo, type DeskCombo } from './combo';
+import type { DeskPresetLoader } from '../host';
+import { bindingSource, comboConflicts, indexBindings, keyLevel, mergeBindings, type DeskBindingSource, type DeskBindings, type DeskKeyLevel } from './keymap';
 
 /** Bumped on every keymap change so labels re-render. Nothing reads it per keystroke. */
 export const deskKeymapRevision = ref(0);
@@ -9,6 +10,8 @@ export const deskKeymapRevision = ref(0);
 let storageKey = '';
 let preset = '';
 let overrides: DeskBindings = {};
+/** Presets fetched so far (a loader runs once). */
+const loaded = new Map<string, DeskBindings>();
 let bindings: DeskBindings = mergeBindings({}, {}, deskHost().extraBindings);
 let index = indexBindings(bindings);
 
@@ -21,8 +24,20 @@ interface StoredKeymap {
 /** Outlining the jump target while its modifier is held. On unless the user turned it off. */
 let jumpPreview = true;
 
+/** The preset's bindings, fetched once when the host gives a loader. */
+async function presetBindings(id: string): Promise<DeskBindings> {
+  const known = loaded.get(id);
+  if (known) return known;
+  const source = deskHost().presets[id];
+  if (!source) return {};
+  const value = typeof source === 'function' ? await (source as DeskPresetLoader)() : source;
+  const bindingsOf = ('default' in value && typeof value.default === 'object' ? value.default : value) as DeskBindings;
+  loaded.set(id, bindingsOf);
+  return bindingsOf;
+}
+
 function rebuild(): void {
-  bindings = mergeBindings(deskHost().presets[preset] ?? {}, overrides, deskHost().extraBindings);
+  bindings = mergeBindings(loaded.get(preset) ?? {}, overrides, deskHost().extraBindings);
   index = indexBindings(bindings);
   deskKeymapRevision.value += 1;
 }
@@ -52,9 +67,10 @@ function write(): void {
 
 /**
  * Load this user's preset and custom bindings. Called once when the desk shell mounts.
- * Call `configureDesk` first. The host may supply a starting preset when none is stored.
+ * Call `configureDesk` first. The host may supply a starting preset when none is stored. Framework and custom keys
+ * work at once; the preset's keys join when its file has arrived (resolves then).
  */
-export function loadDeskKeymap(userId: string | number | null | undefined): void {
+export async function loadDeskKeymap(userId: string | number | null | undefined): Promise<void> {
   storageKey = userId === null || userId === undefined || userId === '' ? '' : `desk.keys.${String(userId)}`;
   const stored = readStored();
   const seeded = deskHost().initialPreset?.() ?? null;
@@ -64,6 +80,9 @@ export function loadDeskKeymap(userId: string | number | null | undefined): void
   overrides = parseBindings(stored.bindings);
   jumpPreview = stored.jumpPreview !== false;
   rebuild();
+  const wantedPreset = preset;
+  await presetBindings(wantedPreset);
+  if (preset === wantedPreset) rebuild();
 }
 
 /** Whether holding the jump key outlines where it will land. */
@@ -83,8 +102,9 @@ export function deskPresetId(): string {
   return preset;
 }
 
-export function setDeskPreset(id: string): void {
+export async function setDeskPreset(id: string): Promise<void> {
   if (!deskHost().presets[id]) return;
+  await presetBindings(id);
   preset = id;
   write();
   rebuild();
@@ -111,6 +131,13 @@ export function setDeskBinding(actionId: string, keys: string[]): void {
   rebuild();
 }
 
+/** Several keys at once, one save and one rebuild (a key moved: the new action takes it, the old ones lose it). */
+export function setDeskBindings(changes: DeskBindings): void {
+  overrides = { ...overrides, ...changes };
+  write();
+  rebuild();
+}
+
 export function resetDeskBindings(): void {
   overrides = {};
   write();
@@ -121,22 +148,42 @@ export function deskConflicts(actionId: string, combo: DeskCombo): string[] {
   return comboConflicts(bindings, actionId, combo);
 }
 
+/**
+ * What giving `combo` to an action would do: refused when the browser keeps it (it never reaches the page), else the
+ * keys it would take the combo from (they may not share it: `keysMayShare`), none when it is free.
+ */
+export type DeskKeyChange = { refused: 'browser' } | { refused: null; takesFrom: string[] };
+
+export function deskKeyChange(actionId: string, combo: DeskCombo): DeskKeyChange {
+  if (isBrowserKeptCombo(combo)) return { refused: 'browser' };
+  return { refused: null, takesFrom: comboConflicts(bindings, actionId, combo) };
+}
+
+/** Give the combo to the action; the keys it takes it from are left without one. */
+export function applyDeskKeyChange(actionId: string, combo: DeskCombo, takesFrom: readonly string[]): void {
+  setDeskBindings({ [actionId]: comboToPreset(combo), ...Object.fromEntries(takesFrom.map((id) => [id, []])) });
+}
+
 export interface DeskBindingRow extends Record<string, unknown> {
   id: string;
   action: string;
   keys: string;
+  level: DeskKeyLevel;
   source: DeskBindingSource;
+  note: string;
 }
 
 export function deskBindingRows(): DeskBindingRow[] {
   void deskKeymapRevision.value;
-  const label = deskHost().label;
+  const { label, keyNote, extraBindings } = deskHost();
   return Object.keys(bindings)
     .map((id) => ({
       id,
       action: label(id),
       keys: formatCombo(deskComboFor(id)),
-      source: bindingSource(id, overrides, deskHost().extraBindings),
+      level: keyLevel(id),
+      source: bindingSource(id, overrides, extraBindings),
+      note: keyNote?.(id) ?? '',
     }))
     .sort((a, b) => a.action.localeCompare(b.action));
 }

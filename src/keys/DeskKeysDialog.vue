@@ -1,5 +1,5 @@
 <template>
-  <DeskDialog v-model:open="open" initial-focus="keys-grid" :keys="dialogKeys">
+  <DeskDialog v-model:open="open" panel-class="is-wide" initial-focus="keys-grid" :keys="dialogKeys">
     <h3>Keyboard shortcuts</h3>
     <DeskField v-model="presetValue" field-id="keys-preset" label="Preset" kind="select" :options="presetOptions" />
     <DeskField v-model="previewValue" field-id="keys-preview" label="Jump preview" kind="select" :options="YES_NO" />
@@ -11,7 +11,7 @@
       show-filter
       :columns="columns"
       hint="Enter changes keys · Del clears · type to search"
-      style="height: 320px"
+      class="keys-grid"
       @open="startCapture"
       @filter="onFilter"
     />
@@ -43,10 +43,13 @@ import DeskField from '../form/DeskField.vue';
 import { YES_NO } from '../form/yesNo';
 import DeskGrid from '../grid/DeskGrid.vue';
 import type { DeskColumn, DeskGridApi, DeskGridRow } from '../grid/types';
-import { comboToPreset, formatCombo, keyInputOf, toCombo } from './combo';
+import { askDeskConfirm } from '../form/confirm';
+import { formatCombo, keyInputOf, toCombo } from './combo';
+import { jumpModifier } from '../focus/jump';
 import {
+  applyDeskKeyChange,
   deskBindingRows,
-  deskConflicts,
+  deskKeyChange,
   deskJumpPreview,
   deskPresetId,
   resetDeskBindings,
@@ -69,7 +72,7 @@ const presetOptions = computed(() =>
 const presetValue = computed<string | number | null>({
   get: () => deskPresetId(),
   set: (value) => {
-    if (typeof value === 'string') setDeskPreset(value);
+    if (typeof value === 'string') void setDeskPreset(value);
   },
 });
 const previewValue = computed<string | number | null>({
@@ -78,10 +81,13 @@ const previewValue = computed<string | number | null>({
 });
 
 const SOURCE_LABELS = { preset: 'Preset', custom: 'Custom', desk: 'Desk' } as const;
+const LEVEL_LABELS = { field: 'In a field', page: 'On the page', global: 'Everywhere' } as const;
 const columns: DeskColumn[] = [
-  { id: 'action', header: 'Action', width: 260 },
-  { id: 'keys', header: 'Keys', width: 150 },
-  { id: 'source', header: 'Source', width: 90, format: (value) => SOURCE_LABELS[value as DeskBindingRow['source']] ?? '' },
+  { id: 'action', header: 'Action', width: 330 },
+  { id: 'keys', header: 'Keys', width: 140 },
+  { id: 'level', header: 'Where', width: 110, format: (value) => LEVEL_LABELS[value as DeskBindingRow['level']] ?? '' },
+  { id: 'source', header: 'Source', width: 80, format: (value) => SOURCE_LABELS[value as DeskBindingRow['source']] ?? '' },
+  { id: 'note', header: 'Note', width: 130 },
 ];
 
 const rows = computed<DeskGridRow[]>({
@@ -131,16 +137,37 @@ function onCapture(event: KeyboardEvent): void {
   const target = capturing.value;
   const combo = toCombo(keyInputOf(event));
   if (!target || !combo) return;
-  if (combo === 'escape') {
-    stopCapture();
+  stopCapture();
+  if (combo === 'escape') return;
+  void assign(target, combo);
+}
+
+/**
+ * Give the combo to the action (`deskKeyChange`): one the browser keeps is refused; one held by a key it may not share
+ * with moves here only after the user agrees, that key left without one.
+ */
+async function assign(target: DeskBindingRow, combo: string): Promise<void> {
+  const keys = formatCombo(combo);
+  const change = deskKeyChange(target.id, combo);
+  if (change.refused) {
+    warning.value = `${keys} belongs to the browser: it never reaches the desk. Choose other keys.`;
     return;
   }
-  setDeskBinding(target.id, comboToPreset(combo));
-  const others = deskConflicts(target.id, combo);
-  warning.value = others.length
-    ? `${formatCombo(combo)} is also used by ${others.map((id) => deskHost().label(id)).join(', ')}.`
-    : '';
-  stopCapture();
+  if (change.takesFrom.length) {
+    const names = change.takesFrom.map((id) => deskHost().label(id)).join(', ');
+    const move = await askDeskConfirm({
+      title: 'Keys already in use',
+      message: `${keys} is the key of ${names}. Give it to ${target.action} instead?`,
+      details: [`${names} will have no key until you give it one.`],
+      okLabel: 'Move the key',
+    });
+    if (!move) return;
+  }
+  applyDeskKeyChange(target.id, combo, change.takesFrom);
+  warning.value =
+    target.id === 'desk-jump' && !jumpModifier(combo)
+      ? `${keys} jumps; the outline while holding the key shows only for a Ctrl (Cmd) jump key.`
+      : '';
 }
 
 function clearCurrent(): void {
@@ -162,6 +189,9 @@ function reset(): void {
   padding: 6px 8px;
   border: 1px dashed var(--desk-cursor, rgb(108, 143, 108));
   outline: none;
+}
+.keys-grid {
+  height: min(60vh, 520px);
 }
 .warning {
   color: darkorange;
