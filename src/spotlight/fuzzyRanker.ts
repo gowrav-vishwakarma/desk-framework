@@ -13,6 +13,13 @@ import type { DeskSpotlightEntry, DeskSpotlightHit, DeskSpotlightRanker } from '
 export interface DeskSpotlightFuzzyOptions {
   /** Words that mean the same; each group matches both ways ({ godown: ['warehouse'] }). */
   synonyms?: Readonly<Record<string, readonly string[]>>;
+  /**
+   * Kinds listed after every other match (settings: many, alike, changed rarely), unless one's label is exactly the
+   * words typed, or the query names the kind. Default: settings.
+   */
+  quietKinds?: readonly DeskSpotlightEntry['kind'][];
+  /** Words that name a kind; typed beside other words, that kind leads ("warehouse setting"). Default: setting(s). */
+  kindWords?: Partial<Record<DeskSpotlightEntry['kind'], readonly string[]>>;
   /** Extra score for an entry by id (starred, opened lately). */
   boost?: (id: string) => number;
 }
@@ -26,6 +33,8 @@ interface Word {
 interface Prepared {
   entry: DeskSpotlightEntry;
   label: string;
+  /** The label's words, plural-free and sorted: "is it exactly what was typed". */
+  exact: string;
   /** The label without spaces or marks, so "salesman" finds "Sales Man". */
   joined: string;
   fields: readonly { words: readonly Word[]; weight: number }[];
@@ -34,6 +43,9 @@ interface Prepared {
 const WEIGHT = { label: 4, keywords: 3, path: 2, about: 1 } as const;
 /** Of two equal matches, a page (where a thing is made) before an action, before a setting (many, and alike). */
 const KIND_LEAD: Partial<Record<DeskSpotlightEntry['kind'], number>> = { page: 0.05, action: 0.03 };
+/** Larger than any match: a named kind goes above, a quiet kind below, everything else. */
+const KIND_SHIFT = 100;
+const DEFAULT_KIND_WORDS: Partial<Record<DeskSpotlightEntry['kind'], readonly string[]>> = { setting: ['setting', 'settings'] };
 /** Fewer full matches than this and entries missing one word fill in. */
 const ENOUGH = 5;
 
@@ -67,6 +79,15 @@ export function withinOneEdit(a: string, b: string): boolean {
     j += 1;
   }
   return edits + (long.length - j) + (short.length - i) <= 1;
+}
+
+/** Words without a plural ending (a last s, then a last e: warehouse(s), batch(es), box(es)), sorted and joined:
+ * equal for "Manage Batch" and "batches manage". */
+function exactKey(words: readonly string[]): string {
+  return words
+    .map((word) => (word.length > 3 && word.endsWith('s') && !word.endsWith('ss') ? word.slice(0, -1) : word).replace(/(?<=..)e$/, ''))
+    .sort()
+    .join(' ');
 }
 
 function isSubsequence(token: string, word: string): boolean {
@@ -119,19 +140,24 @@ function mergeMarks(marks: [number, number][]): [number, number][] {
 
 export function createFuzzySpotlightRanker(options: DeskSpotlightFuzzyOptions = {}): DeskSpotlightRanker {
   const synonyms = synonymMap(options.synonyms);
+  const quiet = new Set(options.quietKinds ?? ['setting']);
+  const kindOf = new Map<string, DeskSpotlightEntry['kind']>();
+  for (const [kind, words] of Object.entries(options.kindWords ?? DEFAULT_KIND_WORDS)) for (const word of words ?? []) kindOf.set(word.toLowerCase(), kind as DeskSpotlightEntry['kind']);
   let prepared: Prepared[] = [];
 
   function prepare(entries: readonly DeskSpotlightEntry[]): void {
     prepared = entries.map((entry) => {
       const label = entry.label.toLowerCase();
+      const labelWords = wordsOf(entry.label, true);
       return {
         entry,
         label,
+        exact: exactKey(labelWords.map((word) => word.text)),
         joined: label.replace(/[^\p{L}\p{N}]+/gu, ''),
         fields: [
-          { words: wordsOf(entry.label, true), weight: WEIGHT.label },
+          { words: labelWords, weight: WEIGHT.label },
           { words: (entry.keywords ?? []).flatMap((word) => wordsOf(word, false)), weight: WEIGHT.keywords },
-          { words: wordsOf(entry.path ?? '', false), weight: WEIGHT.path },
+          { words: wordsOf(`${entry.trail ?? ''} ${entry.path ?? ''}`, false), weight: WEIGHT.path },
           { words: wordsOf(entry.about ?? '', false), weight: WEIGHT.about },
         ],
       };
@@ -168,8 +194,14 @@ export function createFuzzySpotlightRanker(options: DeskSpotlightFuzzyOptions = 
   }
 
   function rank(query: string, limit: number): DeskSpotlightHit[] {
-    const tokens = wordsOf(query, false).map((word) => word.text);
+    const typed = wordsOf(query, false).map((word) => word.text);
+    // "warehouse setting": the kind word picks the kind, the rest is matched. Typed alone it is matched as a word.
+    const named = new Set(typed.flatMap((word) => (kindOf.has(word) ? [kindOf.get(word)!] : [])));
+    const rest = typed.filter((word) => !kindOf.has(word));
+    const tokens = rest.length > 0 ? rest : typed;
+    if (rest.length === 0) named.clear();
     if (tokens.length === 0) return [];
+    const exact = exactKey(tokens);
     const full: DeskSpotlightHit[] = [];
     const partial: DeskSpotlightHit[] = [];
     for (const item of prepared) {
@@ -189,6 +221,8 @@ export function createFuzzySpotlightRanker(options: DeskSpotlightFuzzyOptions = 
       if (tokens[0] && item.label.startsWith(tokens[0])) score += 1;
       // Of two equal matches the shorter label is the nearer one; a page leads a setting.
       score += (options.boost?.(item.entry.id) ?? 0) + (KIND_LEAD[item.entry.kind] ?? 0) - item.label.length * 0.01;
+      if (named.has(item.entry.kind)) score += KIND_SHIFT;
+      else if (quiet.has(item.entry.kind) && named.size === 0 && item.exact !== exact) score -= KIND_SHIFT;
       const hit: DeskSpotlightHit = { entry: item.entry, score, marks: mergeMarks(marks) };
       (missing === 0 ? full : partial).push(hit);
     }

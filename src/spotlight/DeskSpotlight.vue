@@ -38,6 +38,7 @@
             >
               <td class="desk-spotlight-kind" aria-hidden="true">{{ starred(row.hit.entry.id) ? '★' : KIND_MARK[row.hit.entry.kind] }}</td>
               <td class="desk-spotlight-name">
+                <span v-if="row.hit.entry.trail" class="desk-spotlight-trail">{{ row.hit.entry.trail }} › </span>
                 <span v-for="(part, at) in segments(row.hit)" :key="at" :class="{ 'desk-spotlight-mark': part.mark }">{{ part.text }}</span>
                 <span v-if="row.hit.entry.about" class="desk-spotlight-about" :title="row.hit.entry.about">{{ row.hit.entry.about }}</span>
               </td>

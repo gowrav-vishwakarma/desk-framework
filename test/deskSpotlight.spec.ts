@@ -128,6 +128,29 @@ describe('desk spotlight: what it lists', () => {
     }
   });
 
+  it('lists settings after everything else, unless one is exactly what was typed or "setting" is typed', () => {
+    // Pages and settings that share words (decoys both ways): settings are changed rarely, so they wait at the end.
+    const items: DeskSpotlightItem[] = [
+      { group: 'Pages', entry: entry('salesman-list', 'Salesman', { path: 'Masters' }) },
+      { group: 'Pages', entry: entry('sales-invoice', 'Sales Invoice', { path: 'Sales' }) },
+      { group: 'Settings', entry: entry('s-salesman', 'Salesman', { kind: 'setting', trail: 'Preferences › Sales', path: 'Settings' }) },
+      { group: 'Settings', entry: entry('s-invoice-no', 'Invoice Number', { kind: 'setting', trail: 'Preferences › Sales', path: 'Settings' }) },
+      { group: 'Settings', entry: entry('s-batches', 'Manage Batches', { kind: 'setting', trail: 'Master Setup › Inventory Setup', path: 'Settings' }) },
+    ];
+    const own = createFuzzySpotlightRanker();
+    own.prepare(items.map((item) => item.entry));
+    const order = (query: string) => own.rank(query, 30).map((hit) => hit.entry.id);
+    expect(order('invoice')).toEqual(['sales-invoice', 's-invoice-no']);
+    // Exactly a setting's name (plural or not, any order): it takes its place among the rest.
+    expect(order('batch manage')[0]).toBe('s-batches');
+    expect(order('salesman')).toEqual(['salesman-list', 's-salesman']);
+    // "setting" typed beside other words: settings first, the word itself not searched.
+    expect(order('salesman setting')).toEqual(['s-salesman', 'salesman-list']);
+    expect(order('settings invoice')[0]).toBe('s-invoice-no');
+    // The trail is searched as the path: "inventory" finds the setting under Inventory Setup.
+    expect(order('inventory setting')).toEqual(['s-batches']);
+  });
+
   it('opens with Ctrl+Space, a desk key free in the presets', () => {
     const index = indexBindings(mergeBindings({ 'quick-sales-invoice': ['alt', '1'] }, {}));
     expect(index.get('ctrl+space')).toEqual(['desk-spotlight']);

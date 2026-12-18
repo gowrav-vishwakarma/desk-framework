@@ -14,9 +14,12 @@ export interface DeskSpotlightEntry {
   id: string;
   kind: DeskSpotlightKind;
   label: string;
-  /** Where it sits, as the menu says it ("Masters / Account", "Settings / Master Setup › Inventory Setup"). */
+  /** Where inside its page, shown muted before the label ("Master Setup › Inventory Setup" › Manage Batch); searched
+   * as the path. */
+  trail?: string;
+  /** Where it sits, as the menu says it ("Masters / Account", "Settings"). */
   path?: string;
-  /** One line on what it does, in the user's words; searched too. */
+  /** One short line on what it does, in the user's words (a few words, not a help text); searched too. */
   about?: string;
   /** Other words people use for it (godown for warehouse); searched, never shown. */
   keywords?: readonly string[];
