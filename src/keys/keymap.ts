@@ -34,8 +34,9 @@ export const DESK_EXTRA: DeskBindings = {
   'desk-window-close': ['ctrl', 'alt', 'w'],
   // Ctrl+R reloads the window on screen, not the whole desk; with windows off it stays the browser's reload.
   'desk-window-refresh': ['ctrl', 'r'],
-  // Ctrl+1..9: the window whose tab shows that number. Alt+1..4 are the presets' quick entries; Ctrl+W, Ctrl+T and
-  // Ctrl+N stay the browser's (Chrome never hands them to a page), so closing is Ctrl+Alt+W.
+  // Ctrl+1..9: the window whose tab shows that number; the same key twice quickly asks to close it. Alt+1..4 are the
+  // presets' quick entries; Ctrl+W, Ctrl+T and Ctrl+N stay the browser's (Chrome never hands them to a page), so closing
+  // is Ctrl+Alt+W or a double Ctrl+number.
   ...Object.fromEntries(Array.from({ length: 9 }, (_, index) => [`desk-window-${index + 1}`, ['ctrl', String(index + 1)]])),
 };
 

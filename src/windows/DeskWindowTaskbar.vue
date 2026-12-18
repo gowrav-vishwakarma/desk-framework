@@ -108,7 +108,9 @@ function dirty(id: string): boolean {
 }
 
 function tip(title: string, index: number): string {
-  return index < 9 ? `${title} (${deskKeyLabel(`desk-window-${index + 1}`)})` : title;
+  if (index >= 9) return title;
+  const key = deskKeyLabel(`desk-window-${index + 1}`);
+  return `${title} (${key}; ${key} twice: close)`;
 }
 
 function reload(id: string): void {

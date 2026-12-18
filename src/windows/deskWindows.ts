@@ -1,5 +1,6 @@
 import { computed, ref, shallowRef } from 'vue';
 import type { RouteLocationNormalized, Router } from 'vue-router';
+import { askDeskConfirm } from '../form/confirm';
 import { askDeskLeave, deskWindowDirty } from '../form/leaveGuard';
 import { releaseReservedDeskCombo } from '../keys/combo';
 import { deskActiveWindowId, setDeskWindowSwitching } from './windowContext';
@@ -89,6 +90,8 @@ const scope = shallowRef<string | null>(null);
 let counter = 0;
 let tick = 0;
 /** The window the navigation under way belongs to; set by open, activate, minimize and close. */
+/** The last Ctrl+number: which tab and when, so the same key again soon after closes that window. */
+let lastNth: { n: number; at: number } | null = null;
 let intended: { fullPath: string; windowId: string | null; newOrigin?: string | undefined } | null = null;
 
 /**
@@ -398,10 +401,35 @@ export async function stepDeskWindow(delta: 1 | -1): Promise<void> {
   if (next) await activateDeskWindow(next.id);
 }
 
-/** Ctrl+1..9: the nth window on the taskbar (the number its tab shows). */
-export async function nthDeskWindow(n: number): Promise<void> {
+/** Two presses of one Ctrl+number within this many milliseconds close its window (Ctrl+W is the browser's). */
+export const DESK_WINDOW_DOUBLE_MS = 500;
+
+/**
+ * Ctrl+1..9: the nth window on the taskbar (the number its tab shows). The same key twice in quick succession asks to
+ * close that window (`askCloseDeskWindow`).
+ */
+export async function nthDeskWindow(n: number, now = Date.now()): Promise<void> {
   const win = deskWindows.value[n - 1];
-  if (win) await activateDeskWindow(win.id);
+  const twice = lastNth !== null && lastNth.n === n && now - lastNth.at <= DESK_WINDOW_DOUBLE_MS;
+  lastNth = twice ? null : { n, at: now };
+  if (!win) return;
+  if (twice) await askCloseDeskWindow(win.id);
+  else await activateDeskWindow(win.id);
+}
+
+/**
+ * Close a window after asking. One with unsaved changes asks the unsaved-changes question instead (`closeDeskWindow`),
+ * so the user is asked once.
+ */
+export async function askCloseDeskWindow(id = deskActiveWindowId.value): Promise<boolean> {
+  const win = deskWindows.value.find((item) => item.id === id);
+  if (!win) return false;
+  if (!deskWindowDirty(win.id)) {
+    if (win.id !== deskActiveWindowId.value) await activateDeskWindow(win.id);
+    const ok = await askDeskConfirm({ title: 'Close window', message: `Close ${win.title}?`, okLabel: 'Close' });
+    if (!ok) return false;
+  }
+  return closeDeskWindow(win.id);
 }
 
 /** The page's own heading names its window once shown ("Edit Account: Cash" over the menu's "Accounts"). */
@@ -463,5 +491,6 @@ export function resetDeskWindows(): void {
   counter = 0;
   tick = 0;
   intended = null;
+  lastNth = null;
   setDeskWindowSwitching(false);
 }
