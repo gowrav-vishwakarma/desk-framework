@@ -30,12 +30,20 @@ const KEY_ALIASES: Record<string, string> = {
   right: 'arrowright',
 };
 
+/**
+ * Physical keys whose name is their code (`Space` → `space`, `ArrowUp` → `arrowup`, `F5` → `f5`): read from the code
+ * when the browser cannot name the key. Chrome on Linux with an input method (IBus) reports Ctrl+Space as
+ * `key: "Unidentified"`, `code: "Space"` (owner's desk, 2026-12-18), so Spotlight never opened.
+ */
+const NAMED_CODES = /^(Space|Enter|NumpadEnter|Tab|Escape|Backspace|Delete|Insert|Home|End|PageUp|PageDown|Arrow(Up|Down|Left|Right)|F\d{1,2})$/;
+
 function baseKey(input: DeskKeyInput): string {
   // Letters and digits come from the physical key so Shift and Alt (which change `key`) still match presets.
   const letter = /^Key([A-Z])$/.exec(input.code ?? '');
   if (letter?.[1]) return letter[1].toLowerCase();
   const digit = /^Digit(\d)$/.exec(input.code ?? '');
   if (digit?.[1]) return digit[1];
+  if (input.key === 'Unidentified' && input.code && NAMED_CODES.test(input.code)) return input.code === 'NumpadEnter' ? 'enter' : input.code.toLowerCase();
   const key = input.key.toLowerCase();
   return KEY_ALIASES[key] ?? key;
 }
