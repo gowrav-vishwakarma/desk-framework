@@ -254,6 +254,7 @@
                 <input type="checkbox" :checked="draft.hideActions === true" data-desk-field="grid-layout-hide-actions" @change="onHideActions" />
                 Hide row actions
               </label>
+              <DesignerSelect label="Row spacing" field-id="grid-layout-spacing" :value="draft.spacing ?? ''" :choices="SPACING_CHOICES" @change="onSpacing" />
             </div>
           </details>
 
@@ -385,6 +386,7 @@
                 <p class="hint">Empty keeps the default.</p>
               </div>
             </details>
+            <DeskGridTwoValues :field-key="editingField.key" :boolean="editingField.boolean" @update:rules="writeField({ rules: $event })" />
             <details class="desk-grid-studio-section" :open="editingField.rules.length > 0">
               <summary>Rules<span class="hint"> · {{ editingField.rules.length }}/5</span></summary>
               <div class="desk-grid-studio-section-body">
@@ -405,6 +407,7 @@
                   <DesignerSelect label="Then icon" :field-id="`grid-layout-rule-icon-${ruleIndex}`" :value="rule.icon ?? ''" :choices="RULE_ICON_CHOICES" @change="onRuleIcon(ruleIndex, $event)" />
                   <div class="desk-grid-studio-filter-head">
                     <label class="desk-grid-designer-checks"><input type="checkbox" :checked="rule.bold === true" @change="onRuleBold(ruleIndex, $event)" /> Bold</label>
+                    <label class="desk-grid-designer-checks"><input type="checkbox" :checked="rule.hideText === true" :data-desk-field="`grid-layout-rule-hide-text-${ruleIndex}`" @change="onRuleHideText(ruleIndex, $event)" /> Hide text</label>
                     <button type="button" class="desk-grid-studio-icon" title="Remove rule" @click="removeRule(ruleIndex)">×</button>
                   </div>
                 </div>
@@ -423,6 +426,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import DeskDialog from '../../form/DeskDialog.vue';
 import DesignerSelect from '../../formLayout/designer/DesignerSelect.vue';
 import DeskGridRowRules from './DeskGridRowRules.vue';
+import DeskGridTwoValues from './DeskGridTwoValues.vue';
 import { barFieldKeys, barScaleOf } from './bars';
 import DeskFilterEditor from '../DeskFilterEditor.vue';
 import DeskFilterSavedFields from '../../filter/DeskFilterSavedFields.vue';
@@ -452,7 +456,7 @@ import {
 } from './edit';
 import { newLayoutId } from './useDeskGridLayouts';
 import type { DeskCellBlock } from '../types';
-import type { DeskCatalogField, DeskCellPart, DeskFieldCatalog, DeskFieldFormatters, DeskGridLayout, DeskGridLayoutView, DeskLayoutColumn, DeskListPart, DeskListShow, DeskPartCase, DeskPartIcon, DeskPartLook, DeskPartPad, DeskPartPlace, DeskPartSize, DeskPartStyle, DeskPartTone, DeskStyleRule, DeskRowRule } from './types';
+import type { DeskCatalogField, DeskCellPart, DeskFieldCatalog, DeskFieldFormatters, DeskGridLayout, DeskGridLayoutView, DeskLayoutColumn, DeskListPart, DeskListShow, DeskPartCase, DeskPartIcon, DeskPartLook, DeskPartPad, DeskPartPlace, DeskPartSize, DeskPartStyle, DeskPartTone, DeskStyleRule, DeskRowRule, DeskGridSpacing } from './types';
 import { DESK_DEFAULT_LAYOUT_ID, DESK_FIELD_PAD, DESK_LAYOUT_NOTE_MAX, isFieldPart, isListPart, partFieldKey } from './types';
 
 const open = defineModel<boolean>('open', { required: true });
@@ -512,6 +516,9 @@ const ICON_CHOICES: { value: '' | DeskPartIcon; label: string }[] = [
   { value: 'lock', label: 'Lock' },
   { value: 'warning', label: 'Warning' },
   { value: 'check', label: 'Check' },
+  { value: 'cross', label: 'Cross' },
+  { value: 'dot', label: 'Dot' },
+  { value: 'minus', label: 'Dash' },
   { value: 'clock', label: 'Clock' },
   { value: 'star', label: 'Star' },
   { value: 'info', label: 'Info' },
@@ -596,6 +603,8 @@ const editingPart = computed((): DeskListPart | null => {
 });
 
 const editingField = computed((): {
+  key: string;
+  boolean: boolean;
   name: string;
   label: string;
   suggest: string;
@@ -615,6 +624,8 @@ const editingField = computed((): {
   const name = fieldOf(key)?.label ?? key;
   const style = isFieldPart(part) ? part.style : undefined;
   return {
+    key,
+    boolean: fieldOf(key)?.type === 'boolean',
     name,
     label: isFieldPart(part) ? (part.label ?? '') : '',
     suggest: name,
@@ -1132,6 +1143,7 @@ function keptStyle(rule: DeskStyleRule): DeskStyleRule {
   if (rule.tone) next.tone = rule.tone;
   if (rule.bold) next.bold = true;
   if (rule.icon) next.icon = rule.icon;
+  if (rule.hideText) next.hideText = true;
   return next;
 }
 
@@ -1505,6 +1517,28 @@ function onRowRules(rules: DeskRowRule[]): void {
   if (rules.length) next.rowRules = rules;
   else delete next.rowRules;
   apply(next);
+}
+
+const SPACING_CHOICES: { value: '' | DeskGridSpacing; label: string }[] = [
+  { value: '', label: 'Compact' },
+  { value: 'comfortable', label: 'Comfortable' },
+  { value: 'roomy', label: 'Roomy' },
+];
+
+function onSpacing(value: string): void {
+  const next: DeskGridLayout = { ...draft.value };
+  if (value === 'comfortable' || value === 'roomy') next.spacing = value;
+  else delete next.spacing;
+  apply(next);
+}
+
+function onRuleHideText(index: number, event: Event): void {
+  const rule = editingField.value?.rules[index];
+  if (!rule) return;
+  const next: DeskStyleRule = { ...rule };
+  if ((event.target as HTMLInputElement).checked) next.hideText = true;
+  else delete next.hideText;
+  replaceRule(index, next);
 }
 
 function onHideActions(event: Event): void {

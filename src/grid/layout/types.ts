@@ -105,7 +105,7 @@ export type DeskPartSize = 'small' | 'normal' | 'large';
  */
 export type DeskPartCase = 'capitalize' | 'words' | 'upper' | 'lower';
 /** A small icon before the value, in the value's colour. `none` in a rule takes the field's icon away. */
-export type DeskPartIcon = 'lock' | 'warning' | 'check' | 'clock' | 'star' | 'info' | 'flag';
+export type DeskPartIcon = 'lock' | 'warning' | 'check' | 'cross' | 'dot' | 'minus' | 'clock' | 'star' | 'info' | 'flag';
 export type DeskPartPlace = 'left' | 'right';
 export type DeskStyleOp = 'eq' | 'ne' | 'gt' | 'lt' | 'contains' | 'empty';
 
@@ -133,6 +133,8 @@ export interface DeskPartStyle {
   /** Where the field sits on its line. `right` pushes it to the end, so another field can stay on the left. */
   place?: DeskPartPlace;
   pad?: DeskPartPad;
+  /** The text is not drawn: the cell shows its icon only, or nothing. Copy and filters still read the value. */
+  hideText?: boolean;
 }
 
 /** One side of a saved comparison. A missing left side is this field. A missing right side uses `value`. */
@@ -157,6 +159,8 @@ export interface DeskStyleRule {
   tone?: DeskPartTone;
   bold?: boolean;
   icon?: DeskPartIcon | 'none';
+  /** Draw no text on a match: an icon alone (✓), or a blank cell for the side not worth showing. */
+  hideText?: boolean;
 }
 
 /** A catalog field with an optional label and look. A bare string is the same field with neither. */
@@ -242,6 +246,20 @@ export interface DeskGridLayout {
   note?: string;
   /** Whole-row looks: the first matching rule tints the row (system rows grey, overdue amber). */
   rowRules?: DeskRowRule[];
+  /** More room in every row than the compact default. */
+  spacing?: DeskGridSpacing;
+}
+
+export type DeskGridSpacing = 'comfortable' | 'roomy';
+
+/** Extra cell padding, top and bottom each, per spacing (px). */
+export const DESK_GRID_SPACING_PAD: Readonly<Record<DeskGridSpacing, number>> = { comfortable: 3, roomy: 6 };
+
+/** What a page ships on its Default besides the columns: row rules, field looks and spacing. A copy keeps them all. */
+export interface DeskShippedLook {
+  rowRules?: readonly DeskRowRule[];
+  fieldLooks?: Readonly<Record<string, DeskShippedFieldLook>>;
+  spacing?: DeskGridSpacing;
 }
 
 export type DeskRowTint = 'light-grey' | 'grey' | 'red' | 'amber' | 'green' | 'blue';

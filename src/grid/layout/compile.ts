@@ -23,6 +23,7 @@ import {
   type DeskFieldUse,
   DESK_DEFAULT_LAYOUT_ID,
   type DeskGridLayout,
+  type DeskGridSpacing,
   type DeskGridLayoutView,
   type DeskLayoutColumn,
   type DeskListPart,
@@ -38,6 +39,7 @@ import {
   type DeskRuleTerm,
   type DeskStyleOp,
   type DeskStyleRule,
+  type DeskShippedLook,
   type DeskRowRule,
   type DeskShippedFieldLook,
   DESK_FIELD_PAD,
@@ -149,7 +151,8 @@ function moreText(more: number): string {
 }
 
 const LOOKS = new Set<DeskPartLook>(['text', 'chip', 'box', 'avatar', 'bar']);
-const ICONS = new Set<DeskPartIcon>(['lock', 'warning', 'check', 'clock', 'star', 'info', 'flag']);
+const ICONS = new Set<DeskPartIcon>(['lock', 'warning', 'check', 'cross', 'dot', 'minus', 'clock', 'star', 'info', 'flag']);
+const SPACINGS = new Set<DeskGridSpacing>(['comfortable', 'roomy']);
 const TONES = new Set<DeskPartTone>(['default', 'muted', 'success', 'warning', 'danger', 'info']);
 const SIZES = new Set<DeskPartSize>(['small', 'normal', 'large']);
 const CASES = new Set<DeskPartCase>(['capitalize', 'words', 'upper', 'lower']);
@@ -182,7 +185,8 @@ function cleanStyle(style: DeskPartStyle | undefined): DeskPartStyle | undefined
   if (style.place && PLACES.has(style.place) && style.place !== 'left') next.place = style.place;
   const pad = cleanPad(style.pad);
   if (pad) next.pad = pad;
-  return next.look || next.tone || next.size || next.bold || next.icon || next.case || next.place || next.pad ? next : undefined;
+  if (style.hideText) next.hideText = true;
+  return next.look || next.tone || next.size || next.bold || next.icon || next.case || next.place || next.pad || next.hideText ? next : undefined;
 }
 
 function singleValueField(catalog: DeskFieldCatalog, key: string): boolean {
@@ -244,7 +248,8 @@ function cleanRules(rules: DeskStyleRule[] | undefined, catalog: DeskFieldCatalo
     if (rule.tone && TONES.has(rule.tone)) next.tone = rule.tone;
     if (rule.bold) next.bold = true;
     if (rule.icon && (rule.icon === 'none' || ICONS.has(rule.icon))) next.icon = rule.icon;
-    if (!next.look && !next.tone && !next.bold && !next.icon) continue;
+    if (rule.hideText) next.hideText = true;
+    if (!next.look && !next.tone && !next.bold && !next.icon && !next.hideText) continue;
     out.push(next);
   }
   return out;
@@ -360,6 +365,7 @@ export function styleFor(
   if (rule?.bold) merged.bold = true;
   if (rule?.icon === 'none') delete merged.icon;
   else if (rule?.icon) merged.icon = rule.icon;
+  if (rule?.hideText) merged.hideText = true;
   return cleanStyle(merged);
 }
 
@@ -371,6 +377,7 @@ export function wordsText(text: string): string {
 function spanOf(text: string, style?: DeskPartStyle, bar?: number): DeskCellSpan {
   const span: DeskCellSpan = { text };
   if (style?.case === 'words') span.shown = wordsText(text);
+  if (style?.hideText) span.shown = '';
   if (style?.look) span.look = style.look;
   if (style?.look === 'bar' && bar !== undefined) span.bar = bar;
   if (style?.look === 'avatar') {
@@ -441,7 +448,7 @@ export function cellBlocks(
       const kept = pieces.filter((piece) => piece.text !== '');
       pieces = [];
       if (kept.length === 0) return;
-      const faced = kept.some((piece) => piece.look || piece.tone || piece.size || piece.bold || piece.icon || piece.case || piece.place || piece.pad);
+      const faced = kept.some((piece) => piece.look || piece.tone || piece.size || piece.bold || piece.icon || piece.case || piece.place || piece.pad || piece.shown !== undefined);
       if (!faced) {
         blocks.push({ kind: 'text', text: kept.map((piece) => piece.text).join(separator) });
         return;
@@ -626,6 +633,8 @@ export function cleanLayout(layout: DeskGridLayout, catalog: DeskFieldCatalog): 
   delete out.hideActions;
   delete out.note;
   delete out.rowRules;
+  delete out.spacing;
+  if (layout.spacing && SPACINGS.has(layout.spacing)) out.spacing = layout.spacing;
   const rowRules = cleanRowRules(layout.rowRules, ruleFieldKeys(catalog));
   if (rowRules.length) out.rowRules = rowRules;
   const note = typeof layout.note === 'string' ? layout.note.trim().slice(0, DESK_LAYOUT_NOTE_MAX) : '';
@@ -804,16 +813,12 @@ export function layoutFromColumns(
 }
 
 /** The list's built-in layout. Pages ship this; a saved copy with the same id is the user's edit. */
-export function shippedLayout(
-  columns: readonly DeskColumn[],
-  catalog: DeskFieldCatalog,
-  rowRules: readonly DeskRowRule[] = [],
-  fieldLooks: Readonly<Record<string, DeskShippedFieldLook>> = {},
-): DeskGridLayout {
-  const layout: DeskGridLayout = { ...layoutFromColumns(columns, catalog, 'Default', fieldLooks), id: DESK_DEFAULT_LAYOUT_ID };
-  // The page's row looks, as ordinary row rules: Duplicate keeps them and the designer shows them.
-  const rules = cleanRowRules(rowRules, ruleFieldKeys(catalog));
+export function shippedLayout(columns: readonly DeskColumn[], catalog: DeskFieldCatalog, look: DeskShippedLook = {}): DeskGridLayout {
+  const layout: DeskGridLayout = { ...layoutFromColumns(columns, catalog, 'Default', look.fieldLooks ?? {}), id: DESK_DEFAULT_LAYOUT_ID };
+  // The page's looks, as ordinary layout settings: Duplicate keeps them and the designer shows them.
+  const rules = cleanRowRules(look.rowRules ?? [], ruleFieldKeys(catalog));
   if (rules.length) layout.rowRules = rules;
+  if (look.spacing && SPACINGS.has(look.spacing)) layout.spacing = look.spacing;
   return layout;
 }
 

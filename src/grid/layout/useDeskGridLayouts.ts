@@ -25,8 +25,8 @@ import {
   type DeskGridLayoutView,
   type DeskGridQueryFilter,
   type DeskGridQueryState,
-  type DeskRowRule,
-  type DeskShippedFieldLook,
+  type DeskGridSpacing,
+  type DeskShippedLook,
 } from './types';
 import { rowLookFor, rowRuleKeys } from './rowRules';
 import { barFieldKeys, barScaleOf, sameBarScale } from './bars';
@@ -51,15 +51,11 @@ export interface DeskGridLayoutsOptions {
   columns: MaybeRefOrGetter<DeskColumn[]>;
   formatters?: MaybeRefOrGetter<DeskFieldFormatters>;
   /**
-   * Row looks the shipped Default carries, such as system rows grey. They are ordinary row rules:
-   * a copy of Default keeps them and the designer shows how they work.
+   * What the shipped Default carries besides the columns: row rules (system rows grey), field looks
+   * by key (status green when active) and row spacing. Ordinary layout settings: a copy of Default
+   * keeps them and the designer shows how they work.
    */
-  shippedRowRules?: MaybeRefOrGetter<readonly DeskRowRule[]>;
-  /**
-   * The shipped Default's look for some fields, by field key (status green when active). Ordinary
-   * field styles and rules: a copy of Default keeps them and the designer shows them.
-   */
-  shippedFieldLooks?: MaybeRefOrGetter<Readonly<Record<string, DeskShippedFieldLook>>>;
+  shipped?: MaybeRefOrGetter<DeskShippedLook>;
   /**
    * For a page that saves its own filters (a filter panel, toggles) into layouts. Return whether
    * what the page shows differs from the active layout's saved view. Turns on the menu's
@@ -131,8 +127,7 @@ export function useDeskGridLayouts(options: DeskGridLayoutsOptions) {
   const catalog = computed(() => toValue(options.catalog));
   const defaultColumns = computed(() => toValue(options.columns));
   const formatters = computed(() => toValue(options.formatters) ?? {});
-  const shippedRowRules = computed(() => toValue(options.shippedRowRules) ?? []);
-  const shippedFieldLooks = computed(() => toValue(options.shippedFieldLooks) ?? {});
+  const shipped = computed(() => toValue(options.shipped) ?? {});
 
   const defaultOverridden = computed(() => saved.value.layouts.some((layout) => layout.id === DESK_DEFAULT_LAYOUT_ID));
 
@@ -141,7 +136,7 @@ export function useDeskGridLayouts(options: DeskGridLayoutsOptions) {
       .filter((layout) => layout.id !== DESK_DEFAULT_LAYOUT_ID)
       .map((layout) => cleanLayout(layout, catalog.value));
     const savedDefault = saved.value.layouts.find((layout) => layout.id === DESK_DEFAULT_LAYOUT_ID);
-    const builtin = savedDefault ? cleanLayout(savedDefault, catalog.value) : shippedLayout(defaultColumns.value, catalog.value, shippedRowRules.value, shippedFieldLooks.value);
+    const builtin = savedDefault ? cleanLayout(savedDefault, catalog.value) : shippedLayout(defaultColumns.value, catalog.value, shipped.value);
     return [{ ...builtin, id: DESK_DEFAULT_LAYOUT_ID }, ...rest];
   });
   const activeLayout = computed(() => layouts.value.find((layout) => layout.id === saved.value.active) ?? layouts.value[0] ?? null);
@@ -151,6 +146,7 @@ export function useDeskGridLayouts(options: DeskGridLayoutsOptions) {
   /** The active layout's note, shown above the grid. Empty when there is none. */
   const note = computed(() => activeLayout.value?.note ?? '');
   const hideActions = computed(() => activeLayout.value?.id !== DESK_DEFAULT_LAYOUT_ID && activeLayout.value?.hideActions === true);
+  const spacing = computed((): DeskGridSpacing | undefined => activeLayout.value?.spacing);
 
   /** Fields the active layout draws as bars, and their page's largest values (`measureBars`). */
   const barKeys = computed(() => barFieldKeys(activeLayout.value));
@@ -386,7 +382,7 @@ export function useDeskGridLayouts(options: DeskGridLayoutsOptions) {
 
   /** A copy of the active layout under a new id, not saved yet. */
   function duplicate(): DeskGridLayout {
-    const layout = activeLayout.value ?? shippedLayout(defaultColumns.value, catalog.value, shippedRowRules.value, shippedFieldLooks.value);
+    const layout = activeLayout.value ?? shippedLayout(defaultColumns.value, catalog.value, shipped.value);
     return { ...cloneLayout(layout), id: newLayoutId(), name: `Copy of ${layout.name}` };
   }
 
@@ -451,6 +447,7 @@ export function useDeskGridLayouts(options: DeskGridLayoutsOptions) {
     filterValues,
     viewPanel,
     hideActions,
+    spacing,
     note,
     catalog,
     formatters,

@@ -400,7 +400,7 @@ export interface DeskCellSpan {
   tone?: 'default' | 'muted' | 'success' | 'warning' | 'danger' | 'info';
   size?: 'small' | 'normal' | 'large';
   bold?: boolean;
-  icon?: 'lock' | 'warning' | 'check' | 'clock' | 'star' | 'info' | 'flag';
+  icon?: 'lock' | 'warning' | 'check' | 'cross' | 'dot' | 'minus' | 'clock' | 'star' | 'info' | 'flag';
   case?: 'capitalize' | 'words' | 'upper' | 'lower';
   place?: 'left' | 'right';
   /** Only the sides that differ from the default padding. */
