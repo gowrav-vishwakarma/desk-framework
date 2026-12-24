@@ -732,6 +732,11 @@ body.desk-col-dragging {
   box-shadow: none;
 }
 
+/* What is typed or chosen in a filter box is a value, not a heading: it never takes the headings' weight. */
+.desk-grid .systable thead td.column-filter {
+  font-weight: 400;
+}
+
 .desk-grid .systable thead td.column-filter,
 .desk-grid .systable tfoot .row-summary {
   background: var(--desk-filter-bg);
