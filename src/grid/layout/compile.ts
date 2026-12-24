@@ -1,5 +1,5 @@
 import type { DeskCellBlock, DeskCellSpan, DeskColumn, DeskEditorKind, DeskGridRow } from '../types';
-import { evalRule, expressionKey, parseRule, type RuleScalar } from './ruleExpr';
+import { evalRule, expressionKey, parseRule, type RuleAst, type RuleScalar } from './ruleExpr';
 import { formatDeskDate } from '../../date/deskDate';
 import { datePrefs, ensureDatePrefs } from '../../date/datePrefs';
 import { formatDeskNumber, moneyFromKeys, moneyFromRow, moneyLines, type DeskMoneyView } from '../../currency/money';
@@ -42,8 +42,17 @@ export function cloneLayout<T>(value: T): T {
   return JSON.parse(JSON.stringify(value)) as T;
 }
 
+// Cells look fields up for every row on every draw: index each catalog's field list once.
+const fieldIndexes = new WeakMap<readonly DeskCatalogField[], Map<string, DeskCatalogField>>();
+
 export function catalogField(catalog: DeskFieldCatalog, key: string): DeskCatalogField | undefined {
-  return catalog.fields.find((field) => field.key === key);
+  let index = fieldIndexes.get(catalog.fields);
+  if (!index) {
+    index = new Map();
+    for (const field of catalog.fields) if (!index.has(field.key)) index.set(field.key, field);
+    fieldIndexes.set(catalog.fields, index);
+  }
+  return index.get(key);
 }
 
 export function catalogRelation(catalog: DeskFieldCatalog, path: string): DeskCatalogRelation | undefined {
@@ -169,9 +178,15 @@ function singleValueField(catalog: DeskFieldCatalog, key: string): boolean {
   return Boolean(catalogField(catalog, key) && !manyRelationOf(catalog, key));
 }
 
+const ruleKeyCache = new WeakMap<readonly DeskCatalogField[], { relations: readonly DeskCatalogRelation[]; keys: readonly string[] }>();
+
 /** Catalog fields a condition may name. List fields stay out. */
-export function ruleFieldKeys(catalog: DeskFieldCatalog): string[] {
-  return catalog.fields.filter((field) => expressionKey(field.key) && !manyRelationOf(catalog, field.key)).map((field) => field.key);
+export function ruleFieldKeys(catalog: DeskFieldCatalog): readonly string[] {
+  const cached = ruleKeyCache.get(catalog.fields);
+  if (cached && cached.relations === catalog.relations) return cached.keys;
+  const keys = catalog.fields.filter((field) => expressionKey(field.key) && !manyRelationOf(catalog, field.key)).map((field) => field.key);
+  ruleKeyCache.set(catalog.fields, { relations: catalog.relations, keys });
+  return keys;
 }
 
 function cleanTerm(term: DeskRuleTerm | undefined, catalog: DeskFieldCatalog): DeskRuleTerm | undefined {
@@ -215,6 +230,30 @@ function cleanRules(rules: DeskStyleRule[] | undefined, catalog: DeskFieldCatalo
   return out;
 }
 
+interface ReadyRule {
+  rule: DeskStyleRule;
+  /** The parsed `when`; absent for a legacy `op` rule. */
+  ast?: RuleAst;
+}
+
+// A part's rules are cleaned and parsed once per rules array, not once per cell draw. The designer
+// always writes a new array, so a cached entry never goes stale.
+const readyRuleCache = new WeakMap<readonly DeskStyleRule[], { catalog: DeskFieldCatalog; ready: ReadyRule[] }>();
+
+function readyRules(rules: DeskStyleRule[] | undefined, catalog: DeskFieldCatalog): ReadyRule[] {
+  if (!Array.isArray(rules) || rules.length === 0) return [];
+  const cached = readyRuleCache.get(rules);
+  if (cached && cached.catalog === catalog) return cached.ready;
+  const allowed = ruleFieldKeys(catalog);
+  const ready = cleanRules(rules, catalog).map((rule): ReadyRule => {
+    if (typeof rule.when !== 'string') return { rule };
+    const ast = parseRule(rule.when, allowed).ast;
+    return ast ? { rule, ast } : { rule };
+  });
+  readyRuleCache.set(rules, { catalog, ready });
+  return ready;
+}
+
 function numeric(raw: unknown): number {
   if (typeof raw === 'number') return raw;
   if (typeof raw === 'string') return Number(raw.replace(/,/g, ''));
@@ -235,20 +274,19 @@ function termValue(
 }
 
 function ruleMatches(
-  rule: DeskStyleRule,
+  { rule, ast }: ReadyRule,
   part: DeskFieldPart,
   row: Record<string, unknown>,
   catalog: DeskFieldCatalog,
   formatters: DeskFieldFormatters,
 ): boolean {
   if (typeof rule.when === 'string') {
-    const parsed = parseRule(rule.when, ruleFieldKeys(catalog));
-    if (!parsed.ok || !parsed.ast) return false;
+    if (!ast) return false;
     const scalar = (key: string): RuleScalar => {
       const raw = readPath(row, key);
       return { num: numeric(raw), text: formatFieldValue(catalogField(catalog, key), raw, row, formatters) };
     };
-    return evalRule(parsed.ast, { self: scalar(part.field), field: scalar });
+    return evalRule(ast, { self: scalar(part.field), field: scalar });
   }
   if (!rule.op) return false;
   const selfRaw = readPath(row, part.field);
@@ -282,7 +320,7 @@ export function styleFor(
   formatters: DeskFieldFormatters = {},
 ): DeskPartStyle | undefined {
   const base = cleanStyle(part.style) ?? {};
-  const rule = cleanRules(part.rules, catalog).find((item) => ruleMatches(item, part, row, catalog, formatters));
+  const rule = readyRules(part.rules, catalog).find((item) => ruleMatches(item, part, row, catalog, formatters))?.rule;
   const merged: DeskPartStyle = { ...base };
   if (rule?.look === 'text') delete merged.look;
   else if (rule?.look) merged.look = rule.look;

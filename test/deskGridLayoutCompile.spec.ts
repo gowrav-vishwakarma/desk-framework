@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   blocksText,
   cellBlocks,
@@ -11,6 +11,12 @@ import {
   shippedLayout,
 } from '../src/grid/layout/compile';
 import { parseRule } from '../src/grid/layout/ruleExpr';
+
+// Counts parses, to prove a rule is parsed once and not on every cell draw.
+vi.mock('../src/grid/layout/ruleExpr', async (actual) => {
+  const real = await actual<typeof import('../src/grid/layout/ruleExpr')>();
+  return { ...real, parseRule: vi.fn(real.parseRule) };
+});
 import type { DeskFieldCatalog, DeskGridLayout } from '../src/grid/layout/types';
 
 const catalog: DeskFieldCatalog = {
@@ -275,6 +281,35 @@ describe('grid layout compiler', () => {
     expect(cleaned.columns[0]?.lines[0]?.[0]).toBe('name');
     expect(parseRule('aliases.alias is empty', keys).ok).toBe(false);
     expect(parseRule('this is not empty', keys).ok).toBe(true);
+  });
+
+  it('parses a rule once for all rows, and a rule edited the designer way (a new array) shows at once', () => {
+    const shop: DeskFieldCatalog = {
+      relations: [],
+      fields: [
+        { key: 'name', label: 'Name', type: 'text' },
+        { key: 'mrp', label: 'MRP', type: 'number' },
+        { key: 'stock', label: 'Stock', type: 'number' },
+      ],
+      always: ['id'],
+    };
+    const part = { field: 'name', rules: [{ when: 'stock < 5', tone: 'danger' as const }] };
+    const column = { id: 'name', header: 'Name', lines: [[part]] };
+    const rows = Array.from({ length: 200 }, (_, i) => ({ id: i, name: `Item ${i}`, mrp: 100, stock: i % 10 }));
+    vi.mocked(parseRule).mockClear();
+    const drawn = rows.map((row) => cellBlocks(column, row, shop)[0]);
+    expect(vi.mocked(parseRule).mock.calls.length).toBeLessThanOrEqual(2);
+    expect(drawn.filter((block) => block?.kind === 'line').length).toBe(100);
+    expect(drawn[3]).toEqual({ kind: 'line', spans: [{ text: 'Item 3', tone: 'danger' }] });
+    expect(drawn[7]).toEqual({ kind: 'text', text: 'Item 7' });
+
+    part.rules = [{ when: 'stock > 5', tone: 'danger' as const }];
+    expect(cellBlocks(column, rows[3]!, shop)[0]).toEqual({ kind: 'text', text: 'Item 3' });
+    expect(cellBlocks(column, rows[7]!, shop)[0]).toEqual({ kind: 'line', spans: [{ text: 'Item 7', tone: 'danger' }] });
+
+    // Same rules, a new catalog: names the new catalog does not have stop matching.
+    const narrowed: DeskFieldCatalog = { ...shop, fields: shop.fields.filter((field) => field.key !== 'stock') };
+    expect(cellBlocks(column, rows[7]!, narrowed)[0]).toEqual({ kind: 'text', text: 'Item 7' });
   });
 });
 
