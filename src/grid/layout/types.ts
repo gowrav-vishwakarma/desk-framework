@@ -99,6 +99,8 @@ export interface DeskListPart {
 export type DeskPartLook = 'text' | 'chip' | 'box' | 'avatar' | 'bar';
 export type DeskPartTone = 'default' | 'muted' | 'success' | 'warning' | 'danger' | 'info';
 export type DeskPartSize = 'small' | 'normal' | 'large';
+/** How the value's letters show: `capitalize` turns a stored `active` into Active. Display only: rules, filters and copy read the stored value. */
+export type DeskPartCase = 'capitalize' | 'upper' | 'lower';
 /** A small icon before the value, in the value's colour. `none` in a rule takes the field's icon away. */
 export type DeskPartIcon = 'lock' | 'warning' | 'check' | 'clock' | 'star' | 'info' | 'flag';
 export type DeskPartPlace = 'left' | 'right';
@@ -124,6 +126,7 @@ export interface DeskPartStyle {
   size?: DeskPartSize;
   bold?: boolean;
   icon?: DeskPartIcon;
+  case?: DeskPartCase;
   /** Where the field sits on its line. `right` pushes it to the end, so another field can stay on the left. */
   place?: DeskPartPlace;
   pad?: DeskPartPad;
@@ -254,6 +257,12 @@ export interface DeskRowRule {
 }
 
 export const DESK_ROW_RULES_MAX = 5;
+
+/** A page's look for one field of its shipped Default (`shippedFieldLooks`), as a layout field carries it. */
+export interface DeskShippedFieldLook {
+  style?: DeskPartStyle;
+  rules?: DeskStyleRule[];
+}
 
 export const DESK_LAYOUT_NOTE_MAX = 500;
 

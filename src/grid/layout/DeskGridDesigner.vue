@@ -368,6 +368,7 @@
                 </div>
                 <div class="desk-grid-studio-pair">
                   <DesignerSelect label="Icon" field-id="grid-layout-icon" :value="editingField.icon" :choices="ICON_CHOICES" @change="onIcon" />
+                  <DesignerSelect label="Letters" field-id="grid-layout-case" :value="editingField.case" :choices="CASE_CHOICES" @change="onCase" />
                   <label class="desk-grid-designer-checks"><input type="checkbox" :checked="editingField.bold" @change="onBold" /> Bold</label>
                 </div>
               </div>
@@ -451,7 +452,7 @@ import {
 } from './edit';
 import { newLayoutId } from './useDeskGridLayouts';
 import type { DeskCellBlock } from '../types';
-import type { DeskCatalogField, DeskCellPart, DeskFieldCatalog, DeskFieldFormatters, DeskGridLayout, DeskGridLayoutView, DeskLayoutColumn, DeskListPart, DeskListShow, DeskPartIcon, DeskPartLook, DeskPartPad, DeskPartPlace, DeskPartSize, DeskPartStyle, DeskPartTone, DeskStyleRule, DeskRowRule } from './types';
+import type { DeskCatalogField, DeskCellPart, DeskFieldCatalog, DeskFieldFormatters, DeskGridLayout, DeskGridLayoutView, DeskLayoutColumn, DeskListPart, DeskListShow, DeskPartCase, DeskPartIcon, DeskPartLook, DeskPartPad, DeskPartPlace, DeskPartSize, DeskPartStyle, DeskPartTone, DeskStyleRule, DeskRowRule } from './types';
 import { DESK_DEFAULT_LAYOUT_ID, DESK_FIELD_PAD, DESK_LAYOUT_NOTE_MAX, isFieldPart, isListPart, partFieldKey } from './types';
 
 const open = defineModel<boolean>('open', { required: true });
@@ -518,6 +519,12 @@ const ICON_CHOICES: { value: '' | DeskPartIcon; label: string }[] = [
 ];
 /** A rule keeps the field's icon (blank), sets one, or takes it away. */
 const RULE_ICON_CHOICES = [{ value: '', label: 'As the field' }, { value: 'none', label: 'No icon' }, ...ICON_CHOICES.slice(1)];
+const CASE_CHOICES: { value: '' | DeskPartCase; label: string }[] = [
+  { value: '', label: 'As stored' },
+  { value: 'capitalize', label: 'Capitalize (Active)' },
+  { value: 'upper', label: 'UPPER' },
+  { value: 'lower', label: 'lower' },
+];
 const TONE_CHOICES = [
   { value: 'default', label: 'Default' },
   { value: 'muted', label: 'Muted' },
@@ -596,6 +603,7 @@ const editingField = computed((): {
   size: DeskPartSize;
   bold: boolean;
   icon: '' | DeskPartIcon;
+  case: '' | DeskPartCase;
   place: DeskPartPlace;
   pad: DeskPartPad;
   rules: DeskStyleRule[];
@@ -614,6 +622,7 @@ const editingField = computed((): {
     size: style?.size ?? 'normal',
     bold: style?.bold === true,
     icon: style?.icon ?? '',
+    case: style?.case ?? '',
     place: style?.place ?? 'left',
     pad: { ...style?.pad },
     rules: isFieldPart(part) ? [...(part.rules ?? [])] : [],
@@ -995,11 +1004,12 @@ interface DeskFieldStylePatch {
   size?: DeskPartSize;
   bold?: boolean;
   icon?: '' | DeskPartIcon;
+  case?: '' | DeskPartCase;
   place?: DeskPartPlace;
   pad?: DeskPartPad;
 }
 
-function styleOf(field: { look: DeskPartLook; tone: DeskPartTone; size: DeskPartSize; bold: boolean; icon: '' | DeskPartIcon; place: DeskPartPlace; pad: DeskPartPad }, patch: DeskFieldStylePatch = {}): DeskPartStyle {
+function styleOf(field: { look: DeskPartLook; tone: DeskPartTone; size: DeskPartSize; bold: boolean; icon: '' | DeskPartIcon; case: '' | DeskPartCase; place: DeskPartPlace; pad: DeskPartPad }, patch: DeskFieldStylePatch = {}): DeskPartStyle {
   const look = patch.look ?? field.look;
   const tone = patch.tone ?? field.tone;
   const size = patch.size ?? field.size;
@@ -1010,6 +1020,8 @@ function styleOf(field: { look: DeskPartLook; tone: DeskPartTone; size: DeskPart
   if (bold) style.bold = true;
   const icon = patch.icon ?? field.icon;
   if (icon) style.icon = icon;
+  const letters = patch.case ?? field.case;
+  if (letters) style.case = letters;
   if (place === 'right') style.place = 'right';
   if (pad.top !== undefined || pad.right !== undefined || pad.bottom !== undefined || pad.left !== undefined) style.pad = pad;
   return style;
@@ -1041,6 +1053,13 @@ function onIcon(value: string): void {
   const field = editingField.value;
   if (!field) return;
   writeField({ style: styleOf(field, { icon: iconOf(value) }) });
+}
+
+function onCase(value: string): void {
+  const field = editingField.value;
+  if (!field) return;
+  const letters = CASE_CHOICES.find((choice) => choice.value === value)?.value ?? '';
+  writeField({ style: styleOf(field, { case: letters }) });
 }
 
 function onRuleIcon(index: number, value: string): void {

@@ -340,6 +340,18 @@
   font-size: 1.05rem;
 }
 
+.desk-cell-span.is-case-capitalize {
+  text-transform: capitalize;
+}
+
+.desk-cell-span.is-case-upper {
+  text-transform: uppercase;
+}
+
+.desk-cell-span.is-case-lower {
+  text-transform: lowercase;
+}
+
 .desk-cell-span.is-bold {
   font-weight: 600;
 }

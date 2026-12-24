@@ -26,6 +26,7 @@ import {
   type DeskGridQueryFilter,
   type DeskGridQueryState,
   type DeskRowRule,
+  type DeskShippedFieldLook,
 } from './types';
 import { rowLookFor, rowRuleKeys } from './rowRules';
 import { barFieldKeys, barScaleOf, sameBarScale } from './bars';
@@ -54,6 +55,11 @@ export interface DeskGridLayoutsOptions {
    * a copy of Default keeps them and the designer shows how they work.
    */
   shippedRowRules?: MaybeRefOrGetter<readonly DeskRowRule[]>;
+  /**
+   * The shipped Default's look for some fields, by field key (status green when active). Ordinary
+   * field styles and rules: a copy of Default keeps them and the designer shows them.
+   */
+  shippedFieldLooks?: MaybeRefOrGetter<Readonly<Record<string, DeskShippedFieldLook>>>;
   /**
    * For a page that saves its own filters (a filter panel, toggles) into layouts. Return whether
    * what the page shows differs from the active layout's saved view. Turns on the menu's
@@ -126,6 +132,7 @@ export function useDeskGridLayouts(options: DeskGridLayoutsOptions) {
   const defaultColumns = computed(() => toValue(options.columns));
   const formatters = computed(() => toValue(options.formatters) ?? {});
   const shippedRowRules = computed(() => toValue(options.shippedRowRules) ?? []);
+  const shippedFieldLooks = computed(() => toValue(options.shippedFieldLooks) ?? {});
 
   const defaultOverridden = computed(() => saved.value.layouts.some((layout) => layout.id === DESK_DEFAULT_LAYOUT_ID));
 
@@ -134,7 +141,7 @@ export function useDeskGridLayouts(options: DeskGridLayoutsOptions) {
       .filter((layout) => layout.id !== DESK_DEFAULT_LAYOUT_ID)
       .map((layout) => cleanLayout(layout, catalog.value));
     const savedDefault = saved.value.layouts.find((layout) => layout.id === DESK_DEFAULT_LAYOUT_ID);
-    const builtin = savedDefault ? cleanLayout(savedDefault, catalog.value) : shippedLayout(defaultColumns.value, catalog.value, shippedRowRules.value);
+    const builtin = savedDefault ? cleanLayout(savedDefault, catalog.value) : shippedLayout(defaultColumns.value, catalog.value, shippedRowRules.value, shippedFieldLooks.value);
     return [{ ...builtin, id: DESK_DEFAULT_LAYOUT_ID }, ...rest];
   });
   const activeLayout = computed(() => layouts.value.find((layout) => layout.id === saved.value.active) ?? layouts.value[0] ?? null);
@@ -379,7 +386,7 @@ export function useDeskGridLayouts(options: DeskGridLayoutsOptions) {
 
   /** A copy of the active layout under a new id, not saved yet. */
   function duplicate(): DeskGridLayout {
-    const layout = activeLayout.value ?? shippedLayout(defaultColumns.value, catalog.value, shippedRowRules.value);
+    const layout = activeLayout.value ?? shippedLayout(defaultColumns.value, catalog.value, shippedRowRules.value, shippedFieldLooks.value);
     return { ...cloneLayout(layout), id: newLayoutId(), name: `Copy of ${layout.name}` };
   }
 
