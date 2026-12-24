@@ -44,5 +44,7 @@ describe('initials avatar look', () => {
     expect(circle.text()).toBe('RK');
     expect(circle.attributes('style')).toContain(`--desk-avatar-hue: ${avatarHue('Ravi Kumar')}`);
     expect(wrapper.get('.desk-cell-span.is-avatar').text()).toBe('RKRavi Kumar');
+    // The value has a box of its own (CSS can cut it with "…"); a value without initials needs none.
+    expect(wrapper.findAll('.desk-cell-avatar-text').map((box) => box.text())).toEqual(['Ravi Kumar']);
   });
 });
