@@ -458,6 +458,7 @@ const props = withDefaults(
     storageKey?: string;
     /** Saved layouts for the footer layout menu. The menu is not drawn without it. */
     layoutDesigner?: DeskGridLayoutMenuState | null;
+    /** A line at the footer's end, for a page that wants to say something there (keys are the user's own, so none by default). */
     hint?: string;
     /** Column that must be filled before Enter starts another row. Defaults to the first column. */
     exitWhenBlank?: string;
@@ -618,7 +619,7 @@ const props = withDefaults(
     pageSize: 0,
     totalRowCount: null,
     storageKey: '',
-    hint: 'Enter moves right · F2 edit · Ctrl+C/V · Ctrl+D fill',
+    hint: '',
     exitWhenBlank: '',
     exitOnBlank: true,
     zeroGateLeaves: true,
