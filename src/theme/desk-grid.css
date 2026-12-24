@@ -366,6 +366,11 @@
   color: hsl(var(--desk-avatar-hue) 45% var(--desk-avatar-text-light, 32%));
 }
 
+/* Drawn, not written: the cell's text is its value alone, for copying, a screen reader and the testkit. */
+.desk-cell-avatar::before {
+  content: attr(data-initials);
+}
+
 /* The bigger circles; in compact rows every circle is the small one above. */
 :root:not([data-desk-compact]) .desk-cell-avatar.is-medium {
   width: var(--desk-avatar-size-medium, 28px);

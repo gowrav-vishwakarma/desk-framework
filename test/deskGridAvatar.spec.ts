@@ -41,9 +41,10 @@ describe('initials avatar look', () => {
 
     const wrapper = mount(DeskCellBlocks, { props: { blocks } });
     const circle = wrapper.get('.desk-cell-avatar');
-    expect(circle.text()).toBe('RK');
+    expect(circle.attributes('data-initials')).toBe('RK');
     expect(circle.attributes('style')).toContain(`--desk-avatar-hue: ${avatarHue('Ravi Kumar')}`);
-    expect(wrapper.get('.desk-cell-span.is-avatar').text()).toBe('RKRavi Kumar');
+    // The initials are drawn by the style: the cell's own text is the name alone.
+    expect(wrapper.get('.desk-cell-span.is-avatar').text()).toBe('Ravi Kumar');
     // The value has a box of its own (CSS can cut it with "…"); a value without initials needs none.
     expect(wrapper.findAll('.desk-cell-avatar-text').map((box) => box.text())).toEqual(['Ravi Kumar']);
   });
