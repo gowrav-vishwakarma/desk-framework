@@ -3,7 +3,7 @@
     <span v-if="block.kind === 'text'" class="desk-cell-value">{{ block.text }}</span>
     <span v-else-if="block.kind === 'line'" class="desk-cell-line desk-cell-value" :class="{ 'has-place': block.spans.some((span) => span.place === 'right') }">
       <span v-for="(span, spanIndex) in block.spans" :key="spanIndex" :class="spanClass(span)" :style="spanStyle(span)"
-        ><span v-if="span.avatar" class="desk-cell-avatar" :style="{ '--desk-avatar-hue': String(span.avatar.hue) }" aria-hidden="true">{{ span.avatar.initials }}</span
+        ><span v-if="span.icon" class="desk-cell-icon" :class="`is-${span.icon}`" aria-hidden="true" /><span v-if="span.avatar" class="desk-cell-avatar" :style="{ '--desk-avatar-hue': String(span.avatar.hue) }" aria-hidden="true">{{ span.avatar.initials }}</span
         >{{ span.text }}</span
       >
     </span>

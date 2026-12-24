@@ -366,7 +366,10 @@
                   <DesignerSelect label="Size" field-id="grid-layout-size" :value="editingField.size" :choices="SIZE_CHOICES" @change="onSize" />
                   <DesignerSelect label="Place" field-id="grid-layout-place" :value="editingField.place" :choices="PLACE_CHOICES" @change="onPlace" />
                 </div>
-                <label class="desk-grid-designer-checks"><input type="checkbox" :checked="editingField.bold" @change="onBold" /> Bold</label>
+                <div class="desk-grid-studio-pair">
+                  <DesignerSelect label="Icon" field-id="grid-layout-icon" :value="editingField.icon" :choices="ICON_CHOICES" @change="onIcon" />
+                  <label class="desk-grid-designer-checks"><input type="checkbox" :checked="editingField.bold" @change="onBold" /> Bold</label>
+                </div>
               </div>
             </details>
             <details class="desk-grid-studio-section">
@@ -398,6 +401,7 @@
                     <DesignerSelect label="Then look" :field-id="`grid-layout-rule-look-${ruleIndex}`" :value="rule.look ?? editingField.look" :choices="LOOK_CHOICES" @change="patchRule(ruleIndex, { look: lookOf($event) })" />
                     <DesignerSelect label="Then color" :field-id="`grid-layout-rule-tone-${ruleIndex}`" :value="rule.tone ?? 'danger'" :choices="TONE_CHOICES" @change="patchRule(ruleIndex, { tone: toneOf($event) })" />
                   </div>
+                  <DesignerSelect label="Then icon" :field-id="`grid-layout-rule-icon-${ruleIndex}`" :value="rule.icon ?? ''" :choices="RULE_ICON_CHOICES" @change="onRuleIcon(ruleIndex, $event)" />
                   <div class="desk-grid-studio-filter-head">
                     <label class="desk-grid-designer-checks"><input type="checkbox" :checked="rule.bold === true" @change="onRuleBold(ruleIndex, $event)" /> Bold</label>
                     <button type="button" class="desk-grid-studio-icon" title="Remove rule" @click="removeRule(ruleIndex)">×</button>
@@ -446,7 +450,7 @@ import {
 } from './edit';
 import { newLayoutId } from './useDeskGridLayouts';
 import type { DeskCellBlock } from '../types';
-import type { DeskCatalogField, DeskCellPart, DeskFieldCatalog, DeskFieldFormatters, DeskGridLayout, DeskGridLayoutView, DeskLayoutColumn, DeskListPart, DeskListShow, DeskPartLook, DeskPartPad, DeskPartPlace, DeskPartSize, DeskPartStyle, DeskPartTone, DeskStyleRule, DeskRowRule } from './types';
+import type { DeskCatalogField, DeskCellPart, DeskFieldCatalog, DeskFieldFormatters, DeskGridLayout, DeskGridLayoutView, DeskLayoutColumn, DeskListPart, DeskListShow, DeskPartIcon, DeskPartLook, DeskPartPad, DeskPartPlace, DeskPartSize, DeskPartStyle, DeskPartTone, DeskStyleRule, DeskRowRule } from './types';
 import { DESK_DEFAULT_LAYOUT_ID, DESK_FIELD_PAD, DESK_LAYOUT_NOTE_MAX, isFieldPart, isListPart, partFieldKey } from './types';
 
 const open = defineModel<boolean>('open', { required: true });
@@ -500,6 +504,18 @@ const LOOK_CHOICES = [
   { value: 'box', label: 'Box' },
   { value: 'avatar', label: 'Initials avatar' },
 ];
+const ICON_CHOICES: { value: '' | DeskPartIcon; label: string }[] = [
+  { value: '', label: 'None' },
+  { value: 'lock', label: 'Lock' },
+  { value: 'warning', label: 'Warning' },
+  { value: 'check', label: 'Check' },
+  { value: 'clock', label: 'Clock' },
+  { value: 'star', label: 'Star' },
+  { value: 'info', label: 'Info' },
+  { value: 'flag', label: 'Flag' },
+];
+/** A rule keeps the field's icon (blank), sets one, or takes it away. */
+const RULE_ICON_CHOICES = [{ value: '', label: 'As the field' }, { value: 'none', label: 'No icon' }, ...ICON_CHOICES.slice(1)];
 const TONE_CHOICES = [
   { value: 'default', label: 'Default' },
   { value: 'muted', label: 'Muted' },
@@ -577,6 +593,7 @@ const editingField = computed((): {
   tone: DeskPartTone;
   size: DeskPartSize;
   bold: boolean;
+  icon: '' | DeskPartIcon;
   place: DeskPartPlace;
   pad: DeskPartPad;
   rules: DeskStyleRule[];
@@ -594,6 +611,7 @@ const editingField = computed((): {
     tone: style?.tone ?? 'default',
     size: style?.size ?? 'normal',
     bold: style?.bold === true,
+    icon: style?.icon ?? '',
     place: style?.place ?? 'left',
     pad: { ...style?.pad },
     rules: isFieldPart(part) ? [...(part.rules ?? [])] : [],
@@ -959,7 +977,7 @@ function onPartLabel(event: Event): void {
   onPartLabelText((event.target as HTMLInputElement).value);
 }
 
-function writeField(patch: { style?: DeskFieldStylePatch; rules?: DeskStyleRule[] }): void {
+function writeField(patch: { style?: DeskPartStyle; rules?: DeskStyleRule[] }): void {
   const spot = editing.value;
   const field = editingField.value;
   if (!spot || !field) return;
@@ -971,11 +989,12 @@ interface DeskFieldStylePatch {
   tone?: DeskPartTone;
   size?: DeskPartSize;
   bold?: boolean;
+  icon?: '' | DeskPartIcon;
   place?: DeskPartPlace;
   pad?: DeskPartPad;
 }
 
-function styleOf(field: { look: DeskPartLook; tone: DeskPartTone; size: DeskPartSize; bold: boolean; place: DeskPartPlace; pad: DeskPartPad }, patch: DeskFieldStylePatch = {}): DeskPartStyle {
+function styleOf(field: { look: DeskPartLook; tone: DeskPartTone; size: DeskPartSize; bold: boolean; icon: '' | DeskPartIcon; place: DeskPartPlace; pad: DeskPartPad }, patch: DeskFieldStylePatch = {}): DeskPartStyle {
   const look = patch.look ?? field.look;
   const tone = patch.tone ?? field.tone;
   const size = patch.size ?? field.size;
@@ -984,6 +1003,8 @@ function styleOf(field: { look: DeskPartLook; tone: DeskPartTone; size: DeskPart
   const pad = patch.pad ?? field.pad;
   const style: DeskPartStyle = { look, tone, size };
   if (bold) style.bold = true;
+  const icon = patch.icon ?? field.icon;
+  if (icon) style.icon = icon;
   if (place === 'right') style.place = 'right';
   if (pad.top !== undefined || pad.right !== undefined || pad.bottom !== undefined || pad.left !== undefined) style.pad = pad;
   return style;
@@ -1005,6 +1026,26 @@ function onSize(value: string): void {
   const field = editingField.value;
   if (!field) return;
   writeField({ style: styleOf(field, { size: sizeOf(value) }) });
+}
+
+function iconOf(value: string): '' | DeskPartIcon {
+  return ICON_CHOICES.find((choice) => choice.value === value)?.value ?? '';
+}
+
+function onIcon(value: string): void {
+  const field = editingField.value;
+  if (!field) return;
+  writeField({ style: styleOf(field, { icon: iconOf(value) }) });
+}
+
+function onRuleIcon(index: number, value: string): void {
+  const rule = editingField.value?.rules[index];
+  if (!rule) return;
+  const next: DeskStyleRule = { ...rule };
+  const icon = value === 'none' ? 'none' : iconOf(value);
+  if (icon) next.icon = icon;
+  else delete next.icon;
+  replaceRule(index, next);
 }
 
 function onBold(event: Event): void {
@@ -1065,6 +1106,7 @@ function keptStyle(rule: DeskStyleRule): DeskStyleRule {
   if (rule.look) next.look = rule.look;
   if (rule.tone) next.tone = rule.tone;
   if (rule.bold) next.bold = true;
+  if (rule.icon) next.icon = rule.icon;
   return next;
 }
 

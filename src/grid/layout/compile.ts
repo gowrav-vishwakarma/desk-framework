@@ -26,6 +26,7 @@ import {
   type DeskLayoutColumn,
   type DeskListPart,
   type DeskLockedColumn,
+  type DeskPartIcon,
   type DeskPartLook,
   type DeskPartPad,
   type DeskPartPlace,
@@ -145,6 +146,7 @@ function moreText(more: number): string {
 }
 
 const LOOKS = new Set<DeskPartLook>(['text', 'chip', 'box', 'avatar']);
+const ICONS = new Set<DeskPartIcon>(['lock', 'warning', 'check', 'clock', 'star', 'info', 'flag']);
 const TONES = new Set<DeskPartTone>(['default', 'muted', 'success', 'warning', 'danger', 'info']);
 const SIZES = new Set<DeskPartSize>(['small', 'normal', 'large']);
 const OPS = new Set<DeskStyleOp>(['eq', 'ne', 'gt', 'lt', 'contains', 'empty']);
@@ -171,10 +173,11 @@ function cleanStyle(style: DeskPartStyle | undefined): DeskPartStyle | undefined
   if (style.tone && TONES.has(style.tone) && style.tone !== 'default') next.tone = style.tone;
   if (style.size && SIZES.has(style.size) && style.size !== 'normal') next.size = style.size;
   if (style.bold) next.bold = true;
+  if (style.icon && ICONS.has(style.icon)) next.icon = style.icon;
   if (style.place && PLACES.has(style.place) && style.place !== 'left') next.place = style.place;
   const pad = cleanPad(style.pad);
   if (pad) next.pad = pad;
-  return next.look || next.tone || next.size || next.bold || next.place || next.pad ? next : undefined;
+  return next.look || next.tone || next.size || next.bold || next.icon || next.place || next.pad ? next : undefined;
 }
 
 function singleValueField(catalog: DeskFieldCatalog, key: string): boolean {
@@ -227,7 +230,8 @@ function cleanRules(rules: DeskStyleRule[] | undefined, catalog: DeskFieldCatalo
     if (rule.look && LOOKS.has(rule.look)) next.look = rule.look;
     if (rule.tone && TONES.has(rule.tone)) next.tone = rule.tone;
     if (rule.bold) next.bold = true;
-    if (!next.look && !next.tone && !next.bold) continue;
+    if (rule.icon && (rule.icon === 'none' || ICONS.has(rule.icon))) next.icon = rule.icon;
+    if (!next.look && !next.tone && !next.bold && !next.icon) continue;
     out.push(next);
   }
   return out;
@@ -341,6 +345,8 @@ export function styleFor(
   if (rule?.tone === 'default') delete merged.tone;
   else if (rule?.tone) merged.tone = rule.tone;
   if (rule?.bold) merged.bold = true;
+  if (rule?.icon === 'none') delete merged.icon;
+  else if (rule?.icon) merged.icon = rule.icon;
   return cleanStyle(merged);
 }
 
@@ -354,6 +360,7 @@ function spanOf(text: string, style?: DeskPartStyle): DeskCellSpan {
   if (style?.tone) span.tone = style.tone;
   if (style?.size) span.size = style.size;
   if (style?.bold) span.bold = true;
+  if (style?.icon) span.icon = style.icon;
   if (style?.place === 'right') span.place = 'right';
   if (style?.pad) span.pad = style.pad;
   return span;
@@ -410,7 +417,7 @@ export function cellBlocks(
       const kept = pieces.filter((piece) => piece.text !== '');
       pieces = [];
       if (kept.length === 0) return;
-      const faced = kept.some((piece) => piece.look || piece.tone || piece.size || piece.bold || piece.place || piece.pad);
+      const faced = kept.some((piece) => piece.look || piece.tone || piece.size || piece.bold || piece.icon || piece.place || piece.pad);
       if (!faced) {
         blocks.push({ kind: 'text', text: kept.map((piece) => piece.text).join(separator) });
         return;

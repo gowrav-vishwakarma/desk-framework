@@ -96,6 +96,8 @@ export interface DeskListPart {
 export type DeskPartLook = 'text' | 'chip' | 'box' | 'avatar';
 export type DeskPartTone = 'default' | 'muted' | 'success' | 'warning' | 'danger' | 'info';
 export type DeskPartSize = 'small' | 'normal' | 'large';
+/** A small icon before the value, in the value's colour. `none` in a rule takes the field's icon away. */
+export type DeskPartIcon = 'lock' | 'warning' | 'check' | 'clock' | 'star' | 'info' | 'flag';
 export type DeskPartPlace = 'left' | 'right';
 export type DeskStyleOp = 'eq' | 'ne' | 'gt' | 'lt' | 'contains' | 'empty';
 
@@ -118,6 +120,7 @@ export interface DeskPartStyle {
   tone?: DeskPartTone;
   size?: DeskPartSize;
   bold?: boolean;
+  icon?: DeskPartIcon;
   /** Where the field sits on its line. `right` pushes it to the end, so another field can stay on the left. */
   place?: DeskPartPlace;
   pad?: DeskPartPad;
@@ -144,6 +147,7 @@ export interface DeskStyleRule {
   look?: DeskPartLook;
   tone?: DeskPartTone;
   bold?: boolean;
+  icon?: DeskPartIcon | 'none';
 }
 
 /** A catalog field with an optional label and look. A bare string is the same field with neither. */
