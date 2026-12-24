@@ -189,14 +189,22 @@ function singleValueField(catalog: DeskFieldCatalog, key: string): boolean {
   return Boolean(catalogField(catalog, key) && !manyRelationOf(catalog, key));
 }
 
-const ruleKeyCache = new WeakMap<readonly DeskCatalogField[], { relations: readonly DeskCatalogRelation[]; keys: readonly string[] }>();
+const ruleKeyCache = new WeakMap<
+  readonly DeskCatalogField[],
+  { relations: readonly DeskCatalogRelation[]; always: readonly string[] | undefined; keys: readonly string[] }
+>();
 
-/** Catalog fields a condition may name. List fields stay out. */
+/**
+ * Catalog fields a condition may name. List fields stay out. The catalog's `always` keys count
+ * too: every layout fetches them, so a page's own rules work before a fuller catalog arrives.
+ */
 export function ruleFieldKeys(catalog: DeskFieldCatalog): readonly string[] {
   const cached = ruleKeyCache.get(catalog.fields);
-  if (cached && cached.relations === catalog.relations) return cached.keys;
+  if (cached && cached.relations === catalog.relations && cached.always === catalog.always) return cached.keys;
   const keys = catalog.fields.filter((field) => expressionKey(field.key) && !manyRelationOf(catalog, field.key)).map((field) => field.key);
-  ruleKeyCache.set(catalog.fields, { relations: catalog.relations, keys });
+  const named = new Set(keys);
+  for (const key of catalog.always ?? []) if (!named.has(key) && expressionKey(key)) keys.push(key);
+  ruleKeyCache.set(catalog.fields, { relations: catalog.relations, always: catalog.always, keys });
   return keys;
 }
 

@@ -130,3 +130,23 @@ describe('row rules', () => {
     wrapper.unmount();
   });
 });
+
+describe('row rules on always-fetched fields', () => {
+  // A page's own catalog: `isDefault` is fetched on every layout but is no column (the server catalog adds it later).
+  const own: DeskFieldCatalog = { relations: [], fields: [{ key: 'name', label: 'Name', type: 'text' }], always: ['id', 'isDefault'] };
+
+  it('a rule may name an always field before any fuller catalog arrives, and it reads true as Yes', () => {
+    const keys = ruleFieldKeys(own);
+    expect(keys).toEqual(['name', 'id', 'isDefault']);
+    const rules = cleanRowRules([{ when: 'isDefault = "Yes"', tint: 'light-grey' }], keys);
+    expect(rowRuleKeys(rules, keys)).toEqual(['isDefault']);
+    const look = rowLookFor(rules, keys, (row, key) => fieldScalar(row, key, own))!;
+    expect([{ id: 1, isDefault: true }, { id: 2, isDefault: false }].map((row) => look.rowClass(row))).toEqual(['desk-row-tint-light-grey', '']);
+  });
+
+  it('the keys follow a catalog whose always list changes on the same fields array', () => {
+    const fields = own.fields;
+    expect(ruleFieldKeys({ ...own, fields, always: ['id'] })).toEqual(['name', 'id']);
+    expect(ruleFieldKeys({ ...own, fields, always: ['id', 'isDefault'] })).toEqual(['name', 'id', 'isDefault']);
+  });
+});
