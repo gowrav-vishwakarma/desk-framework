@@ -360,6 +360,12 @@
   font-size: 0.9rem;
 }
 
+/* A bigger circle hangs below the text line, so the value stays level with the row's other cells. */
+.desk-cell-span.is-avatar:has(> .desk-cell-avatar.is-medium),
+.desk-cell-span.is-avatar:has(> .desk-cell-avatar.is-large) {
+  align-items: flex-start;
+}
+
 .desk-cell-span.is-avatar:has(> .desk-cell-avatar.is-large) {
   gap: 9px;
 }
