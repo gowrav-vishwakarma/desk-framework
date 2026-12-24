@@ -363,7 +363,7 @@ import DeskGridRowActions from './DeskGridRowActions.vue';
 import DeskGridLayoutMenu from './layout/DeskGridLayoutMenu.vue';
 import type { DeskGridLayoutCommand, DeskGridLayoutMenuState } from './layout/types';
 import { isDeskDialogTarget, type DeskBackDialog, type DeskCellTag, type DeskColumn, type DeskColumnTextLayout, type DeskCursor, type DeskGridApi, type DeskGridMode, type DeskGridOption, type DeskGridRow, type DeskGridSortAction, type DeskLookupConfig, type DeskNextFocus, type DeskRange, type DeskRowAction } from './types';
-import { afterBlankMove, cellOpensOnEnter, cellText, columnOptions, currencyCaption, editorText, footText, isReadonly, optionLabel, parseEditorValue, resolveColumnLookup, summaryValue, asNumber, typedCellValue } from './display';
+import { afterBlankMove, cellOpensOnEnter, cellText, columnOptions, currencyCaption, editorText, footText, isReadonly, optionLabel, parseEditorValue, resolveColumnLookup, summaryValue, asNumber, typedCellValue, commitText } from './display';
 import { typed, typingFor } from '../form/typing';
 import { isDeskBlankHit } from '../form/blank';
 import { lookupField } from '../form/lookupField';
@@ -2039,7 +2039,7 @@ function writeCell(rowIndex: number, column: DeskColumn, typed: unknown): void {
   const value = typedCellValue(column, typed);
   if (column.commit) {
     const record = value && typeof value === 'object' && !Array.isArray(value) ? (value as Record<string, unknown>) : null;
-    column.commit(row, typeof value === 'string' ? value : '', record);
+    column.commit(row, commitText(value), record);
   } else {
     row[column.id] = value;
   }

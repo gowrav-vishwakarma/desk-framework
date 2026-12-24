@@ -340,6 +340,7 @@ export interface DeskColumn<T extends Record<string, unknown> = Record<string, u
   /**
    * Writes the edit onto the row. When set, the grid does not store the column id
    * or a companion `${id}Id`. The column decides which real fields change.
+   * `text`: what was typed; a number editor's number as its digits, at the column's `decimals` ("2.5"); '' when blank.
    */
   commit?: (row: T, text: string, record?: Record<string, unknown> | null) => void;
   /**

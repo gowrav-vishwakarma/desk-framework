@@ -165,6 +165,16 @@ export { currencyCaption } from '../currency/money';
  * quantity / rate places), so the screen never holds digits that will not be saved (Ankpal decision 16: 1.23456 typed
  * with 3 places is 1.235). Anything else as it is.
  */
+/**
+ * The text a column's `commit` receives for a written value: the typed text, a number (a number editor's value, already at
+ * the column's places) as its digits, '' for a blank cell or a picked record (the record comes as `commit`'s third argument).
+ */
+export function commitText(value: unknown): string {
+  if (typeof value === 'string') return value;
+  if (typeof value === 'number' && Number.isFinite(value)) return String(value);
+  return '';
+}
+
 export function typedCellValue(column: Pick<DeskColumn, 'decimals'>, value: unknown): unknown {
   if (column.decimals === undefined || typeof value !== 'number' || !Number.isFinite(value)) return value;
   return roundDeskDecimal(value, placesFor(column.decimals));

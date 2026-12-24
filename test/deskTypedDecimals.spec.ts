@@ -46,3 +46,49 @@ describe("a totals or foot line's value is shown as a body cell of its column sh
     expect(footText(money, {})).toBe('');
   });
 });
+
+describe("a column's commit gets what was typed, a number too", () => {
+  it('commitText: text as typed, a number as its digits, blank and records as empty text', async () => {
+    const { commitText } = await import('../src/grid/display');
+    expect([commitText('PCS'), commitText(2.5), commitText(0), commitText(-12), commitText(null), commitText(undefined), commitText(Number.NaN), commitText({ id: 1 })]).toEqual(['PCS', '2.5', '0', '-12', '', '', '', '']);
+  });
+
+  it('a number cell with decimals and a commit: the commit gets the typed figure at the places ("2.567" → "2.57"), the decoy text column its text', async () => {
+    const { flushPromises, mount } = await import('@vue/test-utils');
+    const { vi } = await import('vitest');
+    const DeskGrid = (await import('../src/grid/DeskGrid.vue')).default;
+    vi.stubGlobal('ResizeObserver', class { observe(): void {} unobserve(): void {} disconnect(): void {} });
+    const got: Array<[string, string]> = [];
+    const row: Record<string, unknown> = { id: 1, rate: null, note: '' };
+    const wrapper = mount(DeskGrid, {
+      props: {
+        fieldId: 'lines',
+        mode: 'entry',
+        rows: [row],
+        columns: [
+          { id: 'rate', header: 'Rate', width: 100, editor: 'number', type: 'number', decimals: 2, commit: (r: Record<string, unknown>, text: string) => { got.push(['rate', text]); r.rate = text === '' ? null : Number(text); } },
+          { id: 'note', header: 'Note', width: 100, editor: 'text', type: 'text', commit: (r: Record<string, unknown>, text: string) => { got.push(['note', text]); r.note = text; } },
+        ],
+      },
+      attachTo: document.body,
+    });
+    const press = async (key: string) => {
+      await wrapper.get('.table-content').trigger('keydown', { key });
+      await flushPromises();
+    };
+    const typeIn = async (text: string) => {
+      const input = wrapper.get('.input-square input');
+      (input.element as HTMLInputElement).value += text;
+      await input.trigger('input');
+    };
+    await press('2');
+    await typeIn('.567');
+    await press('Tab');
+    await press('x');
+    await typeIn('y');
+    await press('Tab');
+    expect(got).toEqual([['rate', '2.57'], ['note', 'xy']]);
+    expect([row.rate, row.note]).toEqual([2.57, 'xy']);
+    wrapper.unmount();
+  });
+});
