@@ -551,7 +551,8 @@ A list page whose filter is the grid's own column boxes uses `DeskLayoutGrid`: t
 grid and designer in one, given `layouts`, `designer`, the paging bind (`DeskGridPagingBind`) and
 row actions. `catalogFromColumns(columns)` gives such a list a catalog from its columns. A list whose rows are picked
 for an action passes `pick-column` (a `pick: true` column, drawn before the layout's columns) and `v-model:picked`
-(see Picking rows).
+(see Picking rows). `@filter` tells the page a column filter was typed (the layout has it already): a list whose picks
+must be of the rows filtered clears them there.
 
 ## Focus is the framework's job
 

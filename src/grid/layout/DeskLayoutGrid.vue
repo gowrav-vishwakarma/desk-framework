@@ -17,7 +17,7 @@
     :layout-designer="layouts.menu.value"
     @open="emit('open', $event)"
     @edit-record="emit('editRecord', $event)"
-    @filter="layouts.onFilter"
+    @filter="onFilter"
     @sort="layouts.onSort"
     @action="emit('action', $event)"
     @update:hidden="layouts.onHidden"
@@ -69,7 +69,14 @@ const emit = defineEmits<{
   open: [row: DeskGridRow];
   editRecord: [row: DeskGridRow];
   action: [payload: { name: string; row: DeskGridRow }];
+  /** A column filter typed, after the layout took it: the list shows other rows (a page may clear its picks). */
+  filter: [values: Record<string, string>];
 }>();
+
+function onFilter(values: Record<string, string>): void {
+  props.layouts.onFilter(values);
+  emit('filter', values);
+}
 
 /** Paging, the picks list when bound, and the layout's row looks when it has any. */
 const gridBind = computed(() => {
