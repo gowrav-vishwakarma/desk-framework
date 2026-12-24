@@ -76,6 +76,23 @@ describe('letter case and shipped field looks', () => {
     const type = shippedLayout([{ id: 'type', header: 'Type' }], groups, { fieldLooks: { type: { style: { look: 'avatar', case: 'words' } } } }).columns[0]!;
     expect(cellBlocks(type, { id: 1, type: 'SUB_GROUP' }, groups)[0]).toMatchObject({ spans: [{ avatar: { initials: 'SG' } }] });
   });
+
+  it('an avatar is small unless medium or large is asked; a size without the avatar look or an unknown one is dropped', () => {
+    const drawn = (style: Record<string, unknown>) => {
+      const name = shippedLayout(columns, accounts, { fieldLooks: { name: { style } } }).columns[0]!;
+      return cellBlocks(name, { id: 1, name: 'Ravi Kumar', status: 'active' }, accounts)[0];
+    };
+    expect(drawn({ look: 'avatar' })).toEqual({ kind: 'line', spans: [{ text: 'Ravi Kumar', look: 'avatar', avatar: { initials: 'RK', hue: expect.any(Number) } }] });
+    expect(drawn({ look: 'avatar', avatarSize: 'small' })).toEqual(drawn({ look: 'avatar' }));
+    expect(drawn({ look: 'avatar', avatarSize: 'medium' })).toMatchObject({ spans: [{ avatar: { initials: 'RK', size: 'medium' } }] });
+    expect(drawn({ look: 'avatar', avatarSize: 'large' })).toMatchObject({ spans: [{ avatar: { initials: 'RK', size: 'large' } }] });
+    expect(drawn({ look: 'avatar', avatarSize: 'huge' })).toEqual(drawn({ look: 'avatar' }));
+    expect(drawn({ look: 'chip', avatarSize: 'large' })).toEqual({ kind: 'line', spans: [{ text: 'Ravi Kumar', look: 'chip' }] });
+    const name = shippedLayout(columns, accounts, { fieldLooks: { name: { style: { look: 'avatar', avatarSize: 'large' } } } }).columns[0]!;
+    const wrapper = mount(DeskCellBlocks, { props: { blocks: cellBlocks(name, { id: 1, name: 'Ravi Kumar' }, accounts) } });
+    expect(wrapper.get('.desk-cell-avatar').classes()).toEqual(['desk-cell-avatar', 'is-large']);
+    expect(blocksText(cellBlocks(name, { id: 1, name: 'Ravi Kumar' }, accounts))).toBe('Ravi Kumar');
+  });
 });
 
 describe('two values: any positive values, a ready look, ordinary rules', () => {

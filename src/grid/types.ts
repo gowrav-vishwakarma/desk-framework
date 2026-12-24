@@ -396,7 +396,7 @@ export interface DeskCellSpan {
   /** For the `bar` look: the value's share of the page's largest, -1 to 1. */
   bar?: number;
   /** For the `avatar` look: the circle's letters and hue. */
-  avatar?: { initials: string; hue: number };
+  avatar?: { initials: string; hue: number; size?: 'medium' | 'large' };
   tone?: 'default' | 'muted' | 'success' | 'warning' | 'danger' | 'info';
   size?: 'small' | 'normal' | 'large';
   bold?: boolean;

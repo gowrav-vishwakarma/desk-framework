@@ -348,6 +348,22 @@
   color: hsl(var(--desk-avatar-hue) 45% var(--desk-avatar-text-light, 32%));
 }
 
+.desk-cell-avatar.is-medium {
+  width: var(--desk-avatar-size-medium, 28px);
+  height: var(--desk-avatar-size-medium, 28px);
+  font-size: 0.74rem;
+}
+
+.desk-cell-avatar.is-large {
+  width: var(--desk-avatar-size-large, 38px);
+  height: var(--desk-avatar-size-large, 38px);
+  font-size: 0.9rem;
+}
+
+.desk-cell-span.is-avatar:has(> .desk-cell-avatar.is-large) {
+  gap: 9px;
+}
+
 .desk-cell-span.is-end {
   margin-left: auto;
 }

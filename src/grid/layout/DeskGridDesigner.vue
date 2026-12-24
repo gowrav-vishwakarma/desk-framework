@@ -372,6 +372,9 @@
                   <DesignerSelect label="Letters" field-id="grid-layout-case" :value="editingField.case" :choices="CASE_CHOICES" @change="onCase" />
                   <label class="desk-grid-designer-checks"><input type="checkbox" :checked="editingField.bold" @change="onBold" /> Bold</label>
                 </div>
+                <div v-if="editingField.look === 'avatar'" class="desk-grid-studio-pair">
+                  <DesignerSelect label="Initials size" field-id="grid-layout-avatar-size" :value="editingField.avatarSize" :choices="AVATAR_SIZE_CHOICES" @change="onAvatarSize" />
+                </div>
               </div>
             </details>
             <details class="desk-grid-studio-section">
@@ -456,7 +459,7 @@ import {
 } from './edit';
 import { newLayoutId } from './useDeskGridLayouts';
 import type { DeskCellBlock } from '../types';
-import type { DeskCatalogField, DeskCellPart, DeskFieldCatalog, DeskFieldFormatters, DeskGridLayout, DeskGridLayoutView, DeskLayoutColumn, DeskListPart, DeskListShow, DeskPartCase, DeskPartIcon, DeskPartLook, DeskPartPad, DeskPartPlace, DeskPartSize, DeskPartStyle, DeskPartTone, DeskStyleRule, DeskRowRule, DeskGridSpacing } from './types';
+import type { DeskCatalogField, DeskCellPart, DeskFieldCatalog, DeskFieldFormatters, DeskGridLayout, DeskGridLayoutView, DeskLayoutColumn, DeskListPart, DeskListShow, DeskPartCase, DeskPartIcon, DeskPartLook, DeskPartPad, DeskPartPlace, DeskPartSize, DeskAvatarSize, DeskPartStyle, DeskPartTone, DeskStyleRule, DeskRowRule, DeskGridSpacing } from './types';
 import { DESK_DEFAULT_LAYOUT_ID, DESK_FIELD_PAD, DESK_LAYOUT_NOTE_MAX, isFieldPart, isListPart, partFieldKey } from './types';
 
 const open = defineModel<boolean>('open', { required: true });
@@ -550,6 +553,11 @@ const SIZE_CHOICES = [
   { value: 'normal', label: 'Normal' },
   { value: 'large', label: 'Large' },
 ];
+const AVATAR_SIZE_CHOICES: { value: DeskAvatarSize; label: string }[] = [
+  { value: 'small', label: 'Small' },
+  { value: 'medium', label: 'Medium' },
+  { value: 'large', label: 'Large' },
+];
 const FACE_CHOICES = [
   { value: 'company', label: 'Company currency' },
   { value: 'document', label: 'Document currency' },
@@ -616,6 +624,7 @@ const editingField = computed((): {
   case: '' | DeskPartCase;
   place: DeskPartPlace;
   pad: DeskPartPad;
+  avatarSize: DeskAvatarSize;
   rules: DeskStyleRule[];
 } | null => {
   const part = partAt(editing.value);
@@ -637,6 +646,7 @@ const editingField = computed((): {
     case: style?.case ?? '',
     place: style?.place ?? 'left',
     pad: { ...style?.pad },
+    avatarSize: style?.avatarSize ?? 'small',
     rules: isFieldPart(part) ? [...(part.rules ?? [])] : [],
   };
 });
@@ -1019,9 +1029,10 @@ interface DeskFieldStylePatch {
   case?: '' | DeskPartCase;
   place?: DeskPartPlace;
   pad?: DeskPartPad;
+  avatarSize?: DeskAvatarSize;
 }
 
-function styleOf(field: { look: DeskPartLook; tone: DeskPartTone; size: DeskPartSize; bold: boolean; icon: '' | DeskPartIcon; case: '' | DeskPartCase; place: DeskPartPlace; pad: DeskPartPad }, patch: DeskFieldStylePatch = {}): DeskPartStyle {
+function styleOf(field: { look: DeskPartLook; tone: DeskPartTone; size: DeskPartSize; bold: boolean; icon: '' | DeskPartIcon; case: '' | DeskPartCase; place: DeskPartPlace; pad: DeskPartPad; avatarSize: DeskAvatarSize }, patch: DeskFieldStylePatch = {}): DeskPartStyle {
   const look = patch.look ?? field.look;
   const tone = patch.tone ?? field.tone;
   const size = patch.size ?? field.size;
@@ -1036,6 +1047,8 @@ function styleOf(field: { look: DeskPartLook; tone: DeskPartTone; size: DeskPart
   if (letters) style.case = letters;
   if (place === 'right') style.place = 'right';
   if (pad.top !== undefined || pad.right !== undefined || pad.bottom !== undefined || pad.left !== undefined) style.pad = pad;
+  const avatarSize = patch.avatarSize ?? field.avatarSize;
+  if (look === 'avatar' && avatarSize !== 'small') style.avatarSize = avatarSize;
   return style;
 }
 
@@ -1043,6 +1056,13 @@ function onLook(value: string): void {
   const field = editingField.value;
   if (!field) return;
   writeField({ style: styleOf(field, { look: lookOf(value) }) });
+}
+
+function onAvatarSize(value: string): void {
+  const field = editingField.value;
+  if (!field) return;
+  const avatarSize = AVATAR_SIZE_CHOICES.find((choice) => choice.value === value)?.value ?? 'small';
+  writeField({ style: styleOf(field, { avatarSize }) });
 }
 
 function onTone(value: string): void {

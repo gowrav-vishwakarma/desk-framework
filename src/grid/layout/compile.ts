@@ -33,6 +33,7 @@ import {
   type DeskPartLook,
   type DeskPartPad,
   type DeskPartPlace,
+  type DeskAvatarSize,
   type DeskPartSize,
   type DeskPartStyle,
   type DeskPartTone,
@@ -155,6 +156,7 @@ const ICONS = new Set<DeskPartIcon>(['lock', 'warning', 'check', 'cross', 'dot',
 const SPACINGS = new Set<DeskGridSpacing>(['comfortable', 'roomy']);
 const TONES = new Set<DeskPartTone>(['default', 'muted', 'success', 'warning', 'danger', 'info']);
 const SIZES = new Set<DeskPartSize>(['small', 'normal', 'large']);
+const AVATAR_SIZES = new Set<DeskAvatarSize>(['small', 'medium', 'large']);
 const CASES = new Set<DeskPartCase>(['capitalize', 'words', 'upper', 'lower']);
 const OPS = new Set<DeskStyleOp>(['eq', 'ne', 'gt', 'lt', 'contains', 'empty']);
 
@@ -186,7 +188,8 @@ function cleanStyle(style: DeskPartStyle | undefined): DeskPartStyle | undefined
   const pad = cleanPad(style.pad);
   if (pad) next.pad = pad;
   if (style.hideText) next.hideText = true;
-  return next.look || next.tone || next.size || next.bold || next.icon || next.case || next.place || next.pad || next.hideText ? next : undefined;
+  if (style.avatarSize && AVATAR_SIZES.has(style.avatarSize) && style.avatarSize !== 'small') next.avatarSize = style.avatarSize;
+  return next.look || next.tone || next.size || next.bold || next.icon || next.case || next.place || next.pad || next.hideText || next.avatarSize ? next : undefined;
 }
 
 function singleValueField(catalog: DeskFieldCatalog, key: string): boolean {
@@ -382,7 +385,7 @@ function spanOf(text: string, style?: DeskPartStyle, bar?: number): DeskCellSpan
   if (style?.look === 'bar' && bar !== undefined) span.bar = bar;
   if (style?.look === 'avatar') {
     const initials = avatarInitials(span.shown ?? text);
-    if (initials) span.avatar = { initials, hue: avatarHue(text) };
+    if (initials) span.avatar = { initials, hue: avatarHue(text), ...(style.avatarSize === 'medium' || style.avatarSize === 'large' ? { size: style.avatarSize } : {}) };
   }
   if (style?.tone) span.tone = style.tone;
   if (style?.size) span.size = style.size;

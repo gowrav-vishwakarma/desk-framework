@@ -99,6 +99,8 @@ export interface DeskListPart {
 export type DeskPartLook = 'text' | 'chip' | 'box' | 'avatar' | 'bar';
 export type DeskPartTone = 'default' | 'muted' | 'success' | 'warning' | 'danger' | 'info';
 export type DeskPartSize = 'small' | 'normal' | 'large';
+/** How big the `avatar` look's circle is: small sits inside a text line, large is about twice that. */
+export type DeskAvatarSize = 'small' | 'medium' | 'large';
 /**
  * How the value's letters show: `capitalize` turns a stored `active` into Active, `words` a stored
  * `SUB_GROUP` into Sub Group. Display only: rules, filters and copy read the stored value.
@@ -135,6 +137,8 @@ export interface DeskPartStyle {
   pad?: DeskPartPad;
   /** The text is not drawn: the cell shows its icon only, or nothing. Copy and filters still read the value. */
   hideText?: boolean;
+  /** For the `avatar` look: the circle's size. Small when omitted. */
+  avatarSize?: DeskAvatarSize;
 }
 
 /** One side of a saved comparison. A missing left side is this field. A missing right side uses `value`. */
