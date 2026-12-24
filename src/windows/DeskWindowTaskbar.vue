@@ -167,7 +167,7 @@ useDeskLayer({
   /* Squeezed: the number and a few letters of the title; the rest is clipped, never laid over the next tab. */
   min-width: 4.5em;
   overflow: hidden;
-  border-radius: 4px;
+  border-radius: var(--desk-tab-radius, 4px);
 }
 /* The newest three and the one on screen (four at most) keep their width; the rest give way, and open up under the pointer. */
 .desk-taskbar-item:is(:nth-child(-n + 3), .is-active, :hover, :focus-within) {
@@ -213,8 +213,9 @@ useDeskLayer({
   white-space: nowrap;
 }
 .desk-taskbar-item.is-active {
-  background: var(--desk-hover-bg, #e9ecef);
-  box-shadow: inset 0 -2px 0 var(--desk-cursor, #6c8f6c);
+  background: var(--desk-tab-active-bg, var(--desk-hover-bg, #e9ecef));
+  box-shadow: var(--desk-tab-active-mark, inset 0 -2px 0 var(--desk-cursor, #6c8f6c));
+  color: var(--desk-tab-active-text, inherit);
 }
 .desk-taskbar-item.is-minimized {
   opacity: 0.6;
@@ -224,7 +225,7 @@ useDeskLayer({
   color: var(--desk-hint, #8a5a00);
 }
 .desk-taskbar-item:hover {
-  background: var(--desk-hover-bg, #e9ecef);
+  background: var(--desk-tab-hover-bg, var(--desk-hover-bg, #e9ecef));
 }
 /* The reload: a pill of its own, apart from the tab, so a tab click never reads as a reload. */
 .desk-taskbar-age {

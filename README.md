@@ -170,6 +170,12 @@ registerDeskTheme({ id, label, swatches }); // optional extra theme, CSS under :
 setDeskDefaultTheme(id); // optional: the theme of users who never chose one (Light otherwise); a saved choice always wins
 ```
 
+A theme's CSS sets the colour tokens of `theme/desk-tokens.css`, and, for shape and depth, any of its **theme shape
+tokens** (listed there under THEME-SHAPE-TOKENS): card, popup and dialog radius and shadow, grid lines, header type,
+row stripe and hover, the cell cursor, buttons and their main button, inputs, the menu bar and window tabs. None is set
+by default; every rule carries today's look as its fallback, so a theme sets only what it changes and other themes look
+exactly as before (`test/deskThemeTokens.spec.ts`). `--desk-popup-blur: 0px` keeps menus solid while frosted bars blur.
+
 ### Keys
 
 Every key is an action id with a key list; the preset gives them, the user changes any of them in the keys dialog

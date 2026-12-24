@@ -21,11 +21,13 @@
   max-width: 100%;
   line-height: 1.1;
   overflow: hidden;
-  border: 1px solid var(--desk-grid-line);
-  background: var(--desk-row-bg);
+  border: 1px solid var(--desk-card-line, var(--desk-grid-line));
+  background: var(--desk-card-bg, var(--desk-row-bg));
   color: var(--desk-text);
   min-height: 180px;
   height: 100%;
+  border-radius: var(--desk-card-radius, 0);
+  box-shadow: var(--desk-card-shadow, none);
 }
 
 /** Passive read-only table: same cells as report mode, not a desk field. */
@@ -90,7 +92,7 @@
 .desk-grid .systable th,
 .desk-grid .systable td {
   vertical-align: bottom;
-  padding: 0.2rem 0.3rem;
+  padding: var(--desk-cell-pad-y, 0.2rem) var(--desk-cell-pad-x, 0.3rem);
   font-size: var(--desk-font);
   height: var(--desk-row-height);
   border-top: 0;
@@ -103,11 +105,20 @@
 
 .desk-grid .systable th:not(:last-child),
 .desk-grid .systable td:not(:last-child) {
-  border-right: 1px solid var(--desk-grid-line);
+  border-right: 1px solid var(--desk-grid-vline, var(--desk-grid-line));
 }
 
 .desk-grid .systable tbody tr {
   background: var(--desk-row-bg);
+}
+
+/* Theme tokens (unset: the row colour, as before): every other row a stripe, the row under the mouse a tint. */
+.desk-grid .systable tbody tr:nth-child(even) {
+  background: var(--desk-row-stripe-bg, var(--desk-row-bg));
+}
+
+.desk-grid .systable tbody tr:hover {
+  background: var(--desk-row-hover-bg, var(--desk-row-stripe-bg, var(--desk-row-bg)));
 }
 
 /* One document's lines share a band so the next document reads as a new set. */
@@ -116,7 +127,7 @@
 }
 
 .desk-grid .systable tbody tr:not(:first-child) td {
-  border-top: 1px solid var(--desk-grid-line);
+  border-top: 1px solid var(--desk-grid-hline, var(--desk-grid-line));
 }
 
 .desk-grid .systable tbody td {
@@ -407,17 +418,25 @@
   z-index: 10;
 }
 
+/* Header text colour by theme (unset: inherited); kept below the display-only grid's muted rule. */
+.desk-grid thead :is(th, td) {
+  color: var(--desk-head-text, inherit);
+}
+
 .desk-grid .systable thead th,
 .desk-grid .systable thead td {
-  padding: 0.4rem 0.3rem;
-  font-weight: 400;
+  padding: var(--desk-head-pad-y, 0.4rem) var(--desk-cell-pad-x, 0.3rem);
+  font-weight: var(--desk-head-weight, 400);
+  font-size: var(--desk-head-font, var(--desk-font));
+  text-transform: var(--desk-head-case, none);
+  letter-spacing: var(--desk-head-tracking, normal);
   height: var(--desk-header-height);
   /* Still sticky so the first column pins left, and so resize handles have a box to sit in. */
   position: sticky;
   top: auto;
   z-index: 5;
-  background: var(--desk-header-bg);
-  border-bottom: 1px solid var(--desk-grid-line);
+  background: var(--desk-head-bg, var(--desk-header-bg));
+  border-bottom: 1px solid var(--desk-head-line, var(--desk-grid-line));
 }
 
 .desk-grid .systable thead th .desk-col-grip {
@@ -468,7 +487,8 @@ body.desk-col-dragging {
 }
 
 .desk-grid .systable .first-col {
-  background: var(--desk-header-bg);
+  background: var(--desk-index-bg, var(--desk-header-bg));
+  color: var(--desk-index-text, inherit);
   width: var(--desk-index-width);
   min-width: var(--desk-index-width);
   position: sticky;
@@ -500,6 +520,11 @@ body.desk-col-dragging {
   background: var(--desk-row-selected) !important;
 }
 
+/* A theme may mark the selected row at its left edge (unset: no mark). */
+.desk-grid .systable tr.select td.first-col {
+  box-shadow: var(--desk-row-selected-mark, none);
+}
+
 .desk-grid .systable td.in-range {
   background: var(--desk-range-bg, #d9e6d9);
 }
@@ -520,7 +545,7 @@ body.desk-col-dragging {
 }
 
 .desk-grid .systable tfoot td {
-  background: var(--desk-filter-bg);
+  background: var(--desk-total-bg, var(--desk-filter-bg));
 }
 
 .desk-grid tr.desk-pad td {
@@ -638,10 +663,12 @@ body.desk-col-dragging {
   position: absolute;
   padding: 0;
   z-index: 8;
-  border: 1px solid var(--desk-cell-focus-ring);
+  border: var(--desk-cursor-width, 1px) solid var(--desk-cursor-ring, var(--desk-cell-focus-ring));
   box-sizing: border-box;
   background: transparent;
   pointer-events: none;
+  border-radius: var(--desk-cursor-radius, 0);
+  box-shadow: var(--desk-cursor-glow, none);
 }
 
 .desk-grid .input-square.idle .rb-square {
@@ -760,8 +787,8 @@ body.desk-col-dragging {
   display: flex;
   align-items: center;
   padding: 0 8px;
-  border-top: 1px solid var(--desk-grid-line);
-  background: var(--desk-header-bg);
+  border-top: 1px solid var(--desk-grid-footer-line, var(--desk-grid-line));
+  background: var(--desk-grid-footer-bg, var(--desk-header-bg));
   gap: 12px;
 }
 
@@ -788,14 +815,15 @@ body.desk-col-dragging {
   z-index: 2300;
   max-height: min(16rem, 50vh);
   overflow: auto;
-  border: 1px solid var(--desk-grid-line);
-  background: var(--desk-menu-on-bg, var(--desk-row-bg));
+  border: 1px solid var(--desk-popup-line, var(--desk-grid-line));
+  background: var(--desk-popup-bg, var(--desk-menu-on-bg, var(--desk-row-bg)));
   color: var(--desk-text);
   font-size: var(--desk-font);
   line-height: 1.1;
   text-shadow: var(--desk-text-shadow, none);
-  box-shadow: 0 4px 12px rgb(0 0 0 / 18%);
-  backdrop-filter: blur(var(--desk-chrome-blur, 0px));
+  box-shadow: var(--desk-popup-shadow, 0 4px 12px rgb(0 0 0 / 18%));
+  backdrop-filter: blur(var(--desk-popup-blur, var(--desk-chrome-blur, 0px)));
+  border-radius: var(--desk-popup-radius, 0);
 }
 
 .desk-page-size-menu .hit {
@@ -993,6 +1021,8 @@ body.desk-col-dragging {
   max-height: 235px;
   overflow: auto;
   min-width: 220px;
+  box-shadow: var(--desk-popup-shadow, none);
+  border-radius: var(--desk-popup-radius, 0);
 }
 
 .desk-suggest-table {
@@ -1068,11 +1098,12 @@ body.desk-col-dragging {
   position: fixed;
   z-index: 2300;
   min-width: 160px;
-  background: var(--desk-menu-on-bg, var(--desk-row-bg));
-  border: 1px solid var(--desk-grid-line);
+  background: var(--desk-popup-bg, var(--desk-menu-on-bg, var(--desk-row-bg)));
+  border: 1px solid var(--desk-popup-line, var(--desk-grid-line));
   font-size: var(--desk-font);
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12);
-  backdrop-filter: blur(var(--desk-chrome-blur, 0px));
+  box-shadow: var(--desk-popup-shadow, 0 2px 8px rgba(0, 0, 0, 0.12));
+  backdrop-filter: blur(var(--desk-popup-blur, var(--desk-chrome-blur, 0px)));
+  border-radius: var(--desk-popup-radius, 0);
 }
 
 .desk-grid-menu {
@@ -1081,13 +1112,14 @@ body.desk-col-dragging {
   top: 32px;
   left: 4px;
   min-width: 220px;
-  background: var(--desk-menu-on-bg, var(--desk-row-bg));
-  border: 1px solid var(--desk-grid-line);
+  background: var(--desk-popup-bg, var(--desk-menu-on-bg, var(--desk-row-bg)));
+  border: 1px solid var(--desk-popup-line, var(--desk-grid-line));
   font-size: var(--desk-font);
   max-height: 280px;
   overflow: auto;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12);
-  backdrop-filter: blur(var(--desk-chrome-blur, 0px));
+  box-shadow: var(--desk-popup-shadow, 0 2px 8px rgba(0, 0, 0, 0.12));
+  backdrop-filter: blur(var(--desk-popup-blur, var(--desk-chrome-blur, 0px)));
+  border-radius: var(--desk-popup-radius, 0);
 }
 
 .desk-grid-menu-item {
@@ -1168,11 +1200,12 @@ body.desk-col-dragging {
 .desk-calendar {
   width: 196px;
   padding: 4px;
-  background: var(--desk-menu-on-bg, var(--desk-row-bg));
+  background: var(--desk-popup-bg, var(--desk-menu-on-bg, var(--desk-row-bg)));
   color: var(--desk-text);
-  border: 1px solid var(--desk-grid-line);
+  border: 1px solid var(--desk-popup-line, var(--desk-grid-line));
   font-size: var(--desk-font);
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12);
+  box-shadow: var(--desk-popup-shadow, 0 2px 8px rgba(0, 0, 0, 0.12));
+  border-radius: var(--desk-popup-radius, 0);
 }
 
 .desk-calendar-head {
@@ -1250,11 +1283,12 @@ body.desk-col-dragging {
   z-index: 2300;
   width: 320px;
   padding: 8px;
-  background: var(--desk-menu-on-bg, var(--desk-row-bg));
+  background: var(--desk-popup-bg, var(--desk-menu-on-bg, var(--desk-row-bg)));
   color: var(--desk-text);
-  border: 1px solid var(--desk-grid-line);
+  border: 1px solid var(--desk-popup-line, var(--desk-grid-line));
   font-size: var(--desk-font);
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12);
+  box-shadow: var(--desk-popup-shadow, 0 2px 8px rgba(0, 0, 0, 0.12));
+  border-radius: var(--desk-popup-radius, 0);
 }
 
 .desk-header-filter-choices {
@@ -1339,10 +1373,11 @@ body.desk-col-dragging {
   min-width: 168px;
   max-height: min(240px, calc(100vh - 16px));
   overflow: auto;
-  background: var(--desk-menu-on-bg, var(--desk-row-bg));
-  border: 1px solid var(--desk-grid-line);
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12);
+  background: var(--desk-popup-bg, var(--desk-menu-on-bg, var(--desk-row-bg)));
+  border: 1px solid var(--desk-popup-line, var(--desk-grid-line));
+  box-shadow: var(--desk-popup-shadow, 0 2px 8px rgba(0, 0, 0, 0.12));
   font-size: var(--desk-font);
+  border-radius: var(--desk-popup-radius, 0);
 }
 
 .desk-header-filter-op-item {
@@ -1433,11 +1468,12 @@ body.desk-col-dragging {
   /* Above a dialog (2100), with the other menus opened from a grid. */
   z-index: 2300;
   min-width: 200px;
-  background: var(--desk-menu-on-bg, var(--desk-row-bg));
-  border: 1px solid var(--desk-grid-line);
+  background: var(--desk-popup-bg, var(--desk-menu-on-bg, var(--desk-row-bg)));
+  border: 1px solid var(--desk-popup-line, var(--desk-grid-line));
   font-size: var(--desk-font);
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12);
-  backdrop-filter: blur(var(--desk-chrome-blur, 0px));
+  box-shadow: var(--desk-popup-shadow, 0 2px 8px rgba(0, 0, 0, 0.12));
+  backdrop-filter: blur(var(--desk-popup-blur, var(--desk-chrome-blur, 0px)));
+  border-radius: var(--desk-popup-radius, 0);
 }
 
 .desk-header-column-menu-title {
@@ -1632,11 +1668,12 @@ body.desk-col-dragging {
   min-width: 220px;
   max-height: 180px;
   overflow: auto;
-  background: var(--desk-menu-on-bg, var(--desk-row-bg));
+  background: var(--desk-popup-bg, var(--desk-menu-on-bg, var(--desk-row-bg)));
   color: var(--desk-text);
-  border: 1px solid var(--desk-grid-line);
+  border: 1px solid var(--desk-popup-line, var(--desk-grid-line));
   font-size: var(--desk-font);
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12);
+  box-shadow: var(--desk-popup-shadow, 0 2px 8px rgba(0, 0, 0, 0.12));
+  border-radius: var(--desk-popup-radius, 0);
 }
 
 .desk-currency-pop button {
@@ -1777,21 +1814,23 @@ body.desk-col-dragging {
 .desk-field input,
 .desk-field select,
 .desk-field textarea {
-  height: var(--desk-row-height);
+  height: var(--desk-control-height, var(--desk-row-height));
   font-size: var(--desk-font);
-  border: 1px solid var(--desk-grid-line);
-  background: var(--desk-row-bg);
+  border: 1px solid var(--desk-control-line, var(--desk-grid-line));
+  background: var(--desk-control-bg, var(--desk-row-bg));
   color: var(--desk-text);
-  padding: 0 4px;
+  padding: 0 var(--desk-control-pad-x, 4px);
   outline: none;
   width: 100%;
   box-sizing: border-box;
+  border-radius: var(--desk-control-radius, 0);
 }
 
 .desk-field input:focus,
 .desk-field select:focus,
 .desk-field textarea:focus {
-  border: 2px solid var(--desk-cursor);
+  border: var(--desk-control-focus-border, 2px solid var(--desk-cursor));
+  box-shadow: var(--desk-control-focus-glow, none);
 }
 
 .desk-field .desk-qselect {
@@ -1931,9 +1970,9 @@ body.desk-col-dragging {
   grid-template-columns: minmax(0, 1fr) auto;
   gap: 4px 16px;
   align-items: center;
-  padding: 8px 12px;
-  border-bottom: 1px solid var(--desk-grid-line);
-  background: linear-gradient(180deg, var(--desk-header-bg) 0%, var(--desk-row-bg) 100%);
+  padding: var(--desk-page-header-pad, 8px 12px);
+  border-bottom: var(--desk-page-header-border, 1px solid var(--desk-grid-line));
+  background: var(--desk-page-header-bg, linear-gradient(180deg, var(--desk-header-bg) 0%, var(--desk-row-bg) 100%));
   flex-shrink: 0;
 }
 
@@ -1943,10 +1982,11 @@ body.desk-col-dragging {
 
 .desk-page-header__title {
   margin: 0;
-  font-size: 0.9375rem;
-  font-weight: 600;
+  font-size: var(--desk-title-size, 0.9375rem);
+  font-weight: var(--desk-title-weight, 600);
+  color: var(--desk-title-text, inherit);
   line-height: 1.25;
-  letter-spacing: 0.01em;
+  letter-spacing: var(--desk-title-tracking, 0.01em);
 }
 
 .desk-page-header__subtitle {
@@ -1978,13 +2018,16 @@ body.desk-col-dragging {
 .desk-page-header button,
 .desk-toolbar button,
 .desk-fkey button {
-  height: var(--desk-toolbar-height);
+  height: var(--desk-button-height, var(--desk-toolbar-height));
   font-size: var(--desk-font);
-  border: 1px solid var(--desk-grid-line);
-  background: var(--desk-header-bg);
-  color: var(--desk-text);
+  border: 1px solid var(--desk-button-line, var(--desk-grid-line));
+  background: var(--desk-button-bg, var(--desk-header-bg));
+  color: var(--desk-button-text, var(--desk-text));
   cursor: pointer;
-  padding: 0 8px;
+  padding: 0 var(--desk-button-pad-x, 8px);
+  border-radius: var(--desk-button-radius, 0);
+  box-shadow: var(--desk-button-shadow, none);
+  font-weight: var(--desk-button-weight, normal);
 }
 
 .desk-error {
@@ -2002,7 +2045,7 @@ body.desk-col-dragging {
   justify-content: center;
   overflow: auto;
   padding: 16px;
-  background: rgba(0, 0, 0, 0.35);
+  background: var(--desk-backdrop, rgba(0, 0, 0, 0.35));
 }
 
 .desk-dialog.is-front {
@@ -2189,11 +2232,12 @@ body.desk-col-dragging {
   max-height: calc(100vh - 32px);
   overflow: auto;
   padding: 12px;
-  background: var(--desk-menu-on-bg, var(--desk-row-bg));
+  background: var(--desk-dialog-bg, var(--desk-menu-on-bg, var(--desk-row-bg)));
   color: var(--desk-text);
-  border: 2px solid var(--desk-cursor);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
-  backdrop-filter: blur(var(--desk-chrome-blur, 0px));
+  border: var(--desk-dialog-border, 2px solid var(--desk-cursor));
+  box-shadow: var(--desk-dialog-shadow, 0 8px 24px rgba(0, 0, 0, 0.25));
+  backdrop-filter: blur(var(--desk-dialog-blur, var(--desk-chrome-blur, 0px)));
+  border-radius: var(--desk-dialog-radius, 0);
 }
 
 .desk-dialog-panel h3 {
@@ -2426,8 +2470,8 @@ body.desk-col-dragging {
   margin: 0;
   padding: 4px 8px;
   min-height: 33px;
-  background: var(--desk-header-bg);
-  border-top: 1px solid var(--desk-grid-line);
+  background: var(--desk-bar-bg, var(--desk-header-bg));
+  border-top: 1px solid var(--desk-bar-line, var(--desk-grid-line));
 }
 
 /* Only a bar that is the page's own last row cancels the page padding. A bar inside a tab must stay inside that tab. */
@@ -2436,13 +2480,37 @@ body.desk-col-dragging {
 }
 
 .desk-footer-bar button {
-  height: 24px;
+  height: var(--desk-button-height, 24px);
   font-size: var(--desk-font);
-  border: 1px solid var(--desk-grid-line);
-  background: var(--desk-row-bg);
-  color: var(--desk-text);
+  border: 1px solid var(--desk-button-line, var(--desk-grid-line));
+  background: var(--desk-button-bg, var(--desk-row-bg));
+  color: var(--desk-button-text, var(--desk-text));
   cursor: pointer;
-  padding: 0 8px;
+  padding: 0 var(--desk-button-pad-x, 8px);
+  border-radius: var(--desk-button-radius, 0);
+  box-shadow: var(--desk-button-shadow, none);
+  font-weight: var(--desk-button-weight, normal);
+}
+
+/* Hover and the bar's main (first) button by theme tokens; unset, they look as the buttons above. :where() keeps them
+   at the base rule's weight, so tone and permission buttons (danger, denied, missing) keep their own colours. */
+.desk-page-header button:where(:hover:not(:disabled)),
+.desk-toolbar button:where(:hover:not(:disabled)),
+.desk-fkey button:where(:hover:not(:disabled)) {
+  background: var(--desk-button-hover-bg, var(--desk-button-bg, var(--desk-header-bg)));
+  border-color: var(--desk-button-hover-line, var(--desk-button-line, var(--desk-grid-line)));
+}
+
+.desk-footer-bar button:where(:hover:not(:disabled)) {
+  background: var(--desk-button-hover-bg, var(--desk-button-bg, var(--desk-row-bg)));
+  border-color: var(--desk-button-hover-line, var(--desk-button-line, var(--desk-grid-line)));
+}
+
+.desk-footer-bar > button:where(:first-of-type:not(:disabled)) {
+  background: var(--desk-button-main-bg, var(--desk-button-bg, var(--desk-row-bg)));
+  border-color: var(--desk-button-main-line, var(--desk-button-line, var(--desk-grid-line)));
+  color: var(--desk-button-main-text, var(--desk-button-text, var(--desk-text)));
+  box-shadow: var(--desk-button-main-shadow, var(--desk-button-shadow, none));
 }
 
 .desk-footer-bar button:disabled {
@@ -3414,9 +3482,10 @@ body.desk-grid-studio-resizing {
   display: grid;
   min-width: 11rem;
   padding: 2px 0;
-  border: 1px solid var(--desk-grid-line, lightgray);
-  background: var(--desk-menu-on-bg, var(--desk-row-bg, #fff));
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12);
+  border: 1px solid var(--desk-popup-line, var(--desk-grid-line, lightgray));
+  background: var(--desk-popup-bg, var(--desk-menu-on-bg, var(--desk-row-bg, #fff)));
+  box-shadow: var(--desk-popup-shadow, 0 2px 8px rgba(0, 0, 0, 0.12));
+  border-radius: var(--desk-popup-radius, 0);
 }
 
 .desk-dialog-panel.desk-grid-designer-panel .desk-grid-studio-menu-list button {

@@ -299,6 +299,38 @@
 }
 
 /*
+ * Theme shape tokens (THEME-SHAPE-TOKENS). None is set here: every rule that reads one names today's look as its
+ * fallback, so a theme that sets none (Light, Dark, Ankpal...) looks exactly as before, and a theme sets only what it
+ * changes. Colours above, shape and depth here.
+ *
+ * Page and chrome  --desk-canvas-bg --desk-chrome-bg --desk-chrome-text --desk-chrome-border --desk-chrome-shadow
+ * Menu bar         --desk-menu-bar-height --desk-menu-bar-pad-x --desk-menu-gap --desk-menu-item-height
+ *                  --desk-menu-item-pad-x --desk-menu-item-radius --desk-menu-item-weight --desk-menu-hover-bg
+ *                  --desk-menu-hover-text --desk-menu-active-bg --desk-menu-active-text --desk-menu-active-line
+ * Window tabs      --desk-tab-radius --desk-tab-hover-bg --desk-tab-active-bg --desk-tab-active-text --desk-tab-active-mark
+ * Page header      --desk-page-header-bg --desk-page-header-border --desk-page-header-pad --desk-title-size
+ *                  --desk-title-weight --desk-title-text --desk-title-tracking
+ * Cards (grids)    --desk-card-bg --desk-card-line --desk-card-radius --desk-card-shadow
+ * Grid             --desk-cell-pad-x --desk-cell-pad-y --desk-grid-vline --desk-grid-hline --desk-head-bg
+ *                  --desk-head-text --desk-head-weight --desk-head-font --desk-head-case --desk-head-tracking
+ *                  --desk-head-line --desk-head-pad-y --desk-index-bg --desk-index-text --desk-row-stripe-bg
+ *                  --desk-row-hover-bg --desk-row-selected-mark --desk-total-bg --desk-grid-footer-bg
+ *                  --desk-grid-footer-line
+ * Cell cursor      --desk-cursor-width --desk-cursor-ring --desk-cursor-radius --desk-cursor-glow
+ * Buttons          --desk-button-height --desk-button-pad-x --desk-button-bg --desk-button-line --desk-button-text
+ *                  --desk-button-radius --desk-button-shadow --desk-button-weight --desk-button-hover-bg
+ *                  --desk-button-hover-line --desk-button-main-bg --desk-button-main-line --desk-button-main-text
+ *                  --desk-button-main-shadow
+ * Button bars      --desk-bar-bg --desk-bar-line
+ * Inputs           --desk-control-height --desk-control-pad-x --desk-control-bg --desk-control-line
+ *                  --desk-control-radius --desk-control-focus-border --desk-control-focus-glow
+ * Popups (menus, lookups, calendars, filters)  --desk-popup-bg --desk-popup-line --desk-popup-radius
+ *                  --desk-popup-shadow --desk-popup-blur (0px keeps a menu solid while the bars stay frosted)
+ * Dialogs          --desk-backdrop --desk-dialog-bg --desk-dialog-border --desk-dialog-radius --desk-dialog-shadow
+ *                  --desk-dialog-blur
+ */
+
+/*
  * Effects levels (theme/deskEffects.ts sets data-desk-effects on the document element).
  * Motion stays on transform and opacity at --desk-motion; blur is drawn only on fixed chrome and only at Full.
  */
