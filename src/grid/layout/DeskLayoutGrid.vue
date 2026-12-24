@@ -9,7 +9,7 @@
     show-filter
     :storage-key="layouts.gridStorageKey.value"
     :columns="pickColumn ? [pickColumn, ...layouts.columns.value] : layouts.columns.value"
-    v-bind="picked === undefined ? gridPaging : { ...gridPaging, picked }"
+    v-bind="gridBind"
     :sort-column="layouts.sortColumn.value"
     :sort-descending="layouts.sortDescending.value"
     :filter-values="layouts.filterValues.value"
@@ -42,7 +42,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref } from 'vue';
+import { computed, ref } from 'vue';
 import DeskGrid from '../DeskGrid.vue';
 import DeskGridDesigner from './DeskGridDesigner.vue';
 import DeskGridLayoutTabs from './DeskGridLayoutTabs.vue';
@@ -52,7 +52,7 @@ import type { DeskGridLayoutsApi } from './useDeskGridLayouts';
 import type { DeskColumn, DeskGridApi, DeskGridRow, DeskRowAction } from '../types';
 import type { DeskGridPagingBind } from '../pageSize';
 
-defineProps<{
+const props = defineProps<{
   layouts: DeskGridLayoutsApi;
   designer: ReturnType<typeof useDeskGridDesigner>;
   gridPaging: DeskGridPagingBind;
@@ -70,6 +70,16 @@ const emit = defineEmits<{
   editRecord: [row: DeskGridRow];
   action: [payload: { name: string; row: DeskGridRow }];
 }>();
+
+/** Paging, the picks list when bound, and the layout's row looks when it has any. */
+const gridBind = computed(() => {
+  const rowClass = props.layouts.rowClass.value;
+  return {
+    ...props.gridPaging,
+    ...(picked.value === undefined ? {} : { picked: picked.value }),
+    ...(rowClass ? { rowClass } : {}),
+  };
+});
 
 const grid = ref<DeskGridApi | null>(null);
 

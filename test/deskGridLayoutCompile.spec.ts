@@ -283,36 +283,6 @@ describe('grid layout compiler', () => {
     expect(parseRule('this is not empty', keys).ok).toBe(true);
   });
 
-  it('ships page rules on every field of Default, so a copy keeps them; without rules Default is as before', () => {
-    const books: DeskFieldCatalog = {
-      relations: [],
-      fields: [
-        { key: 'name', label: 'Name', type: 'text' },
-        { key: 'head', label: 'Head', type: 'text' },
-        { key: 'isSystem', label: 'System', type: 'boolean' },
-      ],
-      always: ['id'],
-    };
-    const pageColumns = [
-      { id: 'name', header: 'Name' },
-      { id: 'head', header: 'Head' },
-    ];
-    expect(shippedLayout(pageColumns, books).columns.map((column) => column.lines)).toEqual([[['name']], [['head']]]);
-    const muted = [{ when: 'isSystem = "Yes"', tone: 'muted' as const }];
-    const shipped = shippedLayout(pageColumns, books, muted);
-    expect(shipped.columns[0]?.lines).toEqual([[{ field: 'name', rules: muted }]]);
-    const system = { id: 1, name: 'Cash', head: 'Assets', isSystem: true };
-    const own = { id: 2, name: 'Ravi', head: 'Liabilities', isSystem: false };
-    const unset = { id: 3, name: 'Asha', head: 'Liabilities' };
-    const [nameColumn, headColumn] = shipped.columns;
-    expect(cellBlocks(nameColumn!, system, books)[0]).toEqual({ kind: 'line', spans: [{ text: 'Cash', tone: 'muted' }] });
-    expect(cellBlocks(headColumn!, system, books)[0]).toEqual({ kind: 'line', spans: [{ text: 'Assets', tone: 'muted' }] });
-    expect(cellBlocks(nameColumn!, own, books)[0]).toEqual({ kind: 'text', text: 'Ravi' });
-    expect(cellBlocks(nameColumn!, unset, books)[0]).toEqual({ kind: 'text', text: 'Asha' });
-    // The rule reads isSystem, so the list fetches it even though no cell shows it.
-    expect(layoutColumnInfo(nameColumn!, books).uses.map((use) => use.key)).toContain('isSystem');
-  });
-
   it('parses a rule once for all rows, and a rule edited the designer way (a new array) shows at once', () => {
     const shop: DeskFieldCatalog = {
       relations: [],

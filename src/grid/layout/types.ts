@@ -226,7 +226,24 @@ export interface DeskGridLayout {
   hideActions?: boolean;
   /** Plain text shown above the grid, such as what a color rule means. */
   note?: string;
+  /** Whole-row looks: the first matching rule tints the row (system rows grey, overdue amber). */
+  rowRules?: DeskRowRule[];
 }
+
+export type DeskRowTint = 'grey' | 'red' | 'amber' | 'green' | 'blue';
+
+/** A whole-row look. `when` is a condition such as `accountType = "systemDefine"`; parsed, never run as code. */
+export interface DeskRowRule {
+  when: string;
+  tint?: DeskRowTint;
+  /** Quiet text, as for a row that cannot be changed. */
+  muted?: boolean;
+  /** Struck through, as for a cancelled document. */
+  strike?: boolean;
+  bold?: boolean;
+}
+
+export const DESK_ROW_RULES_MAX = 5;
 
 export const DESK_LAYOUT_NOTE_MAX = 500;
 

@@ -257,6 +257,8 @@
             </div>
           </details>
 
+          <DeskGridRowRules :rules="draft.rowRules ?? []" :catalog="catalog" @update:rules="onRowRules" />
+
           <details class="desk-grid-studio-section" :open="Boolean(draft.note)">
             <summary>Note above grid<span v-if="draft.note" class="hint"> · {{ draft.note }}</span></summary>
             <div class="desk-grid-studio-section-body">
@@ -415,6 +417,7 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import DeskDialog from '../../form/DeskDialog.vue';
 import DesignerSelect from '../../formLayout/designer/DesignerSelect.vue';
+import DeskGridRowRules from './DeskGridRowRules.vue';
 import DeskFilterEditor from '../DeskFilterEditor.vue';
 import DeskFilterSavedFields from '../../filter/DeskFilterSavedFields.vue';
 import type { DeskSavedFilter } from '../../filter/saved';
@@ -443,7 +446,7 @@ import {
 } from './edit';
 import { newLayoutId } from './useDeskGridLayouts';
 import type { DeskCellBlock } from '../types';
-import type { DeskCatalogField, DeskCellPart, DeskFieldCatalog, DeskFieldFormatters, DeskGridLayout, DeskGridLayoutView, DeskLayoutColumn, DeskListPart, DeskListShow, DeskPartLook, DeskPartPad, DeskPartPlace, DeskPartSize, DeskPartStyle, DeskPartTone, DeskStyleRule } from './types';
+import type { DeskCatalogField, DeskCellPart, DeskFieldCatalog, DeskFieldFormatters, DeskGridLayout, DeskGridLayoutView, DeskLayoutColumn, DeskListPart, DeskListShow, DeskPartLook, DeskPartPad, DeskPartPlace, DeskPartSize, DeskPartStyle, DeskPartTone, DeskStyleRule, DeskRowRule } from './types';
 import { DESK_DEFAULT_LAYOUT_ID, DESK_FIELD_PAD, DESK_LAYOUT_NOTE_MAX, isFieldPart, isListPart, partFieldKey } from './types';
 
 const open = defineModel<boolean>('open', { required: true });
@@ -1428,6 +1431,13 @@ function onColumnHidden(event: Event): void {
   });
 }
 
+function onRowRules(rules: DeskRowRule[]): void {
+  const next: DeskGridLayout = { ...draft.value };
+  if (rules.length) next.rowRules = rules;
+  else delete next.rowRules;
+  apply(next);
+}
+
 function onHideActions(event: Event): void {
   const next: DeskGridLayout = { ...draft.value };
   if ((event.target as HTMLInputElement).checked) next.hideActions = true;
@@ -1457,6 +1467,13 @@ function save(): void {
           return;
         }
       }
+    }
+  }
+  for (const rule of draft.value.rowRules ?? []) {
+    const parsed = parseRule(rule.when, ruleFieldKeys(props.catalog));
+    if (!parsed.ok) {
+      notice.value = `Row rule: ${parsed.error}`;
+      return;
     }
   }
   emit('save', { ...draft.value, name, columns });

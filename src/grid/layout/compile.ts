@@ -1,5 +1,6 @@
 import type { DeskCellBlock, DeskCellSpan, DeskColumn, DeskEditorKind, DeskGridRow } from '../types';
 import { evalRule, expressionKey, parseRule, type RuleAst, type RuleScalar } from './ruleExpr';
+import { cleanRowRules } from './rowRules';
 import { formatDeskDate } from '../../date/deskDate';
 import { datePrefs, ensureDatePrefs } from '../../date/datePrefs';
 import { formatDeskNumber, moneyFromKeys, moneyFromRow, moneyLines, type DeskMoneyView } from '../../currency/money';
@@ -33,6 +34,7 @@ import {
   type DeskRuleTerm,
   type DeskStyleOp,
   type DeskStyleRule,
+  type DeskRowRule,
   DESK_FIELD_PAD,
   DESK_LAYOUT_NOTE_MAX,
 } from './types';
@@ -260,6 +262,17 @@ function numeric(raw: unknown): number {
   return Number.NaN;
 }
 
+/** A field's value as a condition reads it: its number, and its text as the cell shows it. */
+export function fieldScalar(
+  row: Record<string, unknown>,
+  key: string,
+  catalog: DeskFieldCatalog,
+  formatters: DeskFieldFormatters = {},
+): RuleScalar {
+  const raw = readPath(row, key);
+  return { num: numeric(raw), text: formatFieldValue(catalogField(catalog, key), raw, row, formatters) };
+}
+
 function termValue(
   term: DeskRuleTerm | undefined,
   row: Record<string, unknown>,
@@ -282,10 +295,7 @@ function ruleMatches(
 ): boolean {
   if (typeof rule.when === 'string') {
     if (!ast) return false;
-    const scalar = (key: string): RuleScalar => {
-      const raw = readPath(row, key);
-      return { num: numeric(raw), text: formatFieldValue(catalogField(catalog, key), raw, row, formatters) };
-    };
+    const scalar = (key: string): RuleScalar => fieldScalar(row, key, catalog, formatters);
     return evalRule(ast, { self: scalar(part.field), field: scalar });
   }
   if (!rule.op) return false;
@@ -575,6 +585,9 @@ export function cleanLayout(layout: DeskGridLayout, catalog: DeskFieldCatalog): 
   delete out.view;
   delete out.hideActions;
   delete out.note;
+  delete out.rowRules;
+  const rowRules = cleanRowRules(layout.rowRules, ruleFieldKeys(catalog));
+  if (rowRules.length) out.rowRules = rowRules;
   const note = typeof layout.note === 'string' ? layout.note.trim().slice(0, DESK_LAYOUT_NOTE_MAX) : '';
   if (note) out.note = note;
   const view = cleanView(layout.view, withLockedColumns(out, catalog).columns);
@@ -704,17 +717,7 @@ function strip(field: string): string {
 }
 
 /** The developer's visible columns as an editable layout. */
-export function layoutFromColumns(
-  columns: readonly DeskColumn[],
-  catalog: DeskFieldCatalog,
-  name: string,
-  rules: readonly DeskStyleRule[] = [],
-): DeskGridLayout {
-  // Every field part carries the rules as written, so a copy keeps them and the designer shows them.
-  const ruled = (part: DeskFieldPart): DeskCellPart => {
-    if (!rules.length) return part.style ? part : part.field;
-    return { ...part, rules: [...(part.rules ?? []), ...rules].slice(0, 5) };
-  };
+export function layoutFromColumns(columns: readonly DeskColumn[], catalog: DeskFieldCatalog, name: string): DeskGridLayout {
   const out: DeskLayoutColumn[] = [];
   for (const column of columns) {
     if (column.visible && !column.visible()) continue;
@@ -723,10 +726,10 @@ export function layoutFromColumns(
     let keys = info.uses.map((use) => use.key).filter((key) => catalogField(catalog, key) && !manyRelationOf(catalog, key));
     if (keys.length === 0 && catalogField(catalog, column.id)?.virtual) keys = [column.id];
     if (keys.length === 0) continue;
-    const parts: DeskCellPart[] = keys.map((key) => ruled({ field: key }));
+    const parts: DeskCellPart[] = keys;
     const lines: DeskCellPart[][] = [parts];
     if (column.captionField && catalogField(catalog, column.captionField)) {
-      lines.push([ruled({ field: column.captionField, style: { tone: 'muted', size: 'small' } })]);
+      lines.push([{ field: column.captionField, style: { tone: 'muted', size: 'small' } }]);
     }
     const layoutColumn: DeskLayoutColumn = {
       id: column.id,
@@ -745,9 +748,13 @@ export function layoutFromColumns(
   return { id: newLayoutId(), name, kind: 'menu', columns: out };
 }
 
-/** The list's built-in layout. `rules` go on every field it shows (a page's row look, such as system rows muted). */
-export function shippedLayout(columns: readonly DeskColumn[], catalog: DeskFieldCatalog, rules: readonly DeskStyleRule[] = []): DeskGridLayout {
-  return { ...layoutFromColumns(columns, catalog, 'Default', rules), id: DESK_DEFAULT_LAYOUT_ID };
+/** The list's built-in layout. Pages ship this; a saved copy with the same id is the user's edit. */
+export function shippedLayout(columns: readonly DeskColumn[], catalog: DeskFieldCatalog, rowRules: readonly DeskRowRule[] = []): DeskGridLayout {
+  const layout: DeskGridLayout = { ...layoutFromColumns(columns, catalog, 'Default'), id: DESK_DEFAULT_LAYOUT_ID };
+  // The page's row looks, as ordinary row rules: Duplicate keeps them and the designer shows them.
+  const rules = cleanRowRules(rowRules, ruleFieldKeys(catalog));
+  if (rules.length) layout.rowRules = rules;
+  return layout;
 }
 
 function newLayoutId(): string {

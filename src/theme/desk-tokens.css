@@ -316,6 +316,8 @@
  *                  --desk-head-line --desk-head-pad-y --desk-index-bg --desk-index-text --desk-row-stripe-bg
  *                  --desk-row-hover-bg --desk-row-selected-mark --desk-total-bg --desk-grid-footer-bg
  *                  --desk-grid-footer-line
+ * Row rules        --desk-row-tint-grey --desk-row-tint-red --desk-row-tint-amber --desk-row-tint-green
+ *                  --desk-row-tint-blue --desk-row-muted-text
  * Cell cursor      --desk-cursor-width --desk-cursor-ring --desk-cursor-radius --desk-cursor-glow
  * Buttons          --desk-button-height --desk-button-pad-x --desk-button-bg --desk-button-line --desk-button-text
  *                  --desk-button-radius --desk-button-shadow --desk-button-weight --desk-button-hover-bg
