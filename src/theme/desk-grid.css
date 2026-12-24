@@ -185,7 +185,8 @@
 .desk-cell-span {
   font-size: var(--desk-font);
   line-height: 1.2;
-  padding: 1px 4px;
+  /* DESK_FIELD_PAD: no side padding, so a styled field lines up with plain text. */
+  padding: 1px 0;
   box-sizing: border-box;
 }
 

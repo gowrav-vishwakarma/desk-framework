@@ -17,7 +17,7 @@ vi.mock('../src/grid/layout/ruleExpr', async (actual) => {
   const real = await actual<typeof import('../src/grid/layout/ruleExpr')>();
   return { ...real, parseRule: vi.fn(real.parseRule) };
 });
-import type { DeskFieldCatalog, DeskGridLayout } from '../src/grid/layout/types';
+import { DESK_FIELD_PAD, type DeskFieldCatalog, type DeskGridLayout } from '../src/grid/layout/types';
 
 const catalog: DeskFieldCatalog = {
   relations: [
@@ -76,7 +76,7 @@ describe('grid layout compiler', () => {
     const placed = {
       ...column,
       lines: [[
-        { field: 'name', style: { place: 'left' as const, pad: { top: 1, right: 4, bottom: 1, left: 4 } } },
+        { field: 'name', style: { place: 'left' as const, pad: { ...DESK_FIELD_PAD } } },
         { field: 'sku', style: { place: 'right' as const, pad: { top: 8 } } },
       ]],
     };

@@ -107,7 +107,9 @@ export interface DeskPartPad {
 }
 
 /** Applied when a field does not set its own padding. */
-export const DESK_FIELD_PAD: Required<DeskPartPad> = { top: 1, right: 4, bottom: 1, left: 4 };
+// No side padding by default: a styled field starts where plain text does, so a rule that only
+// changes the colour never moves the text. Chips and boxes keep their own padding.
+export const DESK_FIELD_PAD: Required<DeskPartPad> = { top: 1, right: 0, bottom: 1, left: 0 };
 
 /** How one field is drawn. Omitted fields keep the cell's normal text. */
 export interface DeskPartStyle {
