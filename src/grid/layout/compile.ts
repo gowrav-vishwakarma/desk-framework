@@ -2,6 +2,7 @@ import type { DeskCellBlock, DeskCellSpan, DeskColumn, DeskEditorKind, DeskGridR
 import { evalRule, expressionKey, parseRule, ruleDayNumber, type RuleAst, type RuleScalar } from './ruleExpr';
 import { cleanRowRules } from './rowRules';
 import { avatarHue, avatarInitials } from './avatar';
+import { barFraction } from './bars';
 import { formatDeskDate } from '../../date/deskDate';
 import { datePrefs, ensureDatePrefs } from '../../date/datePrefs';
 import { formatDeskNumber, moneyFromKeys, moneyFromRow, moneyLines, type DeskMoneyView } from '../../currency/money';
@@ -145,7 +146,7 @@ function moreText(more: number): string {
   return more > 0 ? `+${more} more` : '';
 }
 
-const LOOKS = new Set<DeskPartLook>(['text', 'chip', 'box', 'avatar']);
+const LOOKS = new Set<DeskPartLook>(['text', 'chip', 'box', 'avatar', 'bar']);
 const ICONS = new Set<DeskPartIcon>(['lock', 'warning', 'check', 'clock', 'star', 'info', 'flag']);
 const TONES = new Set<DeskPartTone>(['default', 'muted', 'success', 'warning', 'danger', 'info']);
 const SIZES = new Set<DeskPartSize>(['small', 'normal', 'large']);
@@ -350,9 +351,10 @@ export function styleFor(
   return cleanStyle(merged);
 }
 
-function spanOf(text: string, style?: DeskPartStyle): DeskCellSpan {
+function spanOf(text: string, style?: DeskPartStyle, bar?: number): DeskCellSpan {
   const span: DeskCellSpan = { text };
   if (style?.look) span.look = style.look;
+  if (style?.look === 'bar' && bar !== undefined) span.bar = bar;
   if (style?.look === 'avatar') {
     const initials = avatarInitials(text);
     if (initials) span.avatar = { initials, hue: avatarHue(text) };
@@ -408,6 +410,8 @@ export function cellBlocks(
   row: Record<string, unknown>,
   catalog: DeskFieldCatalog,
   formatters: DeskFieldFormatters = {},
+  /** The page's largest value per `bar` field (`barScaleOf`); without it a bar field draws as text. */
+  bars?: ReadonlyMap<string, number>,
 ): DeskCellBlock[] {
   const blocks: DeskCellBlock[] = [];
   const separator = column.separator ?? ' ';
@@ -424,9 +428,10 @@ export function cellBlocks(
       }
       blocks.push({ kind: 'line', spans: kept });
     };
-    const pushText = (text: string, style?: DeskPartStyle): void => {
+    const pushText = (text: string, style?: DeskPartStyle, key?: string): void => {
       if (text === '') return;
-      pieces.push(spanOf(text, style));
+      const bar = style?.look === 'bar' && key ? barFraction(readPath(row, key), bars?.get(key)) : undefined;
+      pieces.push(spanOf(text, style, bar));
     };
     for (const part of line) {
       const key = partFieldKey(part);
@@ -435,7 +440,7 @@ export function cellBlocks(
         // The face's amount stays on this line; the other currency gets its own quiet line below.
         const money = moneyLines(readPath(row, key), moneyFromRow(field.moneyFrom, row), column.money ?? {});
         const text = labeled(isFieldPart(part) ? part.label : undefined, money.primary);
-        pushText(text, isFieldPart(part) ? styleFor(part, row, catalog, formatters) : undefined);
+        pushText(text, isFieldPart(part) ? styleFor(part, row, catalog, formatters) : undefined, key);
         if (money.caption) {
           flush();
           blocks.push({ kind: 'line', spans: [{ text: money.caption, size: 'small', tone: 'muted' }] });
@@ -446,7 +451,7 @@ export function cellBlocks(
         const raw = readPath(row, key);
         const value = formatFieldValue(field, raw, row, formatters);
         const text = labeled(isFieldPart(part) ? part.label : undefined, value);
-        pushText(text, isFieldPart(part) ? styleFor(part, row, catalog, formatters) : undefined);
+        pushText(text, isFieldPart(part) ? styleFor(part, row, catalog, formatters) : undefined, key);
         continue;
       }
       if (!isListPart(part)) continue;
@@ -697,11 +702,13 @@ export function layoutColumns(
   layout: DeskGridLayout,
   catalog: DeskFieldCatalog,
   formatters: DeskFieldFormatters = {},
+  /** The page's largest value per `bar` field; read while a cell draws, so a new page rescales. */
+  bars?: () => ReadonlyMap<string, number>,
 ): DeskColumn[] {
   return withLockedColumns(layout, catalog).columns.map((column) => {
     const info = layoutColumnInfo(column, catalog);
     const lock = (catalog.locked ?? []).find((item) => item.id === column.id);
-    const blocks = (row: DeskGridRow): DeskCellBlock[] => cellBlocks(column, row, catalog, formatters);
+    const blocks = (row: DeskGridRow): DeskCellBlock[] => cellBlocks(column, row, catalog, formatters, bars?.());
     const type = editorKind(info.filterField ? info.filterType : undefined);
     const out: DeskColumn = {
       id: column.id,

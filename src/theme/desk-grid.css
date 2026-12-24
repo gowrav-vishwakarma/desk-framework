@@ -276,6 +276,34 @@
   --desk-cell-icon: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'><path d='M5 21V4M5 4h11l-2 4 2 4H5'/></svg>");
 }
 
+/* The `bar` look: the value over a thin bar, its share of the page's largest value of the field. */
+.desk-cell-span.is-bar {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 2px;
+  min-width: 56px;
+}
+
+.desk-cell-bar {
+  display: block;
+  height: var(--desk-bar-height, 3px);
+  border-radius: 999px;
+  background: var(--desk-bar-track, rgba(16, 24, 40, 0.07));
+  overflow: hidden;
+}
+
+.desk-cell-bar > i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--desk-bar-fill, var(--desk-link));
+}
+
+.desk-cell-bar.is-negative > i {
+  background: var(--desk-bar-negative, #d64545);
+}
+
 /* The `avatar` look: the value's initials in a circle before it, a colour fixed per value. */
 .desk-cell-span.is-avatar {
   display: inline-flex;

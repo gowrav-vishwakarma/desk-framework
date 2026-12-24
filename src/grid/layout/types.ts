@@ -92,8 +92,11 @@ export interface DeskListPart {
   label?: string;
 }
 
-/** `avatar`: a circle with the value's initials before it, in a colour fixed per value. */
-export type DeskPartLook = 'text' | 'chip' | 'box' | 'avatar';
+/**
+ * `avatar`: a circle with the value's initials before it, in a colour fixed per value.
+ * `bar`: a number with a thin bar, its share of the largest value of that field on the page.
+ */
+export type DeskPartLook = 'text' | 'chip' | 'box' | 'avatar' | 'bar';
 export type DeskPartTone = 'default' | 'muted' | 'success' | 'warning' | 'danger' | 'info';
 export type DeskPartSize = 'small' | 'normal' | 'large';
 /** A small icon before the value, in the value's colour. `none` in a rule takes the field's icon away. */

@@ -318,6 +318,7 @@
  *                  --desk-grid-footer-line
  * Row rules        --desk-row-tint-light-grey --desk-row-tint-grey --desk-row-tint-red --desk-row-tint-amber --desk-row-tint-green
  *                  --desk-row-tint-blue --desk-row-muted-text
+ * Data bar look    --desk-bar-height --desk-bar-track --desk-bar-fill --desk-bar-negative
  * Avatar look      --desk-avatar-size --desk-avatar-bg-light --desk-avatar-text-light
  * Cell cursor      --desk-cursor-width --desk-cursor-ring --desk-cursor-radius --desk-cursor-glow
  * Buttons          --desk-button-height --desk-button-pad-x --desk-button-bg --desk-button-line --desk-button-text

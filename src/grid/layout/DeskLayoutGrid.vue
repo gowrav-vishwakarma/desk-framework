@@ -42,7 +42,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from 'vue';
+import { computed, ref, watch } from 'vue';
 import DeskGrid from '../DeskGrid.vue';
 import DeskGridDesigner from './DeskGridDesigner.vue';
 import DeskGridLayoutTabs from './DeskGridLayoutTabs.vue';
@@ -80,6 +80,9 @@ const gridBind = computed(() => {
     ...(look ? { rowClass: look.rowClass, rowStyle: look.rowStyle } : {}),
   };
 });
+
+// Bars scale to the page on screen: once per loaded page or layout switch, not per cell.
+watch([rows, () => props.layouts.barKeys.value], () => props.layouts.measureBars(rows.value), { immediate: true });
 
 const grid = ref<DeskGridApi | null>(null);
 

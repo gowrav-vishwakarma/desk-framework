@@ -8,6 +8,7 @@ import {
   fieldScalar,
   layoutColumnInfo,
   layoutColumns,
+  readPath,
   ruleFieldKeys,
   selectionOf,
   shippedLayout,
@@ -27,6 +28,7 @@ import {
   type DeskRowRule,
 } from './types';
 import { rowLookFor, rowRuleKeys } from './rowRules';
+import { barFieldKeys, barScaleOf, sameBarScale } from './bars';
 
 interface SavedLayouts {
   version: 1;
@@ -143,10 +145,20 @@ export function useDeskGridLayouts(options: DeskGridLayoutsOptions) {
   const note = computed(() => activeLayout.value?.note ?? '');
   const hideActions = computed(() => activeLayout.value?.id !== DESK_DEFAULT_LAYOUT_ID && activeLayout.value?.hideActions === true);
 
+  /** Fields the active layout draws as bars, and their page's largest values (`measureBars`). */
+  const barKeys = computed(() => barFieldKeys(activeLayout.value));
+  const barScale = shallowRef<ReadonlyMap<string, number>>(new Map());
+
+  /** Rescale the bars for the rows on screen. A page with the same largest values draws nothing again. */
+  function measureBars(rows: readonly Record<string, unknown>[]): void {
+    const next = barKeys.value.length ? barScaleOf(barKeys.value, rows, readPath) : new Map<string, number>();
+    if (!sameBarScale(next, barScale.value)) barScale.value = next;
+  }
+
   const columns = computed((): DeskColumn[] => {
     const layout = activeLayout.value;
     if (!layout) return [];
-    const drawn = layoutColumns(layout, catalog.value, formatters.value);
+    const drawn = layoutColumns(layout, catalog.value, formatters.value, () => barScale.value);
     // Display flags of the developer's columns carry over to the same column in any layout.
     const menuIds = new Set(defaultColumns.value.filter((column) => column.textLayoutMenu).map((column) => column.id));
     const quietIds = new Set(defaultColumns.value.filter((column) => column.quiet).map((column) => column.id));
@@ -420,6 +432,8 @@ export function useDeskGridLayouts(options: DeskGridLayoutsOptions) {
     menuLayouts,
     tabLayouts,
     columns,
+    barKeys,
+    measureBars,
     rowLook,
     gridStorageKey,
     query,

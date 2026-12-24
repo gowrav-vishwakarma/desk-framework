@@ -4,7 +4,8 @@
     <span v-else-if="block.kind === 'line'" class="desk-cell-line desk-cell-value" :class="{ 'has-place': block.spans.some((span) => span.place === 'right') }">
       <span v-for="(span, spanIndex) in block.spans" :key="spanIndex" :class="spanClass(span)" :style="spanStyle(span)"
         ><span v-if="span.icon" class="desk-cell-icon" :class="`is-${span.icon}`" aria-hidden="true" /><span v-if="span.avatar" class="desk-cell-avatar" :style="{ '--desk-avatar-hue': String(span.avatar.hue) }" aria-hidden="true">{{ span.avatar.initials }}</span
-        >{{ span.text }}</span
+        >{{ span.text }}<span v-if="span.bar !== undefined" class="desk-cell-bar" :class="{ 'is-negative': span.bar < 0 }" aria-hidden="true"
+          ><i :style="{ width: `${Math.abs(span.bar) * 100}%` }" /></span></span
       >
     </span>
     <table v-else class="desk-cell-table">

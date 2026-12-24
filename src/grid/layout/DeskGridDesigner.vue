@@ -422,12 +422,13 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import DeskDialog from '../../form/DeskDialog.vue';
 import DesignerSelect from '../../formLayout/designer/DesignerSelect.vue';
 import DeskGridRowRules from './DeskGridRowRules.vue';
+import { barFieldKeys, barScaleOf } from './bars';
 import DeskFilterEditor from '../DeskFilterEditor.vue';
 import DeskFilterSavedFields from '../../filter/DeskFilterSavedFields.vue';
 import type { DeskSavedFilter } from '../../filter/saved';
 import { describeFilter, type HeaderFilterKind } from '../headerFilter';
 import type { DeskMoneyView } from '../../currency/money';
-import { blocksText, catalogField, cloneLayout, catalogRelation, cellBlocks, fieldFilterable, fieldSortable, listMaxItems, lockedColumns, manyRelationOf, partKeys, ruleFieldKeys, spanClass, spanStyle } from './compile';
+import { blocksText, catalogField, cloneLayout, catalogRelation, cellBlocks, fieldFilterable, fieldSortable, listMaxItems, lockedColumns, manyRelationOf, partKeys, readPath, ruleFieldKeys, spanClass, spanStyle } from './compile';
 import { parseRule, ruleSource } from './ruleExpr';
 import { applyImported, exportLayoutFile, exportLayoutsFile, layoutFileName, layoutsFileName, overwrittenNames, readLayoutFile, type DeskLayoutImportMode } from './transfer';
 import {
@@ -503,6 +504,7 @@ const LOOK_CHOICES = [
   { value: 'chip', label: 'Chip' },
   { value: 'box', label: 'Box' },
   { value: 'avatar', label: 'Initials avatar' },
+  { value: 'bar', label: 'Data bar (numbers)' },
 ];
 const ICON_CHOICES: { value: '' | DeskPartIcon; label: string }[] = [
   { value: '', label: 'None' },
@@ -704,12 +706,15 @@ const previewRows = computed((): Record<string, unknown>[] => {
   return props.sample ? [props.sample] : [];
 });
 
+/** Bars in the preview scale to the sample rows. */
+const previewBars = computed(() => barScaleOf(barFieldKeys(draft.value), previewRows.value, readPath));
+
 function previewText(column: DeskLayoutColumn, row: Record<string, unknown>): string {
-  return blocksText(cellBlocks(column, row, props.catalog, props.formatters));
+  return blocksText(cellBlocks(column, row, props.catalog, props.formatters, previewBars.value));
 }
 
 function previewBlocks(column: DeskLayoutColumn, row: Record<string, unknown>): DeskCellBlock[] {
-  return cellBlocks(column, row, props.catalog, props.formatters);
+  return cellBlocks(column, row, props.catalog, props.formatters, previewBars.value);
 }
 
 const PANE_KEY = 'desk-grid-designer-panes';
@@ -1078,7 +1083,7 @@ function onPad(side: keyof DeskPartPad, event: Event): void {
 }
 
 function lookOf(value: string): DeskPartLook {
-  return value === 'chip' || value === 'box' || value === 'avatar' ? value : 'text';
+  return value === 'chip' || value === 'box' || value === 'avatar' || value === 'bar' ? value : 'text';
 }
 
 function toneOf(value: string): DeskPartTone {
