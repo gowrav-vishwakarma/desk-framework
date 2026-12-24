@@ -263,7 +263,9 @@ A host that wants each menu pick in its own window renders `DeskWindowHost` wher
 `DeskWindowTaskbar` in its footer. A host that does none of this works as before, one page at a time.
 
 - Windows open maximized. Moving inside a window (from a list to a form and back) stays in that window. A second pick of the same
-  menu address brings its window back where it was left.
+  menu address brings its window back where it was left. `pageQuery` (`['noteType']`) names query keys that make an address
+  another page: each value has its own window and page, so one form serving two documents never shows one under the other's
+  address. Any other query is the same page.
 - Windows off screen are kept alive (`KeepAlive`, at most `maxKept`; the oldest without unsaved changes reload when shown).
   Their key layers and automation nodes are suspended (`layer.suspended`, `node.suspended`), so keys, `__desk.top` and
   snapshots see only the window on screen.
@@ -304,12 +306,15 @@ in the lookup's look (the suggest table, theme tokens). `openDeskSpotlight()` op
 - **Entries** (`DeskSpotlightEntry`): kind, label, `trail` (where inside its page, shown before the label:
   "Master Setup › Inventory Setup › Manage Batch"), `path` (the menu), `about` (a few words on what it does, not a help
   text: rows stay one line),
-  `keywords` (other words people use), `related` (ids shown beside it), `key`, `refused`, `open()`.
+  `keywords` (other words people use), `codes` (short codes, `SI`), `related` (ids shown beside it), `key`, `refused`, `open()`.
 - **Ranker** (`DeskSpotlightRanker`): the default `createFuzzySpotlightRanker` has no library. `prepare` splits each entry
   once; each word typed must match a word (whole or its plural, its start, inside it, one typo or a swap, its letters in
   order); label counts most, then keywords, path, about; synonyms match both ways; starred and recent entries rank
   higher; of equal matches a page leads an action, an action a setting; settings (`quietKinds`) come after every other
   match unless one's name is exactly what was typed or a kind word is typed ("warehouse setting" puts settings first);
+  an entry's **code** leads everything once it is a finished word, with a space after it or other words beside it, in
+  either order ("si ", "new si", "si new"), if the other words match too; until then "po" may still become "pos" and
+  ranks as any word;
   with few results, entries missing one of several words follow. An embeddings ranker can replace or wrap it later:
   same interface, loaded only when on.
 - **Lists** (`deskSpotlightGroups`): nothing typed, the starred entries then the recent ones (`deskPrefs`, per user);

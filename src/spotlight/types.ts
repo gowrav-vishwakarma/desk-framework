@@ -23,6 +23,9 @@ export interface DeskSpotlightEntry {
   about?: string;
   /** Other words people use for it (godown for warehouse); searched, never shown. */
   keywords?: readonly string[];
+  /** Short codes people know it by (`SI`, `PO`). Typed as a finished word ("si ", "new si", "si new") a code leads
+   * every other match; searched, never shown. */
+  codes?: readonly string[];
   /** Ids of entries worth showing beside it (the branch page beside the warehouse one). */
   related?: readonly string[];
   /** The key that opens it, shown at the row's end ("Alt+1"). */

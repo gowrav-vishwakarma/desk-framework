@@ -8,6 +8,9 @@ import type { DeskSpotlightEntry, DeskSpotlightHit, DeskSpotlightRanker } from '
  * or as its letters in order from the first one ("whs" for warehouse). A match counts most in the label, then the
  * keywords, the menu path, the description. A word with a synonym (godown: warehouse) matches either. With too few
  * results, entries missing one of several words follow, lower.
+ *
+ * An entry's short codes (SI, PO) lead once the code is a finished word: a space after it, or other words beside it
+ * ("si ", "new si", "si new"). Before that "po" may still become "pos", so it ranks as any other word.
  */
 
 export interface DeskSpotlightFuzzyOptions {
@@ -37,13 +40,14 @@ interface Prepared {
   exact: string;
   /** The label without spaces or marks, so "salesman" finds "Sales Man". */
   joined: string;
+  codes: ReadonlySet<string>;
   fields: readonly { words: readonly Word[]; weight: number }[];
 }
 
-const WEIGHT = { label: 4, keywords: 3, path: 2, about: 1 } as const;
+const WEIGHT = { label: 4, codes: 4, keywords: 3, path: 2, about: 1 } as const;
 /** Of two equal matches, a page (where a thing is made) before an action, before a setting (many, and alike). */
 const KIND_LEAD: Partial<Record<DeskSpotlightEntry['kind'], number>> = { page: 0.05, action: 0.03 };
-/** Larger than any match: a named kind goes above, a quiet kind below, everything else. */
+/** Larger than any match: a named kind or a finished code goes above, a quiet kind below, everything else. */
 const KIND_SHIFT = 100;
 const DEFAULT_KIND_WORDS: Partial<Record<DeskSpotlightEntry['kind'], readonly string[]>> = { setting: ['setting', 'settings'] };
 /** Fewer full matches than this and entries missing one word fill in. */
@@ -149,13 +153,16 @@ export function createFuzzySpotlightRanker(options: DeskSpotlightFuzzyOptions = 
     prepared = entries.map((entry) => {
       const label = entry.label.toLowerCase();
       const labelWords = wordsOf(entry.label, true);
+      const codes = (entry.codes ?? []).flatMap((code) => wordsOf(code, false));
       return {
         entry,
         label,
         exact: exactKey(labelWords.map((word) => word.text)),
         joined: label.replace(/[^\p{L}\p{N}]+/gu, ''),
+        codes: new Set(codes.map((code) => code.text)),
         fields: [
           { words: labelWords, weight: WEIGHT.label },
+          { words: codes, weight: WEIGHT.codes },
           { words: (entry.keywords ?? []).flatMap((word) => wordsOf(word, false)), weight: WEIGHT.keywords },
           { words: wordsOf(`${entry.trail ?? ''} ${entry.path ?? ''}`, false), weight: WEIGHT.path },
           { words: wordsOf(entry.about ?? '', false), weight: WEIGHT.about },
@@ -202,6 +209,9 @@ export function createFuzzySpotlightRanker(options: DeskSpotlightFuzzyOptions = 
     if (rest.length === 0) named.clear();
     if (tokens.length === 0) return [];
     const exact = exactKey(tokens);
+    // One word still being typed is not a code yet ("po" on its way to "pos"); a space or another word finishes it.
+    const finished = typed.length > 1 || /[^\p{L}\p{N}]$/u.test(query);
+    let coded = false;
     const full: DeskSpotlightHit[] = [];
     const partial: DeskSpotlightHit[] = [];
     for (const item of prepared) {
@@ -221,14 +231,17 @@ export function createFuzzySpotlightRanker(options: DeskSpotlightFuzzyOptions = 
       if (tokens[0] && item.label.startsWith(tokens[0])) score += 1;
       // Of two equal matches the shorter label is the nearer one; a page leads a setting.
       score += (options.boost?.(item.entry.id) ?? 0) + (KIND_LEAD[item.entry.kind] ?? 0) - item.label.length * 0.01;
-      if (named.has(item.entry.kind)) score += KIND_SHIFT;
+      const byCode = finished && missing === 0 && named.size === 0 && tokens.some((token) => item.codes.has(token));
+      coded ||= byCode;
+      if (byCode || named.has(item.entry.kind)) score += KIND_SHIFT;
       else if (quiet.has(item.entry.kind) && named.size === 0 && item.exact !== exact) score -= KIND_SHIFT;
       const hit: DeskSpotlightHit = { entry: item.entry, score, marks: mergeMarks(marks) };
       (missing === 0 ? full : partial).push(hit);
     }
     const byScore = (a: DeskSpotlightHit, b: DeskSpotlightHit): number => b.score - a.score;
     full.sort(byScore);
-    if (full.length < ENOUGH) full.push(...partial.sort(byScore).slice(0, ENOUGH - full.length));
+    // A code says exactly what is wanted: no near misses beside it.
+    if (!coded && full.length < ENOUGH) full.push(...partial.sort(byScore).slice(0, ENOUGH - full.length));
     return full.slice(0, limit);
   }
 
