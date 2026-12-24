@@ -328,6 +328,7 @@
  * Button bars      --desk-bar-bg --desk-bar-line
  * Inputs           --desk-control-height --desk-control-pad-x --desk-control-bg --desk-control-line
  *                  --desk-control-radius --desk-control-focus-border --desk-control-focus-glow
+ * Form labels      --desk-form-label-width (a side label's column; in em it grows with the text)
  * Popups (menus, lookups, calendars, filters)  --desk-popup-bg --desk-popup-line --desk-popup-radius
  *                  --desk-popup-shadow --desk-popup-blur (0px keeps a menu solid while the bars stay frosted)
  * Dialogs          --desk-backdrop --desk-dialog-bg --desk-dialog-border --desk-dialog-radius --desk-dialog-shadow

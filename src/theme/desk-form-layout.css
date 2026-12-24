@@ -28,7 +28,7 @@
 }
 
 .desk-form-zone.is-side .desk-field {
-  grid-template-columns: 96px minmax(0, 1fr);
+  grid-template-columns: var(--desk-form-label-width, 96px) minmax(0, 1fr);
 }
 
 .desk-field.is-top,
