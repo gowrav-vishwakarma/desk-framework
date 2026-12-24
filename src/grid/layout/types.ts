@@ -92,7 +92,8 @@ export interface DeskListPart {
   label?: string;
 }
 
-export type DeskPartLook = 'text' | 'chip' | 'box';
+/** `avatar`: a circle with the value's initials before it, in a colour fixed per value. */
+export type DeskPartLook = 'text' | 'chip' | 'box' | 'avatar';
 export type DeskPartTone = 'default' | 'muted' | 'success' | 'warning' | 'danger' | 'info';
 export type DeskPartSize = 'small' | 'normal' | 'large';
 export type DeskPartPlace = 'left' | 'right';

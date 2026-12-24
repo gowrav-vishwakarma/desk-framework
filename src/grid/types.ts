@@ -389,7 +389,9 @@ export type DeskCellBlock =
 /** One styled piece of a layout cell line. */
 export interface DeskCellSpan {
   text: string;
-  look?: 'text' | 'chip' | 'box';
+  look?: 'text' | 'chip' | 'box' | 'avatar';
+  /** For the `avatar` look: the circle's letters and hue. */
+  avatar?: { initials: string; hue: number };
   tone?: 'default' | 'muted' | 'success' | 'warning' | 'danger' | 'info';
   size?: 'small' | 'normal' | 'large';
   bold?: boolean;

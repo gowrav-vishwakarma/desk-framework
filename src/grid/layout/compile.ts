@@ -1,6 +1,7 @@
 import type { DeskCellBlock, DeskCellSpan, DeskColumn, DeskEditorKind, DeskGridRow } from '../types';
 import { evalRule, expressionKey, parseRule, type RuleAst, type RuleScalar } from './ruleExpr';
 import { cleanRowRules } from './rowRules';
+import { avatarHue, avatarInitials } from './avatar';
 import { formatDeskDate } from '../../date/deskDate';
 import { datePrefs, ensureDatePrefs } from '../../date/datePrefs';
 import { formatDeskNumber, moneyFromKeys, moneyFromRow, moneyLines, type DeskMoneyView } from '../../currency/money';
@@ -143,7 +144,7 @@ function moreText(more: number): string {
   return more > 0 ? `+${more} more` : '';
 }
 
-const LOOKS = new Set<DeskPartLook>(['text', 'chip', 'box']);
+const LOOKS = new Set<DeskPartLook>(['text', 'chip', 'box', 'avatar']);
 const TONES = new Set<DeskPartTone>(['default', 'muted', 'success', 'warning', 'danger', 'info']);
 const SIZES = new Set<DeskPartSize>(['small', 'normal', 'large']);
 const OPS = new Set<DeskStyleOp>(['eq', 'ne', 'gt', 'lt', 'contains', 'empty']);
@@ -343,6 +344,10 @@ export function styleFor(
 function spanOf(text: string, style?: DeskPartStyle): DeskCellSpan {
   const span: DeskCellSpan = { text };
   if (style?.look) span.look = style.look;
+  if (style?.look === 'avatar') {
+    const initials = avatarInitials(text);
+    if (initials) span.avatar = { initials, hue: avatarHue(text) };
+  }
   if (style?.tone) span.tone = style.tone;
   if (style?.size) span.size = style.size;
   if (style?.bold) span.bold = true;

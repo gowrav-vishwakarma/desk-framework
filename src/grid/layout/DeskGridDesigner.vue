@@ -498,6 +498,7 @@ const LOOK_CHOICES = [
   { value: 'text', label: 'Text' },
   { value: 'chip', label: 'Chip' },
   { value: 'box', label: 'Box' },
+  { value: 'avatar', label: 'Initials avatar' },
 ];
 const TONE_CHOICES = [
   { value: 'default', label: 'Default' },
@@ -1035,7 +1036,7 @@ function onPad(side: keyof DeskPartPad, event: Event): void {
 }
 
 function lookOf(value: string): DeskPartLook {
-  return value === 'chip' || value === 'box' ? value : 'text';
+  return value === 'chip' || value === 'box' || value === 'avatar' ? value : 'text';
 }
 
 function toneOf(value: string): DeskPartTone {

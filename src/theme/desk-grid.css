@@ -235,6 +235,28 @@
   box-sizing: border-box;
 }
 
+/* The `avatar` look: the value's initials in a circle before it, a colour fixed per value. */
+.desk-cell-span.is-avatar {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.desk-cell-avatar {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: var(--desk-avatar-size, 20px);
+  height: var(--desk-avatar-size, 20px);
+  border-radius: 999px;
+  font-size: 0.62rem;
+  font-weight: 650;
+  letter-spacing: 0.02em;
+  background: hsl(var(--desk-avatar-hue) 60% var(--desk-avatar-bg-light, 90%));
+  color: hsl(var(--desk-avatar-hue) 45% var(--desk-avatar-text-light, 32%));
+}
+
 .desk-cell-span.is-end {
   margin-left: auto;
 }
