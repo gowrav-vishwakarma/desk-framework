@@ -2,9 +2,8 @@ import { flushPromises, mount } from '@vue/test-utils';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import DeskGrid from '../src/grid/DeskGrid.vue';
 import { cleanLayout, cloneLayout, fieldScalar, ruleFieldKeys, shippedLayout } from '../src/grid/layout/compile';
-import { cleanRowRules, rowClassFor, rowRuleKeys } from '../src/grid/layout/rowRules';
+import { cleanRowRules, rowLookFor, rowRuleKeys } from '../src/grid/layout/rowRules';
 import type { DeskFieldCatalog, DeskRowRule } from '../src/grid/layout/types';
-import type { DeskGridRow } from '../src/grid/types';
 
 class ResizeObserverStub {
   observe(): void {}
@@ -26,7 +25,8 @@ const books: DeskFieldCatalog = {
   always: ['id'],
 };
 const allowed = ruleFieldKeys(books);
-const classOf = (rules: DeskRowRule[]) => rowClassFor<DeskGridRow>(rules, allowed, (row, key) => fieldScalar(row, key, books));
+const lookOf = (rules: DeskRowRule[]) => rowLookFor(rules, allowed, (row, key) => fieldScalar(row, key, books));
+const classOf = (rules: DeskRowRule[]) => lookOf(rules)?.rowClass;
 
 describe('row rules', () => {
   it('keeps only rules that parse against the catalog and change something, at most five', () => {
@@ -75,6 +75,26 @@ describe('row rules', () => {
     expect(rowRuleKeys([{ when: 'isSystem = "Yes" or overdueDays > 60', tint: 'grey' }], allowed).sort()).toEqual(['isSystem', 'overdueDays']);
   });
 
+  it('light grey is a named tint; an own colour is a #rrggbb set on the row, and a named tint wins over it', () => {
+    expect(cleanRowRules([
+      { when: 'isSystem = "Yes"', tint: 'light-grey' },
+      { when: 'overdueDays > 60', color: '#FFE4E6' },
+      { when: 'overdueDays > 30', color: 'red; background: url(x)' },
+      { when: 'overdueDays > 10', tint: 'amber', color: '#000000' },
+    ], allowed)).toEqual([
+      { when: 'isSystem = "Yes"', tint: 'light-grey' },
+      { when: 'overdueDays > 60', color: '#ffe4e6' },
+      { when: 'overdueDays > 10', tint: 'amber' },
+    ]);
+    const look = lookOf([{ when: 'isSystem = "Yes"', tint: 'light-grey' }, { when: 'overdueDays > 60', color: '#ffe4e6' }])!;
+    const system = { id: 1, isSystem: true, overdueDays: 90 };
+    const late = { id: 2, isSystem: false, overdueDays: 90 };
+    const fine = { id: 3, isSystem: false, overdueDays: 5 };
+    expect([look.rowClass(system), look.rowClass(late), look.rowClass(fine)]).toEqual(['desk-row-tint-light-grey', 'desk-row-tint-custom', '']);
+    expect([look.rowStyle(system), look.rowStyle(late), look.rowStyle(fine)]).toEqual([undefined, { '--desk-row-custom': '#ffe4e6' }, undefined]);
+    expect(lookOf([{ when: 'isSystem = "Yes"', tint: 'grey' }])!.rowStyle(system)).toBeUndefined();
+  });
+
   it('ships with Default, survives cleaning and Duplicate', () => {
     const shipped = shippedLayout([{ id: 'name', header: 'Name' }], books, [{ when: 'isSystem = "Yes"', tint: 'grey' }, { when: 'bad(', tint: 'red' }]);
     expect(shipped.rowRules).toEqual([{ when: 'isSystem = "Yes"', tint: 'grey' }]);
@@ -86,16 +106,18 @@ describe('row rules', () => {
 
   it('the grid puts the class on the row', async () => {
     vi.stubGlobal('ResizeObserver', ResizeObserverStub);
-    const rowClass = classOf([{ when: 'isSystem = "Yes"', tint: 'grey' }])!;
+    const look = lookOf([{ when: 'isSystem = "Yes"', tint: 'grey' }, { when: 'overdueDays > 60', color: '#ffe4e6' }])!;
     const wrapper = mount(DeskGrid, {
       props: {
         mode: 'list',
         rows: [
           { id: 1, name: 'Cash', isSystem: true },
           { id: 2, name: 'Ravi', isSystem: false },
+          { id: 3, name: 'Late', isSystem: false, overdueDays: 90 },
         ],
         columns: [{ id: 'name', header: 'Name' }],
-        rowClass,
+        rowClass: look.rowClass,
+        rowStyle: look.rowStyle,
       },
       attachTo: document.body,
     });
@@ -103,6 +125,8 @@ describe('row rules', () => {
     const rows = wrapper.findAll('tbody tr').filter((tr) => tr.find('td').exists());
     expect(rows[0]?.classes()).toContain('desk-row-tint-grey');
     expect(rows[1]?.classes()).not.toContain('desk-row-tint-grey');
+    expect(rows[2]?.classes()).toContain('desk-row-tint-custom');
+    expect(rows[2]?.attributes('style')).toContain('--desk-row-custom: #ffe4e6');
     wrapper.unmount();
   });
 });

@@ -1,7 +1,7 @@
 import { computed, onMounted, reactive, ref, shallowRef, toValue, type MaybeRefOrGetter } from 'vue';
 import { readDeskPref, writeDeskPref } from '../../storage/deskPrefs';
 import { applyDeskGridSort } from '../listSort';
-import type { DeskColumn, DeskGridRow, DeskGridSortAction } from '../types';
+import type { DeskColumn, DeskGridSortAction } from '../types';
 import {
   cleanLayout,
   cloneLayout,
@@ -26,7 +26,7 @@ import {
   type DeskGridQueryState,
   type DeskRowRule,
 } from './types';
-import { rowClassFor, rowRuleKeys } from './rowRules';
+import { rowLookFor, rowRuleKeys } from './rowRules';
 
 interface SavedLayouts {
   version: 1;
@@ -215,10 +215,8 @@ export function useDeskGridLayouts(options: DeskGridLayoutsOptions) {
   });
 
   /** The active layout's row looks, compiled once per layout: each row costs one check per rule. */
-  const rowClass = computed(() =>
-    rowClassFor<DeskGridRow>(activeLayout.value?.rowRules ?? [], ruleFieldKeys(catalog.value), (row, key) =>
-      fieldScalar(row, key, catalog.value, formatters.value),
-    ),
+  const rowLook = computed(() =>
+    rowLookFor(activeLayout.value?.rowRules ?? [], ruleFieldKeys(catalog.value), (row, key) => fieldScalar(row, key, catalog.value, formatters.value)),
   );
 
   /** Layouts kept live: switching back to one shows the rows it last loaded. */
@@ -422,7 +420,7 @@ export function useDeskGridLayouts(options: DeskGridLayoutsOptions) {
     menuLayouts,
     tabLayouts,
     columns,
-    rowClass,
+    rowLook,
     gridStorageKey,
     query,
     loadedFields,

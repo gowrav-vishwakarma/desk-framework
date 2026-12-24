@@ -230,12 +230,14 @@ export interface DeskGridLayout {
   rowRules?: DeskRowRule[];
 }
 
-export type DeskRowTint = 'grey' | 'red' | 'amber' | 'green' | 'blue';
+export type DeskRowTint = 'light-grey' | 'grey' | 'red' | 'amber' | 'green' | 'blue';
 
 /** A whole-row look. `when` is a condition such as `accountType = "systemDefine"`; parsed, never run as code. */
 export interface DeskRowRule {
   when: string;
   tint?: DeskRowTint;
+  /** The row's own colour, `#rrggbb`, when no named tint is set. Named tints follow the theme; this does not. */
+  color?: string;
   /** Quiet text, as for a row that cannot be changed. */
   muted?: boolean;
   /** Struck through, as for a cancelled document. */

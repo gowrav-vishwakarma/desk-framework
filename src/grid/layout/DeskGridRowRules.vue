@@ -20,7 +20,14 @@
           </span>
         </label>
         <p v-if="problem(rule)" class="desk-designer-note">{{ problem(rule) }}</p>
-        <DesignerSelect label="Row colour" :field-id="`grid-layout-row-rule-tint-${index}`" :value="rule.tint ?? ''" :choices="TINT_CHOICES" @change="patch(index, { tint: tintOf($event) })" />
+        <div class="desk-grid-studio-pair">
+          <DesignerSelect label="Row colour" :field-id="`grid-layout-row-rule-tint-${index}`" :value="colourChoice(rule)" :choices="TINT_CHOICES" @change="onColour(index, $event)" />
+          <label v-if="colourChoice(rule) === 'custom'" class="desk-designer-style">
+            <span>Colour</span>
+            <input type="color" :data-desk-field="`grid-layout-row-rule-color-${index}`" :value="rule.color ?? DEFAULT_CUSTOM" @input="patch(index, { color: ($event.target as HTMLInputElement).value })" />
+          </label>
+        </div>
+        <p v-if="colourChoice(rule) === 'custom'" class="hint">Your own colour stays the same in every theme; named colours follow the theme.</p>
         <div class="desk-grid-studio-filter-head">
           <label class="desk-grid-designer-checks"><input type="checkbox" :checked="rule.muted === true" @change="patch(index, { muted: checked($event) })" /> Quiet text</label>
           <label class="desk-grid-designer-checks"><input type="checkbox" :checked="rule.strike === true" @change="patch(index, { strike: checked($event) })" /> Struck</label>
@@ -44,20 +51,34 @@ import { DESK_ROW_RULES_MAX, type DeskFieldCatalog, type DeskRowRule, type DeskR
 const props = defineProps<{ rules: readonly DeskRowRule[]; catalog: DeskFieldCatalog }>();
 const emit = defineEmits<{ 'update:rules': [rules: DeskRowRule[]] }>();
 
-const TINT_CHOICES: { value: '' | DeskRowTint; label: string }[] = [
+const TINT_CHOICES: { value: '' | 'custom' | DeskRowTint; label: string }[] = [
   { value: '', label: 'None' },
+  { value: 'light-grey', label: 'Light grey' },
   { value: 'grey', label: 'Grey' },
   { value: 'red', label: 'Red' },
   { value: 'amber', label: 'Amber' },
   { value: 'green', label: 'Green' },
   { value: 'blue', label: 'Blue' },
+  { value: 'custom', label: 'Custom…' },
 ];
+const DEFAULT_CUSTOM = '#eef2ff';
 
 const allowed = computed(() => ruleFieldKeys(props.catalog));
 const fieldChoices = computed(() => allowed.value.map((key) => ({ value: key, label: catalogField(props.catalog, key)?.label ?? key })));
 
-function tintOf(value: string): DeskRowTint | undefined {
-  return TINT_CHOICES.find((choice) => choice.value === value)?.value || undefined;
+function colourChoice(rule: DeskRowRule): string {
+  if (rule.tint) return rule.tint;
+  return rule.color ? 'custom' : '';
+}
+
+/** A named tint or your own colour, never both. */
+function onColour(index: number, value: string): void {
+  if (value === 'custom') {
+    patch(index, { tint: undefined, color: props.rules[index]?.color ?? DEFAULT_CUSTOM });
+    return;
+  }
+  const tint = TINT_CHOICES.find((choice) => choice.value === value)?.value;
+  patch(index, { tint: tint && tint !== 'custom' ? tint : undefined, color: undefined });
 }
 
 function checked(event: Event): boolean {
@@ -75,7 +96,7 @@ function patch(index: number, change: { [K in keyof DeskRowRule]?: DeskRowRule[K
     props.rules.map((rule, at) => {
       if (at !== index) return rule;
       const next = { ...rule, ...change } as DeskRowRule;
-      for (const key of ['tint', 'muted', 'strike', 'bold'] as const) if (!next[key]) delete next[key];
+      for (const key of ['tint', 'color', 'muted', 'strike', 'bold'] as const) if (!next[key]) delete next[key];
       return next;
     }),
   );

@@ -121,6 +121,10 @@
  * Row rules (a layout's `rowRules`, `grid/layout/rowRules.ts`): the first matching rule tints the row.
  * Before the hover rule, so hover, picked, selected and the cursor stay on top. Themes set the tints.
  */
+.desk-grid .systable tbody tr.desk-row-tint-light-grey {
+  background: var(--desk-row-tint-light-grey, #f8f9fa);
+}
+
 .desk-grid .systable tbody tr.desk-row-tint-grey {
   background: var(--desk-row-tint-grey, #f1f2f4);
 }
@@ -139,6 +143,11 @@
 
 .desk-grid .systable tbody tr.desk-row-tint-blue {
   background: var(--desk-row-tint-blue, #e8f1fb);
+}
+
+/* A rule's own colour (`color`), set on the row as --desk-row-custom; a class, so hover still wins. */
+.desk-grid .systable tbody tr.desk-row-tint-custom {
+  background: var(--desk-row-custom);
 }
 
 .desk-grid .systable tbody tr.desk-row-muted > td {
