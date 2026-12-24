@@ -389,10 +389,16 @@ export type DeskCellBlock =
 /** One styled piece of a layout cell line. */
 export interface DeskCellSpan {
   text: string;
-  look?: 'text' | 'chip' | 'box';
+  look?: 'text' | 'chip' | 'box' | 'avatar' | 'bar';
+  /** For the `bar` look: the value's share of the page's largest, -1 to 1. */
+  bar?: number;
+  /** For the `avatar` look: the circle's letters and hue. */
+  avatar?: { initials: string; hue: number };
   tone?: 'default' | 'muted' | 'success' | 'warning' | 'danger' | 'info';
   size?: 'small' | 'normal' | 'large';
   bold?: boolean;
+  icon?: 'lock' | 'warning' | 'check' | 'clock' | 'star' | 'info' | 'flag';
+  case?: 'capitalize' | 'upper' | 'lower';
   place?: 'left' | 'right';
   /** Only the sides that differ from the default padding. */
   pad?: { top?: number; right?: number; bottom?: number; left?: number };

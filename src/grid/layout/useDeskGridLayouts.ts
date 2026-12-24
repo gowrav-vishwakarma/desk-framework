@@ -5,8 +5,11 @@ import type { DeskColumn, DeskGridSortAction } from '../types';
 import {
   cleanLayout,
   cloneLayout,
+  fieldScalar,
   layoutColumnInfo,
   layoutColumns,
+  readPath,
+  ruleFieldKeys,
   selectionOf,
   shippedLayout,
   withLockedColumns,
@@ -22,7 +25,11 @@ import {
   type DeskGridLayoutView,
   type DeskGridQueryFilter,
   type DeskGridQueryState,
+  type DeskRowRule,
+  type DeskShippedFieldLook,
 } from './types';
+import { rowLookFor, rowRuleKeys } from './rowRules';
+import { barFieldKeys, barScaleOf, sameBarScale } from './bars';
 
 interface SavedLayouts {
   version: 1;
@@ -43,6 +50,16 @@ export interface DeskGridLayoutsOptions {
   /** The developer's columns. They are the shipped Default layout. */
   columns: MaybeRefOrGetter<DeskColumn[]>;
   formatters?: MaybeRefOrGetter<DeskFieldFormatters>;
+  /**
+   * Row looks the shipped Default carries, such as system rows grey. They are ordinary row rules:
+   * a copy of Default keeps them and the designer shows how they work.
+   */
+  shippedRowRules?: MaybeRefOrGetter<readonly DeskRowRule[]>;
+  /**
+   * The shipped Default's look for some fields, by field key (status green when active). Ordinary
+   * field styles and rules: a copy of Default keeps them and the designer shows them.
+   */
+  shippedFieldLooks?: MaybeRefOrGetter<Readonly<Record<string, DeskShippedFieldLook>>>;
   /**
    * For a page that saves its own filters (a filter panel, toggles) into layouts. Return whether
    * what the page shows differs from the active layout's saved view. Turns on the menu's
@@ -114,6 +131,8 @@ export function useDeskGridLayouts(options: DeskGridLayoutsOptions) {
   const catalog = computed(() => toValue(options.catalog));
   const defaultColumns = computed(() => toValue(options.columns));
   const formatters = computed(() => toValue(options.formatters) ?? {});
+  const shippedRowRules = computed(() => toValue(options.shippedRowRules) ?? []);
+  const shippedFieldLooks = computed(() => toValue(options.shippedFieldLooks) ?? {});
 
   const defaultOverridden = computed(() => saved.value.layouts.some((layout) => layout.id === DESK_DEFAULT_LAYOUT_ID));
 
@@ -122,7 +141,7 @@ export function useDeskGridLayouts(options: DeskGridLayoutsOptions) {
       .filter((layout) => layout.id !== DESK_DEFAULT_LAYOUT_ID)
       .map((layout) => cleanLayout(layout, catalog.value));
     const savedDefault = saved.value.layouts.find((layout) => layout.id === DESK_DEFAULT_LAYOUT_ID);
-    const builtin = savedDefault ? cleanLayout(savedDefault, catalog.value) : shippedLayout(defaultColumns.value, catalog.value);
+    const builtin = savedDefault ? cleanLayout(savedDefault, catalog.value) : shippedLayout(defaultColumns.value, catalog.value, shippedRowRules.value, shippedFieldLooks.value);
     return [{ ...builtin, id: DESK_DEFAULT_LAYOUT_ID }, ...rest];
   });
   const activeLayout = computed(() => layouts.value.find((layout) => layout.id === saved.value.active) ?? layouts.value[0] ?? null);
@@ -133,10 +152,20 @@ export function useDeskGridLayouts(options: DeskGridLayoutsOptions) {
   const note = computed(() => activeLayout.value?.note ?? '');
   const hideActions = computed(() => activeLayout.value?.id !== DESK_DEFAULT_LAYOUT_ID && activeLayout.value?.hideActions === true);
 
+  /** Fields the active layout draws as bars, and their page's largest values (`measureBars`). */
+  const barKeys = computed(() => barFieldKeys(activeLayout.value));
+  const barScale = shallowRef<ReadonlyMap<string, number>>(new Map());
+
+  /** Rescale the bars for the rows on screen. A page with the same largest values draws nothing again. */
+  function measureBars(rows: readonly Record<string, unknown>[]): void {
+    const next = barKeys.value.length ? barScaleOf(barKeys.value, rows, readPath) : new Map<string, number>();
+    if (!sameBarScale(next, barScale.value)) barScale.value = next;
+  }
+
   const columns = computed((): DeskColumn[] => {
     const layout = activeLayout.value;
     if (!layout) return [];
-    const drawn = layoutColumns(layout, catalog.value, formatters.value);
+    const drawn = layoutColumns(layout, catalog.value, formatters.value, () => barScale.value);
     // Display flags of the developer's columns carry over to the same column in any layout.
     const menuIds = new Set(defaultColumns.value.filter((column) => column.textLayoutMenu).map((column) => column.id));
     const quietIds = new Set(defaultColumns.value.filter((column) => column.quiet).map((column) => column.id));
@@ -195,6 +224,7 @@ export function useDeskGridLayouts(options: DeskGridLayoutsOptions) {
     }
     if (sort.value) uses.push({ key: sort.value.field });
     for (const filter of filters.value) uses.push({ key: filter.field });
+    for (const key of rowRuleKeys(activeLayout.value?.rowRules ?? [], ruleFieldKeys(catalog.value))) uses.push({ key });
     return {
       layoutId: active.value,
       selection: selectionOf(uses, catalog.value),
@@ -202,6 +232,11 @@ export function useDeskGridLayouts(options: DeskGridLayoutsOptions) {
       filters: filters.value,
     };
   });
+
+  /** The active layout's row looks, compiled once per layout: each row costs one check per rule. */
+  const rowLook = computed(() =>
+    rowLookFor(activeLayout.value?.rowRules ?? [], ruleFieldKeys(catalog.value), (row, key) => fieldScalar(row, key, catalog.value, formatters.value)),
+  );
 
   /** Layouts kept live: switching back to one shows the rows it last loaded. */
   const live = computed((): ReadonlySet<string> => {
@@ -351,7 +386,7 @@ export function useDeskGridLayouts(options: DeskGridLayoutsOptions) {
 
   /** A copy of the active layout under a new id, not saved yet. */
   function duplicate(): DeskGridLayout {
-    const layout = activeLayout.value ?? shippedLayout(defaultColumns.value, catalog.value);
+    const layout = activeLayout.value ?? shippedLayout(defaultColumns.value, catalog.value, shippedRowRules.value, shippedFieldLooks.value);
     return { ...cloneLayout(layout), id: newLayoutId(), name: `Copy of ${layout.name}` };
   }
 
@@ -404,6 +439,9 @@ export function useDeskGridLayouts(options: DeskGridLayoutsOptions) {
     menuLayouts,
     tabLayouts,
     columns,
+    barKeys,
+    measureBars,
+    rowLook,
     gridStorageKey,
     query,
     loadedFields,

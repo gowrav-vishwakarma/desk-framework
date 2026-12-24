@@ -11,7 +11,7 @@ const MAX_DEPTH = 64;
 const MAX_LIST = 12;
 const MAX_TEXT = 80;
 
-const WORDS = new Set(['and', 'or', 'not', 'contains', 'starts', 'is', 'empty', 'this', 'between', 'in']);
+const WORDS = new Set(['and', 'or', 'not', 'contains', 'starts', 'is', 'empty', 'this', 'today', 'between', 'in']);
 
 export interface RuleScalar {
   num: number;
@@ -22,6 +22,7 @@ export type RuleAst =
   | { kind: 'num'; value: number }
   | { kind: 'text'; value: string }
   | { kind: 'this' }
+  | { kind: 'today' }
   | { kind: 'field'; key: string }
   | { kind: 'neg'; value: RuleAst }
   | { kind: 'bin'; op: '+' | '-' | '*' | '/'; left: RuleAst; right: RuleAst }
@@ -40,7 +41,7 @@ export interface RuleParse {
   fields: string[];
 }
 
-type Word = 'and' | 'or' | 'not' | 'contains' | 'starts' | 'is' | 'empty' | 'this' | 'between' | 'in';
+type Word = 'and' | 'or' | 'not' | 'contains' | 'starts' | 'is' | 'empty' | 'this' | 'today' | 'between' | 'in';
 type CmpOp = '=' | '!=' | '>' | '>=' | '<' | '<=' | 'contains' | 'starts';
 type BinOp = '+' | '-' | '*' | '/';
 
@@ -418,9 +419,9 @@ function walk(tokens: Tok[]): { ok: true; ast: RuleAst } | { ok: false; error: s
       const next = node({ kind: 'field', key: token.key });
       return next ?? { error: 'This condition is too complex.' };
     }
-    if (token.kind === 'word' && token.word === 'this') {
+    if (token.kind === 'word' && (token.word === 'this' || token.word === 'today')) {
       take();
-      const next = node({ kind: 'this' });
+      const next = node({ kind: token.word });
       return next ?? { error: 'This condition is too complex.' };
     }
     if (token.kind === 'lp') {
@@ -515,8 +516,9 @@ function evalBool(ast: RuleAst, env: RuleEnv): boolean | null {
 
 function evalScalar(ast: RuleAst, env: RuleEnv): RuleScalar | null {
   if (ast.kind === 'num') return { num: ast.value, text: String(ast.value) };
-  if (ast.kind === 'text') return { num: numericText(ast.value), text: ast.value };
+  if (ast.kind === 'text') return { num: ruleDayNumber(ast.value) ?? numericText(ast.value), text: ast.value };
   if (ast.kind === 'this') return env.self;
+  if (ast.kind === 'today') return todayScalar();
   if (ast.kind === 'field') return env.field(ast.key);
   if (ast.kind === 'neg') {
     const value = evalScalar(ast.value, env);
@@ -533,6 +535,33 @@ function evalScalar(ast: RuleAst, env: RuleEnv): RuleScalar | null {
     return { num, text: String(num) };
   }
   return null;
+}
+
+const ISO_DAY = /^(\d{4})-(\d{2})-(\d{2})/;
+
+/**
+ * A business date (`YYYY-MM-DD`, a time part ignored) as whole days, so `dueDate < today` and
+ * `today - billDate > 45` compare and subtract days. No time zone shift: the date as written.
+ */
+export function ruleDayNumber(value: unknown): number | undefined {
+  if (typeof value !== 'string') return undefined;
+  const match = ISO_DAY.exec(value);
+  if (!match) return undefined;
+  const ms = Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
+  return Number.isFinite(ms) ? Math.round(ms / 86_400_000) : undefined;
+}
+
+let today: { scalar: RuleScalar; at: number } | null = null;
+
+/** The device's date as days, read at most once a minute (not once per row). */
+function todayScalar(): RuleScalar {
+  const now = Date.now();
+  // A clock set back (a device date change) reads again at once.
+  if (today && now >= today.at && now - today.at < 60_000) return today.scalar;
+  const date = new Date(now);
+  const text = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+  today = { scalar: { num: ruleDayNumber(text) ?? Number.NaN, text }, at: now };
+  return today.scalar;
 }
 
 function numericText(value: string): number {

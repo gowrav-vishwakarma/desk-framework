@@ -1,5 +1,8 @@
 import type { DeskCellBlock, DeskCellSpan, DeskColumn, DeskEditorKind, DeskGridRow } from '../types';
-import { evalRule, expressionKey, parseRule, type RuleScalar } from './ruleExpr';
+import { evalRule, expressionKey, parseRule, ruleDayNumber, type RuleAst, type RuleScalar } from './ruleExpr';
+import { cleanRowRules } from './rowRules';
+import { avatarHue, avatarInitials } from './avatar';
+import { barFraction } from './bars';
 import { formatDeskDate } from '../../date/deskDate';
 import { datePrefs, ensureDatePrefs } from '../../date/datePrefs';
 import { formatDeskNumber, moneyFromKeys, moneyFromRow, moneyLines, type DeskMoneyView } from '../../currency/money';
@@ -24,6 +27,8 @@ import {
   type DeskLayoutColumn,
   type DeskListPart,
   type DeskLockedColumn,
+  type DeskPartCase,
+  type DeskPartIcon,
   type DeskPartLook,
   type DeskPartPad,
   type DeskPartPlace,
@@ -33,6 +38,8 @@ import {
   type DeskRuleTerm,
   type DeskStyleOp,
   type DeskStyleRule,
+  type DeskRowRule,
+  type DeskShippedFieldLook,
   DESK_FIELD_PAD,
   DESK_LAYOUT_NOTE_MAX,
 } from './types';
@@ -42,8 +49,17 @@ export function cloneLayout<T>(value: T): T {
   return JSON.parse(JSON.stringify(value)) as T;
 }
 
+// Cells look fields up for every row on every draw: index each catalog's field list once.
+const fieldIndexes = new WeakMap<readonly DeskCatalogField[], Map<string, DeskCatalogField>>();
+
 export function catalogField(catalog: DeskFieldCatalog, key: string): DeskCatalogField | undefined {
-  return catalog.fields.find((field) => field.key === key);
+  let index = fieldIndexes.get(catalog.fields);
+  if (!index) {
+    index = new Map();
+    for (const field of catalog.fields) if (!index.has(field.key)) index.set(field.key, field);
+    fieldIndexes.set(catalog.fields, index);
+  }
+  return index.get(key);
 }
 
 export function catalogRelation(catalog: DeskFieldCatalog, path: string): DeskCatalogRelation | undefined {
@@ -132,9 +148,11 @@ function moreText(more: number): string {
   return more > 0 ? `+${more} more` : '';
 }
 
-const LOOKS = new Set<DeskPartLook>(['text', 'chip', 'box']);
+const LOOKS = new Set<DeskPartLook>(['text', 'chip', 'box', 'avatar', 'bar']);
+const ICONS = new Set<DeskPartIcon>(['lock', 'warning', 'check', 'clock', 'star', 'info', 'flag']);
 const TONES = new Set<DeskPartTone>(['default', 'muted', 'success', 'warning', 'danger', 'info']);
 const SIZES = new Set<DeskPartSize>(['small', 'normal', 'large']);
+const CASES = new Set<DeskPartCase>(['capitalize', 'upper', 'lower']);
 const OPS = new Set<DeskStyleOp>(['eq', 'ne', 'gt', 'lt', 'contains', 'empty']);
 
 const PLACES = new Set<DeskPartPlace>(['left', 'right']);
@@ -159,19 +177,35 @@ function cleanStyle(style: DeskPartStyle | undefined): DeskPartStyle | undefined
   if (style.tone && TONES.has(style.tone) && style.tone !== 'default') next.tone = style.tone;
   if (style.size && SIZES.has(style.size) && style.size !== 'normal') next.size = style.size;
   if (style.bold) next.bold = true;
+  if (style.icon && ICONS.has(style.icon)) next.icon = style.icon;
+  if (style.case && CASES.has(style.case)) next.case = style.case;
   if (style.place && PLACES.has(style.place) && style.place !== 'left') next.place = style.place;
   const pad = cleanPad(style.pad);
   if (pad) next.pad = pad;
-  return next.look || next.tone || next.size || next.bold || next.place || next.pad ? next : undefined;
+  return next.look || next.tone || next.size || next.bold || next.icon || next.case || next.place || next.pad ? next : undefined;
 }
 
 function singleValueField(catalog: DeskFieldCatalog, key: string): boolean {
   return Boolean(catalogField(catalog, key) && !manyRelationOf(catalog, key));
 }
 
-/** Catalog fields a condition may name. List fields stay out. */
-export function ruleFieldKeys(catalog: DeskFieldCatalog): string[] {
-  return catalog.fields.filter((field) => expressionKey(field.key) && !manyRelationOf(catalog, field.key)).map((field) => field.key);
+const ruleKeyCache = new WeakMap<
+  readonly DeskCatalogField[],
+  { relations: readonly DeskCatalogRelation[]; always: readonly string[] | undefined; keys: readonly string[] }
+>();
+
+/**
+ * Catalog fields a condition may name. List fields stay out. The catalog's `always` keys count
+ * too: every layout fetches them, so a page's own rules work before a fuller catalog arrives.
+ */
+export function ruleFieldKeys(catalog: DeskFieldCatalog): readonly string[] {
+  const cached = ruleKeyCache.get(catalog.fields);
+  if (cached && cached.relations === catalog.relations && cached.always === catalog.always) return cached.keys;
+  const keys = catalog.fields.filter((field) => expressionKey(field.key) && !manyRelationOf(catalog, field.key)).map((field) => field.key);
+  const named = new Set(keys);
+  for (const key of catalog.always ?? []) if (!named.has(key) && expressionKey(key)) keys.push(key);
+  ruleKeyCache.set(catalog.fields, { relations: catalog.relations, always: catalog.always, keys });
+  return keys;
 }
 
 function cleanTerm(term: DeskRuleTerm | undefined, catalog: DeskFieldCatalog): DeskRuleTerm | undefined {
@@ -209,16 +243,55 @@ function cleanRules(rules: DeskStyleRule[] | undefined, catalog: DeskFieldCatalo
     if (rule.look && LOOKS.has(rule.look)) next.look = rule.look;
     if (rule.tone && TONES.has(rule.tone)) next.tone = rule.tone;
     if (rule.bold) next.bold = true;
-    if (!next.look && !next.tone && !next.bold) continue;
+    if (rule.icon && (rule.icon === 'none' || ICONS.has(rule.icon))) next.icon = rule.icon;
+    if (!next.look && !next.tone && !next.bold && !next.icon) continue;
     out.push(next);
   }
   return out;
+}
+
+interface ReadyRule {
+  rule: DeskStyleRule;
+  /** The parsed `when`; absent for a legacy `op` rule. */
+  ast?: RuleAst;
+}
+
+// A part's rules are cleaned and parsed once per rules array, not once per cell draw. The designer
+// always writes a new array, so a cached entry never goes stale.
+const readyRuleCache = new WeakMap<readonly DeskStyleRule[], { catalog: DeskFieldCatalog; ready: ReadyRule[] }>();
+
+function readyRules(rules: DeskStyleRule[] | undefined, catalog: DeskFieldCatalog): ReadyRule[] {
+  if (!Array.isArray(rules) || rules.length === 0) return [];
+  const cached = readyRuleCache.get(rules);
+  if (cached && cached.catalog === catalog) return cached.ready;
+  const allowed = ruleFieldKeys(catalog);
+  const ready = cleanRules(rules, catalog).map((rule): ReadyRule => {
+    if (typeof rule.when !== 'string') return { rule };
+    const ast = parseRule(rule.when, allowed).ast;
+    return ast ? { rule, ast } : { rule };
+  });
+  readyRuleCache.set(rules, { catalog, ready });
+  return ready;
 }
 
 function numeric(raw: unknown): number {
   if (typeof raw === 'number') return raw;
   if (typeof raw === 'string') return Number(raw.replace(/,/g, ''));
   return Number.NaN;
+}
+
+/** A field's value as a condition reads it: its number, and its text as the cell shows it. */
+export function fieldScalar(
+  row: Record<string, unknown>,
+  key: string,
+  catalog: DeskFieldCatalog,
+  formatters: DeskFieldFormatters = {},
+): RuleScalar {
+  const raw = readPath(row, key);
+  const field = catalogField(catalog, key);
+  // A date reads as days, so a rule can compare it with `today` or subtract it.
+  const num = field?.type === 'date' ? (ruleDayNumber(raw) ?? Number.NaN) : numeric(raw);
+  return { num, text: formatFieldValue(field, raw, row, formatters) };
 }
 
 function termValue(
@@ -235,20 +308,16 @@ function termValue(
 }
 
 function ruleMatches(
-  rule: DeskStyleRule,
+  { rule, ast }: ReadyRule,
   part: DeskFieldPart,
   row: Record<string, unknown>,
   catalog: DeskFieldCatalog,
   formatters: DeskFieldFormatters,
 ): boolean {
   if (typeof rule.when === 'string') {
-    const parsed = parseRule(rule.when, ruleFieldKeys(catalog));
-    if (!parsed.ok || !parsed.ast) return false;
-    const scalar = (key: string): RuleScalar => {
-      const raw = readPath(row, key);
-      return { num: numeric(raw), text: formatFieldValue(catalogField(catalog, key), raw, row, formatters) };
-    };
-    return evalRule(parsed.ast, { self: scalar(part.field), field: scalar });
+    if (!ast) return false;
+    const scalar = (key: string): RuleScalar => fieldScalar(row, key, catalog, formatters);
+    return evalRule(ast, { self: scalar(part.field), field: scalar });
   }
   if (!rule.op) return false;
   const selfRaw = readPath(row, part.field);
@@ -282,22 +351,31 @@ export function styleFor(
   formatters: DeskFieldFormatters = {},
 ): DeskPartStyle | undefined {
   const base = cleanStyle(part.style) ?? {};
-  const rule = cleanRules(part.rules, catalog).find((item) => ruleMatches(item, part, row, catalog, formatters));
+  const rule = readyRules(part.rules, catalog).find((item) => ruleMatches(item, part, row, catalog, formatters))?.rule;
   const merged: DeskPartStyle = { ...base };
   if (rule?.look === 'text') delete merged.look;
   else if (rule?.look) merged.look = rule.look;
   if (rule?.tone === 'default') delete merged.tone;
   else if (rule?.tone) merged.tone = rule.tone;
   if (rule?.bold) merged.bold = true;
+  if (rule?.icon === 'none') delete merged.icon;
+  else if (rule?.icon) merged.icon = rule.icon;
   return cleanStyle(merged);
 }
 
-function spanOf(text: string, style?: DeskPartStyle): DeskCellSpan {
+function spanOf(text: string, style?: DeskPartStyle, bar?: number): DeskCellSpan {
   const span: DeskCellSpan = { text };
   if (style?.look) span.look = style.look;
+  if (style?.look === 'bar' && bar !== undefined) span.bar = bar;
+  if (style?.look === 'avatar') {
+    const initials = avatarInitials(text);
+    if (initials) span.avatar = { initials, hue: avatarHue(text) };
+  }
   if (style?.tone) span.tone = style.tone;
   if (style?.size) span.size = style.size;
   if (style?.bold) span.bold = true;
+  if (style?.icon) span.icon = style.icon;
+  if (style?.case) span.case = style.case;
   if (style?.place === 'right') span.place = 'right';
   if (style?.pad) span.pad = style.pad;
   return span;
@@ -309,6 +387,7 @@ export function spanClass(span: DeskCellSpan): string[] {
   if (span.tone) classes.push(`is-${span.tone}`);
   if (span.size) classes.push(`is-${span.size}`);
   if (span.bold) classes.push('is-bold');
+  if (span.case) classes.push(`is-case-${span.case}`);
   if (span.place === 'right') classes.push('is-end');
   return classes;
 }
@@ -345,6 +424,8 @@ export function cellBlocks(
   row: Record<string, unknown>,
   catalog: DeskFieldCatalog,
   formatters: DeskFieldFormatters = {},
+  /** The page's largest value per `bar` field (`barScaleOf`); without it a bar field draws as text. */
+  bars?: ReadonlyMap<string, number>,
 ): DeskCellBlock[] {
   const blocks: DeskCellBlock[] = [];
   const separator = column.separator ?? ' ';
@@ -354,16 +435,17 @@ export function cellBlocks(
       const kept = pieces.filter((piece) => piece.text !== '');
       pieces = [];
       if (kept.length === 0) return;
-      const faced = kept.some((piece) => piece.look || piece.tone || piece.size || piece.bold || piece.place || piece.pad);
+      const faced = kept.some((piece) => piece.look || piece.tone || piece.size || piece.bold || piece.icon || piece.case || piece.place || piece.pad);
       if (!faced) {
         blocks.push({ kind: 'text', text: kept.map((piece) => piece.text).join(separator) });
         return;
       }
       blocks.push({ kind: 'line', spans: kept });
     };
-    const pushText = (text: string, style?: DeskPartStyle): void => {
+    const pushText = (text: string, style?: DeskPartStyle, key?: string): void => {
       if (text === '') return;
-      pieces.push(spanOf(text, style));
+      const bar = style?.look === 'bar' && key ? barFraction(readPath(row, key), bars?.get(key)) : undefined;
+      pieces.push(spanOf(text, style, bar));
     };
     for (const part of line) {
       const key = partFieldKey(part);
@@ -372,7 +454,7 @@ export function cellBlocks(
         // The face's amount stays on this line; the other currency gets its own quiet line below.
         const money = moneyLines(readPath(row, key), moneyFromRow(field.moneyFrom, row), column.money ?? {});
         const text = labeled(isFieldPart(part) ? part.label : undefined, money.primary);
-        pushText(text, isFieldPart(part) ? styleFor(part, row, catalog, formatters) : undefined);
+        pushText(text, isFieldPart(part) ? styleFor(part, row, catalog, formatters) : undefined, key);
         if (money.caption) {
           flush();
           blocks.push({ kind: 'line', spans: [{ text: money.caption, size: 'small', tone: 'muted' }] });
@@ -383,7 +465,7 @@ export function cellBlocks(
         const raw = readPath(row, key);
         const value = formatFieldValue(field, raw, row, formatters);
         const text = labeled(isFieldPart(part) ? part.label : undefined, value);
-        pushText(text, isFieldPart(part) ? styleFor(part, row, catalog, formatters) : undefined);
+        pushText(text, isFieldPart(part) ? styleFor(part, row, catalog, formatters) : undefined, key);
         continue;
       }
       if (!isListPart(part)) continue;
@@ -537,6 +619,9 @@ export function cleanLayout(layout: DeskGridLayout, catalog: DeskFieldCatalog): 
   delete out.view;
   delete out.hideActions;
   delete out.note;
+  delete out.rowRules;
+  const rowRules = cleanRowRules(layout.rowRules, ruleFieldKeys(catalog));
+  if (rowRules.length) out.rowRules = rowRules;
   const note = typeof layout.note === 'string' ? layout.note.trim().slice(0, DESK_LAYOUT_NOTE_MAX) : '';
   if (note) out.note = note;
   const view = cleanView(layout.view, withLockedColumns(out, catalog).columns);
@@ -631,11 +716,13 @@ export function layoutColumns(
   layout: DeskGridLayout,
   catalog: DeskFieldCatalog,
   formatters: DeskFieldFormatters = {},
+  /** The page's largest value per `bar` field; read while a cell draws, so a new page rescales. */
+  bars?: () => ReadonlyMap<string, number>,
 ): DeskColumn[] {
   return withLockedColumns(layout, catalog).columns.map((column) => {
     const info = layoutColumnInfo(column, catalog);
     const lock = (catalog.locked ?? []).find((item) => item.id === column.id);
-    const blocks = (row: DeskGridRow): DeskCellBlock[] => cellBlocks(column, row, catalog, formatters);
+    const blocks = (row: DeskGridRow): DeskCellBlock[] => cellBlocks(column, row, catalog, formatters, bars?.());
     const type = editorKind(info.filterField ? info.filterType : undefined);
     const out: DeskColumn = {
       id: column.id,
@@ -666,7 +753,20 @@ function strip(field: string): string {
 }
 
 /** The developer's visible columns as an editable layout. */
-export function layoutFromColumns(columns: readonly DeskColumn[], catalog: DeskFieldCatalog, name: string): DeskGridLayout {
+export function layoutFromColumns(
+  columns: readonly DeskColumn[],
+  catalog: DeskFieldCatalog,
+  name: string,
+  looks: Readonly<Record<string, DeskShippedFieldLook>> = {},
+): DeskGridLayout {
+  // A page's look for a field goes on that field's part, cleaned like any saved part.
+  const part = (key: string, base?: DeskPartStyle): DeskCellPart => {
+    const look = looks[key];
+    const style = cleanStyle({ ...base, ...look?.style });
+    const rules = cleanRules(look?.rules, catalog);
+    if (!style && rules.length === 0) return key;
+    return { field: key, ...(style ? { style } : {}), ...(rules.length ? { rules } : {}) };
+  };
   const out: DeskLayoutColumn[] = [];
   for (const column of columns) {
     if (column.visible && !column.visible()) continue;
@@ -675,10 +775,10 @@ export function layoutFromColumns(columns: readonly DeskColumn[], catalog: DeskF
     let keys = info.uses.map((use) => use.key).filter((key) => catalogField(catalog, key) && !manyRelationOf(catalog, key));
     if (keys.length === 0 && catalogField(catalog, column.id)?.virtual) keys = [column.id];
     if (keys.length === 0) continue;
-    const parts: DeskCellPart[] = keys;
+    const parts: DeskCellPart[] = keys.map((key) => part(key));
     const lines: DeskCellPart[][] = [parts];
     if (column.captionField && catalogField(catalog, column.captionField)) {
-      lines.push([{ field: column.captionField, style: { tone: 'muted', size: 'small' } }]);
+      lines.push([part(column.captionField, { tone: 'muted', size: 'small' })]);
     }
     const layoutColumn: DeskLayoutColumn = {
       id: column.id,
@@ -698,8 +798,17 @@ export function layoutFromColumns(columns: readonly DeskColumn[], catalog: DeskF
 }
 
 /** The list's built-in layout. Pages ship this; a saved copy with the same id is the user's edit. */
-export function shippedLayout(columns: readonly DeskColumn[], catalog: DeskFieldCatalog): DeskGridLayout {
-  return { ...layoutFromColumns(columns, catalog, 'Default'), id: DESK_DEFAULT_LAYOUT_ID };
+export function shippedLayout(
+  columns: readonly DeskColumn[],
+  catalog: DeskFieldCatalog,
+  rowRules: readonly DeskRowRule[] = [],
+  fieldLooks: Readonly<Record<string, DeskShippedFieldLook>> = {},
+): DeskGridLayout {
+  const layout: DeskGridLayout = { ...layoutFromColumns(columns, catalog, 'Default', fieldLooks), id: DESK_DEFAULT_LAYOUT_ID };
+  // The page's row looks, as ordinary row rules: Duplicate keeps them and the designer shows them.
+  const rules = cleanRowRules(rowRules, ruleFieldKeys(catalog));
+  if (rules.length) layout.rowRules = rules;
+  return layout;
 }
 
 function newLayoutId(): string {

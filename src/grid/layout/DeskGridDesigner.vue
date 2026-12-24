@@ -257,6 +257,8 @@
             </div>
           </details>
 
+          <DeskGridRowRules :rules="draft.rowRules ?? []" :catalog="catalog" @update:rules="onRowRules" />
+
           <details class="desk-grid-studio-section" :open="Boolean(draft.note)">
             <summary>Note above grid<span v-if="draft.note" class="hint"> · {{ draft.note }}</span></summary>
             <div class="desk-grid-studio-section-body">
@@ -364,7 +366,11 @@
                   <DesignerSelect label="Size" field-id="grid-layout-size" :value="editingField.size" :choices="SIZE_CHOICES" @change="onSize" />
                   <DesignerSelect label="Place" field-id="grid-layout-place" :value="editingField.place" :choices="PLACE_CHOICES" @change="onPlace" />
                 </div>
-                <label class="desk-grid-designer-checks"><input type="checkbox" :checked="editingField.bold" @change="onBold" /> Bold</label>
+                <div class="desk-grid-studio-pair">
+                  <DesignerSelect label="Icon" field-id="grid-layout-icon" :value="editingField.icon" :choices="ICON_CHOICES" @change="onIcon" />
+                  <DesignerSelect label="Letters" field-id="grid-layout-case" :value="editingField.case" :choices="CASE_CHOICES" @change="onCase" />
+                  <label class="desk-grid-designer-checks"><input type="checkbox" :checked="editingField.bold" @change="onBold" /> Bold</label>
+                </div>
               </div>
             </details>
             <details class="desk-grid-studio-section">
@@ -396,6 +402,7 @@
                     <DesignerSelect label="Then look" :field-id="`grid-layout-rule-look-${ruleIndex}`" :value="rule.look ?? editingField.look" :choices="LOOK_CHOICES" @change="patchRule(ruleIndex, { look: lookOf($event) })" />
                     <DesignerSelect label="Then color" :field-id="`grid-layout-rule-tone-${ruleIndex}`" :value="rule.tone ?? 'danger'" :choices="TONE_CHOICES" @change="patchRule(ruleIndex, { tone: toneOf($event) })" />
                   </div>
+                  <DesignerSelect label="Then icon" :field-id="`grid-layout-rule-icon-${ruleIndex}`" :value="rule.icon ?? ''" :choices="RULE_ICON_CHOICES" @change="onRuleIcon(ruleIndex, $event)" />
                   <div class="desk-grid-studio-filter-head">
                     <label class="desk-grid-designer-checks"><input type="checkbox" :checked="rule.bold === true" @change="onRuleBold(ruleIndex, $event)" /> Bold</label>
                     <button type="button" class="desk-grid-studio-icon" title="Remove rule" @click="removeRule(ruleIndex)">×</button>
@@ -415,12 +422,14 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import DeskDialog from '../../form/DeskDialog.vue';
 import DesignerSelect from '../../formLayout/designer/DesignerSelect.vue';
+import DeskGridRowRules from './DeskGridRowRules.vue';
+import { barFieldKeys, barScaleOf } from './bars';
 import DeskFilterEditor from '../DeskFilterEditor.vue';
 import DeskFilterSavedFields from '../../filter/DeskFilterSavedFields.vue';
 import type { DeskSavedFilter } from '../../filter/saved';
 import { describeFilter, type HeaderFilterKind } from '../headerFilter';
 import type { DeskMoneyView } from '../../currency/money';
-import { blocksText, catalogField, cloneLayout, catalogRelation, cellBlocks, fieldFilterable, fieldSortable, listMaxItems, lockedColumns, manyRelationOf, partKeys, ruleFieldKeys, spanClass, spanStyle } from './compile';
+import { blocksText, catalogField, cloneLayout, catalogRelation, cellBlocks, fieldFilterable, fieldSortable, listMaxItems, lockedColumns, manyRelationOf, partKeys, readPath, ruleFieldKeys, spanClass, spanStyle } from './compile';
 import { parseRule, ruleSource } from './ruleExpr';
 import { applyImported, exportLayoutFile, exportLayoutsFile, layoutFileName, layoutsFileName, overwrittenNames, readLayoutFile, type DeskLayoutImportMode } from './transfer';
 import {
@@ -443,7 +452,7 @@ import {
 } from './edit';
 import { newLayoutId } from './useDeskGridLayouts';
 import type { DeskCellBlock } from '../types';
-import type { DeskCatalogField, DeskCellPart, DeskFieldCatalog, DeskFieldFormatters, DeskGridLayout, DeskGridLayoutView, DeskLayoutColumn, DeskListPart, DeskListShow, DeskPartLook, DeskPartPad, DeskPartPlace, DeskPartSize, DeskPartStyle, DeskPartTone, DeskStyleRule } from './types';
+import type { DeskCatalogField, DeskCellPart, DeskFieldCatalog, DeskFieldFormatters, DeskGridLayout, DeskGridLayoutView, DeskLayoutColumn, DeskListPart, DeskListShow, DeskPartCase, DeskPartIcon, DeskPartLook, DeskPartPad, DeskPartPlace, DeskPartSize, DeskPartStyle, DeskPartTone, DeskStyleRule, DeskRowRule } from './types';
 import { DESK_DEFAULT_LAYOUT_ID, DESK_FIELD_PAD, DESK_LAYOUT_NOTE_MAX, isFieldPart, isListPart, partFieldKey } from './types';
 
 const open = defineModel<boolean>('open', { required: true });
@@ -495,6 +504,26 @@ const LOOK_CHOICES = [
   { value: 'text', label: 'Text' },
   { value: 'chip', label: 'Chip' },
   { value: 'box', label: 'Box' },
+  { value: 'avatar', label: 'Initials avatar' },
+  { value: 'bar', label: 'Data bar (numbers)' },
+];
+const ICON_CHOICES: { value: '' | DeskPartIcon; label: string }[] = [
+  { value: '', label: 'None' },
+  { value: 'lock', label: 'Lock' },
+  { value: 'warning', label: 'Warning' },
+  { value: 'check', label: 'Check' },
+  { value: 'clock', label: 'Clock' },
+  { value: 'star', label: 'Star' },
+  { value: 'info', label: 'Info' },
+  { value: 'flag', label: 'Flag' },
+];
+/** A rule keeps the field's icon (blank), sets one, or takes it away. */
+const RULE_ICON_CHOICES = [{ value: '', label: 'As the field' }, { value: 'none', label: 'No icon' }, ...ICON_CHOICES.slice(1)];
+const CASE_CHOICES: { value: '' | DeskPartCase; label: string }[] = [
+  { value: '', label: 'As stored' },
+  { value: 'capitalize', label: 'Capitalize (Active)' },
+  { value: 'upper', label: 'UPPER' },
+  { value: 'lower', label: 'lower' },
 ];
 const TONE_CHOICES = [
   { value: 'default', label: 'Default' },
@@ -573,6 +602,8 @@ const editingField = computed((): {
   tone: DeskPartTone;
   size: DeskPartSize;
   bold: boolean;
+  icon: '' | DeskPartIcon;
+  case: '' | DeskPartCase;
   place: DeskPartPlace;
   pad: DeskPartPad;
   rules: DeskStyleRule[];
@@ -590,6 +621,8 @@ const editingField = computed((): {
     tone: style?.tone ?? 'default',
     size: style?.size ?? 'normal',
     bold: style?.bold === true,
+    icon: style?.icon ?? '',
+    case: style?.case ?? '',
     place: style?.place ?? 'left',
     pad: { ...style?.pad },
     rules: isFieldPart(part) ? [...(part.rules ?? [])] : [],
@@ -639,6 +672,7 @@ const filterChoices = computed(() => [
 
 const insertFieldChoices = computed(() => [
   { value: 'this', label: 'This field' },
+  { value: 'today', label: 'Today (days)' },
   ...ruleFieldKeys(props.catalog).map((key) => ({ value: key, label: fieldOf(key)?.label ?? key })),
 ]);
 
@@ -681,12 +715,15 @@ const previewRows = computed((): Record<string, unknown>[] => {
   return props.sample ? [props.sample] : [];
 });
 
+/** Bars in the preview scale to the sample rows. */
+const previewBars = computed(() => barScaleOf(barFieldKeys(draft.value), previewRows.value, readPath));
+
 function previewText(column: DeskLayoutColumn, row: Record<string, unknown>): string {
-  return blocksText(cellBlocks(column, row, props.catalog, props.formatters));
+  return blocksText(cellBlocks(column, row, props.catalog, props.formatters, previewBars.value));
 }
 
 function previewBlocks(column: DeskLayoutColumn, row: Record<string, unknown>): DeskCellBlock[] {
-  return cellBlocks(column, row, props.catalog, props.formatters);
+  return cellBlocks(column, row, props.catalog, props.formatters, previewBars.value);
 }
 
 const PANE_KEY = 'desk-grid-designer-panes';
@@ -954,7 +991,7 @@ function onPartLabel(event: Event): void {
   onPartLabelText((event.target as HTMLInputElement).value);
 }
 
-function writeField(patch: { style?: DeskFieldStylePatch; rules?: DeskStyleRule[] }): void {
+function writeField(patch: { style?: DeskPartStyle; rules?: DeskStyleRule[] }): void {
   const spot = editing.value;
   const field = editingField.value;
   if (!spot || !field) return;
@@ -966,11 +1003,13 @@ interface DeskFieldStylePatch {
   tone?: DeskPartTone;
   size?: DeskPartSize;
   bold?: boolean;
+  icon?: '' | DeskPartIcon;
+  case?: '' | DeskPartCase;
   place?: DeskPartPlace;
   pad?: DeskPartPad;
 }
 
-function styleOf(field: { look: DeskPartLook; tone: DeskPartTone; size: DeskPartSize; bold: boolean; place: DeskPartPlace; pad: DeskPartPad }, patch: DeskFieldStylePatch = {}): DeskPartStyle {
+function styleOf(field: { look: DeskPartLook; tone: DeskPartTone; size: DeskPartSize; bold: boolean; icon: '' | DeskPartIcon; case: '' | DeskPartCase; place: DeskPartPlace; pad: DeskPartPad }, patch: DeskFieldStylePatch = {}): DeskPartStyle {
   const look = patch.look ?? field.look;
   const tone = patch.tone ?? field.tone;
   const size = patch.size ?? field.size;
@@ -979,6 +1018,10 @@ function styleOf(field: { look: DeskPartLook; tone: DeskPartTone; size: DeskPart
   const pad = patch.pad ?? field.pad;
   const style: DeskPartStyle = { look, tone, size };
   if (bold) style.bold = true;
+  const icon = patch.icon ?? field.icon;
+  if (icon) style.icon = icon;
+  const letters = patch.case ?? field.case;
+  if (letters) style.case = letters;
   if (place === 'right') style.place = 'right';
   if (pad.top !== undefined || pad.right !== undefined || pad.bottom !== undefined || pad.left !== undefined) style.pad = pad;
   return style;
@@ -1000,6 +1043,33 @@ function onSize(value: string): void {
   const field = editingField.value;
   if (!field) return;
   writeField({ style: styleOf(field, { size: sizeOf(value) }) });
+}
+
+function iconOf(value: string): '' | DeskPartIcon {
+  return ICON_CHOICES.find((choice) => choice.value === value)?.value ?? '';
+}
+
+function onIcon(value: string): void {
+  const field = editingField.value;
+  if (!field) return;
+  writeField({ style: styleOf(field, { icon: iconOf(value) }) });
+}
+
+function onCase(value: string): void {
+  const field = editingField.value;
+  if (!field) return;
+  const letters = CASE_CHOICES.find((choice) => choice.value === value)?.value ?? '';
+  writeField({ style: styleOf(field, { case: letters }) });
+}
+
+function onRuleIcon(index: number, value: string): void {
+  const rule = editingField.value?.rules[index];
+  if (!rule) return;
+  const next: DeskStyleRule = { ...rule };
+  const icon = value === 'none' ? 'none' : iconOf(value);
+  if (icon) next.icon = icon;
+  else delete next.icon;
+  replaceRule(index, next);
 }
 
 function onBold(event: Event): void {
@@ -1032,7 +1102,7 @@ function onPad(side: keyof DeskPartPad, event: Event): void {
 }
 
 function lookOf(value: string): DeskPartLook {
-  return value === 'chip' || value === 'box' ? value : 'text';
+  return value === 'chip' || value === 'box' || value === 'avatar' || value === 'bar' ? value : 'text';
 }
 
 function toneOf(value: string): DeskPartTone {
@@ -1060,6 +1130,7 @@ function keptStyle(rule: DeskStyleRule): DeskStyleRule {
   if (rule.look) next.look = rule.look;
   if (rule.tone) next.tone = rule.tone;
   if (rule.bold) next.bold = true;
+  if (rule.icon) next.icon = rule.icon;
   return next;
 }
 
@@ -1428,6 +1499,13 @@ function onColumnHidden(event: Event): void {
   });
 }
 
+function onRowRules(rules: DeskRowRule[]): void {
+  const next: DeskGridLayout = { ...draft.value };
+  if (rules.length) next.rowRules = rules;
+  else delete next.rowRules;
+  apply(next);
+}
+
 function onHideActions(event: Event): void {
   const next: DeskGridLayout = { ...draft.value };
   if ((event.target as HTMLInputElement).checked) next.hideActions = true;
@@ -1457,6 +1535,13 @@ function save(): void {
           return;
         }
       }
+    }
+  }
+  for (const rule of draft.value.rowRules ?? []) {
+    const parsed = parseRule(rule.when, ruleFieldKeys(props.catalog));
+    if (!parsed.ok) {
+      notice.value = `Row rule: ${parsed.error}`;
+      return;
     }
   }
   emit('save', { ...draft.value, name, columns });

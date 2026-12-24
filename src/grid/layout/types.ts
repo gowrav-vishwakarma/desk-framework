@@ -92,9 +92,17 @@ export interface DeskListPart {
   label?: string;
 }
 
-export type DeskPartLook = 'text' | 'chip' | 'box';
+/**
+ * `avatar`: a circle with the value's initials before it, in a colour fixed per value.
+ * `bar`: a number with a thin bar, its share of the largest value of that field on the page.
+ */
+export type DeskPartLook = 'text' | 'chip' | 'box' | 'avatar' | 'bar';
 export type DeskPartTone = 'default' | 'muted' | 'success' | 'warning' | 'danger' | 'info';
 export type DeskPartSize = 'small' | 'normal' | 'large';
+/** How the value's letters show: `capitalize` turns a stored `active` into Active. Display only: rules, filters and copy read the stored value. */
+export type DeskPartCase = 'capitalize' | 'upper' | 'lower';
+/** A small icon before the value, in the value's colour. `none` in a rule takes the field's icon away. */
+export type DeskPartIcon = 'lock' | 'warning' | 'check' | 'clock' | 'star' | 'info' | 'flag';
 export type DeskPartPlace = 'left' | 'right';
 export type DeskStyleOp = 'eq' | 'ne' | 'gt' | 'lt' | 'contains' | 'empty';
 
@@ -107,7 +115,9 @@ export interface DeskPartPad {
 }
 
 /** Applied when a field does not set its own padding. */
-export const DESK_FIELD_PAD: Required<DeskPartPad> = { top: 1, right: 4, bottom: 1, left: 4 };
+// No side padding by default: a styled field starts where plain text does, so a rule that only
+// changes the colour never moves the text. Chips and boxes keep their own padding.
+export const DESK_FIELD_PAD: Required<DeskPartPad> = { top: 1, right: 0, bottom: 1, left: 0 };
 
 /** How one field is drawn. Omitted fields keep the cell's normal text. */
 export interface DeskPartStyle {
@@ -115,6 +125,8 @@ export interface DeskPartStyle {
   tone?: DeskPartTone;
   size?: DeskPartSize;
   bold?: boolean;
+  icon?: DeskPartIcon;
+  case?: DeskPartCase;
   /** Where the field sits on its line. `right` pushes it to the end, so another field can stay on the left. */
   place?: DeskPartPlace;
   pad?: DeskPartPad;
@@ -141,6 +153,7 @@ export interface DeskStyleRule {
   look?: DeskPartLook;
   tone?: DeskPartTone;
   bold?: boolean;
+  icon?: DeskPartIcon | 'none';
 }
 
 /** A catalog field with an optional label and look. A bare string is the same field with neither. */
@@ -224,6 +237,31 @@ export interface DeskGridLayout {
   hideActions?: boolean;
   /** Plain text shown above the grid, such as what a color rule means. */
   note?: string;
+  /** Whole-row looks: the first matching rule tints the row (system rows grey, overdue amber). */
+  rowRules?: DeskRowRule[];
+}
+
+export type DeskRowTint = 'light-grey' | 'grey' | 'red' | 'amber' | 'green' | 'blue';
+
+/** A whole-row look. `when` is a condition such as `accountType = "systemDefine"`; parsed, never run as code. */
+export interface DeskRowRule {
+  when: string;
+  tint?: DeskRowTint;
+  /** The row's own colour, `#rrggbb`, when no named tint is set. Named tints follow the theme; this does not. */
+  color?: string;
+  /** Quiet text, as for a row that cannot be changed. */
+  muted?: boolean;
+  /** Struck through, as for a cancelled document. */
+  strike?: boolean;
+  bold?: boolean;
+}
+
+export const DESK_ROW_RULES_MAX = 5;
+
+/** A page's look for one field of its shipped Default (`shippedFieldLooks`), as a layout field carries it. */
+export interface DeskShippedFieldLook {
+  style?: DeskPartStyle;
+  rules?: DeskStyleRule[];
 }
 
 export const DESK_LAYOUT_NOTE_MAX = 500;

@@ -117,6 +117,7 @@
           <template v-for="item in windowRows" :key="item.key">
           <tr
             :data-desk-row="item.key"
+            :style="rowStyle?.(item.row)"
             :class="[rowClass?.(item.row), { 'is-picked': pickColumn !== null && rowPicked(item.row), select: gridActive && selectedRows.has(item.index), 'row-cursor': selection === 'row' && gridActive && cursor.row === item.index, 'desk-block-start': item.index > 0 && repeatInfo?.blockStart.has(item.index) }]"
           >
             <td class="first-col" :class="{ focus: gridActive && cursor.row === item.index }">{{ shownRowNumber(item.row, item.index) }}</td>
@@ -229,7 +230,7 @@
           <slot name="foot" />
         </tfoot>
       </table>
-      <div v-show="square.visible && gridActive && !actionFocus && !displayOnly && selection !== 'row'" class="input-square" :class="{ editing, idle: !editing }" :style="square.style">
+      <DeskGridSquare :square="square" :shown="gridActive && !actionFocus && !displayOnly && selection !== 'row'" :editing="editing">
         <DeskCellEditor
           v-if="editing && activeColumn && activeColumn.editor !== 'lookup'"
           :key="`${cursor.row}-${cursor.col}`"
@@ -265,7 +266,7 @@
           @editor="runCellEditor"
         />
         <div class="rb-square" title="Fill down" @mousedown.stop.prevent="fillDown" />
-      </div>
+      </DeskGridSquare>
       <div
         v-if="settingsOpen"
         ref="menuEl"
@@ -360,6 +361,7 @@ import { beginDeskWork } from '../automation/busy';
 import { useDeskWindowPaging } from '../windows/useDeskFreshness';
 import DeskCellBlocks from './DeskCellBlocks.vue';
 import DeskGridRowActions from './DeskGridRowActions.vue';
+import DeskGridSquare from './DeskGridSquare.vue';
 import DeskGridLayoutMenu from './layout/DeskGridLayoutMenu.vue';
 import type { DeskGridLayoutCommand, DeskGridLayoutMenuState } from './layout/types';
 import { isDeskDialogTarget, type DeskBackDialog, type DeskCellTag, type DeskColumn, type DeskColumnTextLayout, type DeskCursor, type DeskGridApi, type DeskGridMode, type DeskGridOption, type DeskGridRow, type DeskGridSortAction, type DeskLookupConfig, type DeskNextFocus, type DeskRange, type DeskRowAction } from './types';
@@ -413,6 +415,8 @@ const props = withDefaults(
     showPager?: boolean;
     /** Extra class for a body row, for example a band shared by one document's lines. */
     rowClass?: (row: DeskGridRow) => string;
+    /** Inline style for a body row, such as a row rule's own colour (`--desk-row-custom`). */
+    rowStyle?: (row: DeskGridRow) => Record<string, string> | undefined;
     /** A lighter cell frame and no fill handle, for a read-only report that moves by cell. */
     softCursor?: boolean;
     /**

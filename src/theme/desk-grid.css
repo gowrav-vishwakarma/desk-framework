@@ -117,6 +117,51 @@
   background: var(--desk-row-stripe-bg, var(--desk-row-bg));
 }
 
+/*
+ * Row rules (a layout's `rowRules`, `grid/layout/rowRules.ts`): the first matching rule tints the row.
+ * Before the hover rule, so hover, picked, selected and the cursor stay on top. Themes set the tints.
+ */
+.desk-grid .systable tbody tr.desk-row-tint-light-grey {
+  background: var(--desk-row-tint-light-grey, #f8f9fa);
+}
+
+.desk-grid .systable tbody tr.desk-row-tint-grey {
+  background: var(--desk-row-tint-grey, #f1f2f4);
+}
+
+.desk-grid .systable tbody tr.desk-row-tint-red {
+  background: var(--desk-row-tint-red, #fdecec);
+}
+
+.desk-grid .systable tbody tr.desk-row-tint-amber {
+  background: var(--desk-row-tint-amber, #fdf4e3);
+}
+
+.desk-grid .systable tbody tr.desk-row-tint-green {
+  background: var(--desk-row-tint-green, #e9f6ec);
+}
+
+.desk-grid .systable tbody tr.desk-row-tint-blue {
+  background: var(--desk-row-tint-blue, #e8f1fb);
+}
+
+/* A rule's own colour (`color`), set on the row as --desk-row-custom; a class, so hover still wins. */
+.desk-grid .systable tbody tr.desk-row-tint-custom {
+  background: var(--desk-row-custom);
+}
+
+.desk-grid .systable tbody tr.desk-row-muted > td {
+  color: var(--desk-row-muted-text, var(--desk-muted));
+}
+
+.desk-grid .systable tbody tr.desk-row-strike > td :is(.desk-cell-value, .desk-cell-span) {
+  text-decoration: line-through;
+}
+
+.desk-grid .systable tbody tr.desk-row-bold > td {
+  font-weight: 600;
+}
+
 .desk-grid .systable tbody tr:hover {
   background: var(--desk-row-hover-bg, var(--desk-row-stripe-bg, var(--desk-row-bg)));
 }
@@ -185,8 +230,100 @@
 .desk-cell-span {
   font-size: var(--desk-font);
   line-height: 1.2;
-  padding: 1px 4px;
+  /* DESK_FIELD_PAD: no side padding, so a styled field lines up with plain text. */
+  padding: 1px 0;
   box-sizing: border-box;
+}
+
+/* The field icon (a layout field's `icon`): an SVG mask filled with the text's colour. */
+.desk-cell-icon {
+  display: inline-block;
+  flex: none;
+  width: 0.95em;
+  height: 0.95em;
+  margin-right: 4px;
+  vertical-align: -0.12em;
+  background: currentColor;
+  -webkit-mask: var(--desk-cell-icon) center / contain no-repeat;
+  mask: var(--desk-cell-icon) center / contain no-repeat;
+}
+
+.desk-cell-icon.is-lock {
+  --desk-cell-icon: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'><rect x='5' y='11' width='14' height='10' rx='2'/><path d='M8 11V8a4 4 0 0 1 8 0v3'/></svg>");
+}
+
+.desk-cell-icon.is-warning {
+  --desk-cell-icon: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'><path d='M12 3 2 21h20L12 3z'/><path d='M12 10v5M12 18h.01'/></svg>");
+}
+
+.desk-cell-icon.is-check {
+  --desk-cell-icon: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'><path d='M4 12.5 9.5 18 20 6'/></svg>");
+}
+
+.desk-cell-icon.is-clock {
+  --desk-cell-icon: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'><circle cx='12' cy='12' r='9'/><path d='M12 7v5l3 2'/></svg>");
+}
+
+.desk-cell-icon.is-star {
+  --desk-cell-icon: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'><path d='m12 3 2.8 5.8 6.2.9-4.5 4.4 1.1 6.3L12 17.5 6.4 20.4l1.1-6.3L3 9.7l6.2-.9L12 3z'/></svg>");
+}
+
+.desk-cell-icon.is-info {
+  --desk-cell-icon: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'><circle cx='12' cy='12' r='9'/><path d='M12 11v6M12 7.5h.01'/></svg>");
+}
+
+.desk-cell-icon.is-flag {
+  --desk-cell-icon: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'><path d='M5 21V4M5 4h11l-2 4 2 4H5'/></svg>");
+}
+
+/* The `bar` look: the value over a thin bar, its share of the page's largest value of the field. */
+.desk-cell-span.is-bar {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 2px;
+  min-width: 56px;
+}
+
+.desk-cell-bar {
+  display: block;
+  height: var(--desk-bar-height, 3px);
+  border-radius: 999px;
+  background: var(--desk-bar-track, rgba(16, 24, 40, 0.07));
+  overflow: hidden;
+}
+
+.desk-cell-bar > i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--desk-bar-fill, var(--desk-link));
+}
+
+.desk-cell-bar.is-negative > i {
+  background: var(--desk-bar-negative, #d64545);
+}
+
+/* The `avatar` look: the value's initials in a circle before it, a colour fixed per value. */
+.desk-cell-span.is-avatar {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.desk-cell-avatar {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: var(--desk-avatar-size, 20px);
+  height: var(--desk-avatar-size, 20px);
+  border-radius: 999px;
+  font-size: 0.62rem;
+  font-weight: 650;
+  letter-spacing: 0.02em;
+  background: hsl(var(--desk-avatar-hue) 60% var(--desk-avatar-bg-light, 90%));
+  color: hsl(var(--desk-avatar-hue) 45% var(--desk-avatar-text-light, 32%));
 }
 
 .desk-cell-span.is-end {
@@ -201,6 +338,18 @@
 
 .desk-cell-span.is-large {
   font-size: 1.05rem;
+}
+
+.desk-cell-span.is-case-capitalize {
+  text-transform: capitalize;
+}
+
+.desk-cell-span.is-case-upper {
+  text-transform: uppercase;
+}
+
+.desk-cell-span.is-case-lower {
+  text-transform: lowercase;
 }
 
 .desk-cell-span.is-bold {
