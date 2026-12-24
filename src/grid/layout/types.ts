@@ -139,6 +139,8 @@ export interface DeskPartStyle {
   hideText?: boolean;
   /** For the `avatar` look: the circle's size. Small when omitted. */
   avatarSize?: DeskAvatarSize;
+  /** Left out while the user has Compact rows on, such as a second line that only explains the first. */
+  hideInCompact?: boolean;
 }
 
 /** One side of a saved comparison. A missing left side is this field. A missing right side uses `value`. */

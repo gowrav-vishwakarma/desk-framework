@@ -8,6 +8,7 @@ import './theme/desk-form-layout.css';
 import './theme/themes';
 import './theme/deskFontSize';
 import './theme/deskEffects';
+import './theme/deskCompact';
 
 export { default as DeskShell } from './layout/DeskShell.vue';
 export { default as DeskMenuBar } from './layout/DeskMenuBar.vue';
@@ -122,6 +123,7 @@ export {
   readDeskDeviceSignals,
   refreshDeskEffectsSuggestion,
 } from './theme/deskEffects';
+export { applyDeskCompact, deskCompact } from './theme/deskCompact';
 export { createIndexedDbPrefStore } from './storage/indexedDbPrefStore';
 export { readDeskPref, writeDeskPref, readDeskUi, replaceDeskUi } from './storage/deskPrefs';
 export { mergeDeskMenus, useDeskContextMenu } from './menu/fieldMenu';
@@ -216,6 +218,7 @@ export { deskPresetId, setDeskPreset } from './keys/deskKeymap';
 export { dispatchDeskKey } from './keys/dispatcher';
 export { addDeskHandlers } from './keys/layers';
 export { default as DeskThemeFontSizeSection } from './layout/DeskThemeFontSizeSection.vue';
+export { default as DeskThemeCompactSection } from './layout/DeskThemeCompactSection.vue';
 export { default as DeskThemeEffectsSection } from './layout/DeskThemeEffectsSection.vue';
 export { default as DeskWindowHost } from './windows/DeskWindowHost.vue';
 export { default as DeskWindowTaskbar } from './windows/DeskWindowTaskbar.vue';

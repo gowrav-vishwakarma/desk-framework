@@ -402,6 +402,7 @@ import DeskBusy from '../layout/DeskBusy.vue';
 import { canReorderColumn, gridHasColumnGroups } from './deskColumnLayout';
 import { useDeskColumnLayout } from './useDeskColumnLayout';
 import { deskUiScale } from '../theme/deskFontSize';
+import { deskCompact } from '../theme/deskCompact';
 
 const rows = defineModel<DeskGridRow[]>('rows', { required: true });
 
@@ -1368,9 +1369,9 @@ function onHeaderMenuTextLayout(layout: DeskColumnTextLayout): void {
   columnLayout.setTextLayout(id, layout);
 }
 
-/** A one-line row is 28px; every further block line adds a caption-size line; spacing pads top and bottom. */
+/** A one-line row is 28px; every further block line adds a caption-size line; spacing pads top and bottom, except in compact rows. */
 function rowHeightEstimate(row: DeskGridRow | undefined): number {
-  const room = props.spacing ? DESK_GRID_SPACING_PAD[props.spacing] * 2 : 0;
+  const room = props.spacing && !deskCompact.value ? DESK_GRID_SPACING_PAD[props.spacing] * 2 : 0;
   if (!row) return 28 + room;
   let lines = 1;
   for (const column of visibleColumns.value) {
@@ -3278,7 +3279,9 @@ watch(
   },
 );
 
-watch(deskUiScale, () => {
+// Every row's height changes: the virtual list drops its kept heights, and a page sized to the screen is counted again.
+watch([deskUiScale, deskCompact], () => {
+  virtualizer.value.measure();
   if (props.pageSizeChoice !== 'dynamic') return;
   dynamicFitSent = false;
   scheduleDynamicRemeasure();

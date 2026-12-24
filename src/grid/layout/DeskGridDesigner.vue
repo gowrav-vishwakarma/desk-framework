@@ -371,6 +371,7 @@
                   <DesignerSelect label="Icon" field-id="grid-layout-icon" :value="editingField.icon" :choices="ICON_CHOICES" @change="onIcon" />
                   <DesignerSelect label="Letters" field-id="grid-layout-case" :value="editingField.case" :choices="CASE_CHOICES" @change="onCase" />
                   <label class="desk-grid-designer-checks"><input type="checkbox" :checked="editingField.bold" @change="onBold" /> Bold</label>
+                  <label class="desk-grid-designer-checks" title="Left out while a user has Compact rows on (theme menu)"><input type="checkbox" :checked="editingField.hideInCompact" data-desk-field="grid-layout-hide-in-compact" @change="onHideInCompact" /> Hide in compact</label>
                 </div>
                 <div v-if="editingField.look === 'avatar'" class="desk-grid-studio-pair">
                   <DesignerSelect label="Initials size" field-id="grid-layout-avatar-size" :value="editingField.avatarSize" :choices="AVATAR_SIZE_CHOICES" @change="onAvatarSize" />
@@ -625,6 +626,7 @@ const editingField = computed((): {
   place: DeskPartPlace;
   pad: DeskPartPad;
   avatarSize: DeskAvatarSize;
+  hideInCompact: boolean;
   rules: DeskStyleRule[];
 } | null => {
   const part = partAt(editing.value);
@@ -647,6 +649,7 @@ const editingField = computed((): {
     place: style?.place ?? 'left',
     pad: { ...style?.pad },
     avatarSize: style?.avatarSize ?? 'small',
+    hideInCompact: style?.hideInCompact === true,
     rules: isFieldPart(part) ? [...(part.rules ?? [])] : [],
   };
 });
@@ -1030,9 +1033,10 @@ interface DeskFieldStylePatch {
   place?: DeskPartPlace;
   pad?: DeskPartPad;
   avatarSize?: DeskAvatarSize;
+  hideInCompact?: boolean;
 }
 
-function styleOf(field: { look: DeskPartLook; tone: DeskPartTone; size: DeskPartSize; bold: boolean; icon: '' | DeskPartIcon; case: '' | DeskPartCase; place: DeskPartPlace; pad: DeskPartPad; avatarSize: DeskAvatarSize }, patch: DeskFieldStylePatch = {}): DeskPartStyle {
+function styleOf(field: { look: DeskPartLook; tone: DeskPartTone; size: DeskPartSize; bold: boolean; icon: '' | DeskPartIcon; case: '' | DeskPartCase; place: DeskPartPlace; pad: DeskPartPad; avatarSize: DeskAvatarSize; hideInCompact: boolean }, patch: DeskFieldStylePatch = {}): DeskPartStyle {
   const look = patch.look ?? field.look;
   const tone = patch.tone ?? field.tone;
   const size = patch.size ?? field.size;
@@ -1049,6 +1053,7 @@ function styleOf(field: { look: DeskPartLook; tone: DeskPartTone; size: DeskPart
   if (pad.top !== undefined || pad.right !== undefined || pad.bottom !== undefined || pad.left !== undefined) style.pad = pad;
   const avatarSize = patch.avatarSize ?? field.avatarSize;
   if (look === 'avatar' && avatarSize !== 'small') style.avatarSize = avatarSize;
+  if (patch.hideInCompact ?? field.hideInCompact) style.hideInCompact = true;
   return style;
 }
 
@@ -1108,6 +1113,12 @@ function onBold(event: Event): void {
   const field = editingField.value;
   if (!field) return;
   writeField({ style: styleOf(field, { bold: (event.target as HTMLInputElement).checked }) });
+}
+
+function onHideInCompact(event: Event): void {
+  const field = editingField.value;
+  if (!field) return;
+  writeField({ style: styleOf(field, { hideInCompact: (event.target as HTMLInputElement).checked }) });
 }
 
 function onPlace(value: string): void {

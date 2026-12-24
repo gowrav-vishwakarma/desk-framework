@@ -46,7 +46,7 @@ const everything: DeskGridLayout = {
       hidden: true,
       spill: true,
       repeats: 'dim',
-      lines: [[{ field: 'name', label: 'Party', style: { look: 'avatar', avatarSize: 'large', tone: 'info', size: 'large', bold: true, icon: 'star', case: 'upper', place: 'right' } }]],
+      lines: [[{ field: 'name', label: 'Party', style: { look: 'avatar', avatarSize: 'large', tone: 'info', size: 'large', bold: true, icon: 'star', case: 'upper', place: 'right', hideInCompact: true } }]],
     },
     { id: 'pan', header: 'PAN', lines: [[{ field: 'isPan', rules: twoValueRules('dots', ['Yes', 'Y']) }]] },
   ],
@@ -132,6 +132,7 @@ describe('layout designer: every setting saved, reloaded and opened again shows 
     expect(button(wrapper, 'grid-layout-case')).toBe('UPPER');
     const bold = at('grid-layout-case').closest('.desk-grid-studio-pair')?.querySelector<HTMLInputElement>('.desk-grid-designer-checks input[type=checkbox]');
     expect(bold?.checked).toBe(true);
+    expect(at('grid-layout-hide-in-compact').checked).toBe(true);
 
     // The two-values field: the section opens with its values and look; its rules show below.
     await focus('grid-layout-head-pan');

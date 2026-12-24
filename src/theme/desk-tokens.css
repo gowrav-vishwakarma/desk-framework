@@ -316,6 +316,7 @@
  *                  --desk-head-line --desk-head-pad-y --desk-index-bg --desk-index-text --desk-row-stripe-bg
  *                  --desk-row-hover-bg --desk-row-selected-mark --desk-total-bg --desk-grid-footer-bg
  *                  --desk-grid-footer-line
+ * Compact rows     --desk-compact-cell-pad-y --desk-compact-head-pad-y (the paddings when the user turns Compact rows on)
  * Row rules        --desk-row-tint-light-grey --desk-row-tint-grey --desk-row-tint-red --desk-row-tint-amber --desk-row-tint-green
  *                  --desk-row-tint-blue --desk-row-muted-text
  * Data bar look    --desk-bar-height --desk-bar-track --desk-bar-fill --desk-bar-negative

@@ -241,6 +241,21 @@ taken after the first screen settles; the reasons show as the row's tooltip.
 
 Themes key extra effects on the attribute and animate only `transform` and `opacity` for `var(--desk-motion)`.
 
+## Compact rows: dense tables for who wants them
+
+`theme/deskCompact.ts` puts `data-desk-compact` on the document while the user has Compact rows on (`DeskThemeCompactSection`
+in the theme menu; off by default, kept per browser). It works with every theme and every grid, and changes only the drawing:
+
+- The rules that make rows roomier are written for `:root:not([data-desk-compact])`: a layout's row spacing and medium / large
+  initials. In compact rows they simply do not apply. Write a new "roomier" rule the same way.
+- Cell and heading padding are the grid's tight ones, whatever the theme sets; a theme may give its own
+  (`--desk-compact-cell-pad-y`, `--desk-compact-head-pad-y`).
+- A field with `hideInCompact` (the designer's Hide in compact) is not drawn. A Default's `captionField` line has it. Copy,
+  export and filters still read the field. Nothing is guessed: a small line without the mark, such as an amount's second
+  currency, always shows.
+
+Layouts and pages know nothing of it, so there is no compact copy of a layout to keep.
+
 ## Desk windows (opt-in)
 
 A host that wants each menu pick in its own window renders `DeskWindowHost` where it had its routed `DeskPageLayer`, calls

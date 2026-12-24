@@ -90,16 +90,25 @@
 }
 
 /* A layout's row spacing: body cells only, so the header keeps its height. Pixels match
-   DESK_GRID_SPACING_PAD, which the virtual row estimate adds too. */
-.desk-grid.is-spacing-comfortable {
+   DESK_GRID_SPACING_PAD, which the virtual row estimate adds too. Compact rows (theme/deskCompact.ts) take none. */
+:root:not([data-desk-compact]) .desk-grid.is-spacing-comfortable {
   --desk-grid-spacing: 3px;
 }
-.desk-grid.is-spacing-roomy {
+:root:not([data-desk-compact]) .desk-grid.is-spacing-roomy {
   --desk-grid-spacing: 6px;
 }
-.desk-grid:is(.is-spacing-comfortable, .is-spacing-roomy) .systable tbody td {
+:root:not([data-desk-compact]) .desk-grid:is(.is-spacing-comfortable, .is-spacing-roomy) .systable tbody td {
   padding-top: calc(var(--desk-cell-pad-y, 0.2rem) + var(--desk-grid-spacing));
   padding-bottom: calc(var(--desk-cell-pad-y, 0.2rem) + var(--desk-grid-spacing));
+}
+
+/* Compact rows: the grid's own tight padding, whatever the theme's; a theme may set its own compact one. */
+:root[data-desk-compact] .desk-grid {
+  --desk-cell-pad-y: var(--desk-compact-cell-pad-y, 0.2rem);
+  --desk-head-pad-y: var(--desk-compact-head-pad-y, 0.4rem);
+}
+:root[data-desk-compact] .desk-grid .desk-cell-span.is-hidden-in-compact {
+  display: none;
 }
 
 .desk-grid .systable th,
@@ -348,25 +357,25 @@
   color: hsl(var(--desk-avatar-hue) 45% var(--desk-avatar-text-light, 32%));
 }
 
-.desk-cell-avatar.is-medium {
+/* The bigger circles; in compact rows every circle is the small one above. */
+:root:not([data-desk-compact]) .desk-cell-avatar.is-medium {
   width: var(--desk-avatar-size-medium, 28px);
   height: var(--desk-avatar-size-medium, 28px);
   font-size: 0.74rem;
 }
 
-.desk-cell-avatar.is-large {
+:root:not([data-desk-compact]) .desk-cell-avatar.is-large {
   width: var(--desk-avatar-size-large, 38px);
   height: var(--desk-avatar-size-large, 38px);
   font-size: 0.9rem;
 }
 
 /* A bigger circle hangs below the text line, so the value stays level with the row's other cells. */
-.desk-cell-span.is-avatar:has(> .desk-cell-avatar.is-medium),
-.desk-cell-span.is-avatar:has(> .desk-cell-avatar.is-large) {
+:root:not([data-desk-compact]) .desk-cell-span.is-avatar:has(> .desk-cell-avatar:is(.is-medium, .is-large)) {
   align-items: flex-start;
 }
 
-.desk-cell-span.is-avatar:has(> .desk-cell-avatar.is-large) {
+:root:not([data-desk-compact]) .desk-cell-span.is-avatar:has(> .desk-cell-avatar.is-large) {
   gap: 9px;
 }
 

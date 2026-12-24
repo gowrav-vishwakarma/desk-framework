@@ -408,6 +408,8 @@ export interface DeskCellSpan {
   place?: 'left' | 'right';
   /** Only the sides that differ from the default padding. */
   pad?: { top?: number; right?: number; bottom?: number; left?: number };
+  /** Not drawn when the user has Compact rows on; copy and export still read it. */
+  hideInCompact?: boolean;
 }
 
 export interface DeskCursor {

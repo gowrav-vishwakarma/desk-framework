@@ -4,6 +4,7 @@ import { cleanRowRules } from './rowRules';
 import { avatarHue, avatarInitials } from './avatar';
 import { barFraction } from './bars';
 import { formatDeskDate } from '../../date/deskDate';
+import { deskCompact } from '../../theme/deskCompact';
 import { datePrefs, ensureDatePrefs } from '../../date/datePrefs';
 import { formatDeskNumber, moneyFromKeys, moneyFromRow, moneyLines, type DeskMoneyView } from '../../currency/money';
 import {
@@ -189,7 +190,8 @@ function cleanStyle(style: DeskPartStyle | undefined): DeskPartStyle | undefined
   if (pad) next.pad = pad;
   if (style.hideText) next.hideText = true;
   if (style.avatarSize && AVATAR_SIZES.has(style.avatarSize) && style.avatarSize !== 'small') next.avatarSize = style.avatarSize;
-  return next.look || next.tone || next.size || next.bold || next.icon || next.case || next.place || next.pad || next.hideText || next.avatarSize ? next : undefined;
+  if (style.hideInCompact) next.hideInCompact = true;
+  return next.look || next.tone || next.size || next.bold || next.icon || next.case || next.place || next.pad || next.hideText || next.avatarSize || next.hideInCompact ? next : undefined;
 }
 
 function singleValueField(catalog: DeskFieldCatalog, key: string): boolean {
@@ -381,6 +383,7 @@ function spanOf(text: string, style?: DeskPartStyle, bar?: number): DeskCellSpan
   const span: DeskCellSpan = { text };
   if (style?.case === 'words') span.shown = wordsText(text);
   if (style?.hideText) span.shown = '';
+  if (style?.hideInCompact) span.hideInCompact = true;
   if (style?.look) span.look = style.look;
   if (style?.look === 'bar' && bar !== undefined) span.bar = bar;
   if (style?.look === 'avatar') {
@@ -405,6 +408,7 @@ export function spanClass(span: DeskCellSpan): string[] {
   if (span.bold) classes.push('is-bold');
   if (span.case) classes.push(`is-case-${span.case}`);
   if (span.place === 'right') classes.push('is-end');
+  if (span.hideInCompact) classes.push('is-hidden-in-compact');
   return classes;
 }
 
@@ -451,7 +455,7 @@ export function cellBlocks(
       const kept = pieces.filter((piece) => piece.text !== '');
       pieces = [];
       if (kept.length === 0) return;
-      const faced = kept.some((piece) => piece.look || piece.tone || piece.size || piece.bold || piece.icon || piece.case || piece.place || piece.pad || piece.shown !== undefined);
+      const faced = kept.some((piece) => piece.look || piece.tone || piece.size || piece.bold || piece.icon || piece.case || piece.place || piece.pad || piece.hideInCompact || piece.shown !== undefined);
       if (!faced) {
         blocks.push({ kind: 'text', text: kept.map((piece) => piece.text).join(separator) });
         return;
@@ -520,9 +524,11 @@ export function cellBlocks(
   return blocks;
 }
 
-export function blockLineCount(blocks: readonly DeskCellBlock[]): number {
+/** Lines the cell draws; compact rows leave out a line whose every field is `hideInCompact`. */
+export function blockLineCount(blocks: readonly DeskCellBlock[], compact = false): number {
   let lines = 0;
   for (const block of blocks) {
+    if (compact && block.kind === 'line' && block.spans.every((span) => span.hideInCompact)) continue;
     if (block.kind === 'text' || block.kind === 'line') lines += 1;
     else lines += 1 + block.rows.length + (block.more > 0 ? 1 : 0);
   }
@@ -747,7 +753,7 @@ export function layoutColumns(
       header: column.header,
       sortable: info.sortField !== null,
       blocks,
-      lineCount: (row) => blockLineCount(blocks(row)),
+      lineCount: (row) => blockLineCount(blocks(row), deskCompact.value),
       fields: info.uses.map((use) => use.key),
     };
     if (column.width) out.width = column.width;
@@ -796,7 +802,7 @@ export function layoutFromColumns(
     const parts: DeskCellPart[] = keys.map((key) => part(key));
     const lines: DeskCellPart[][] = [parts];
     if (column.captionField && catalogField(catalog, column.captionField)) {
-      lines.push([part(column.captionField, { tone: 'muted', size: 'small' })]);
+      lines.push([part(column.captionField, { tone: 'muted', size: 'small', hideInCompact: true })]);
     }
     const layoutColumn: DeskLayoutColumn = {
       id: column.id,
