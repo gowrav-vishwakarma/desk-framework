@@ -389,7 +389,7 @@
                 <p class="hint">Empty keeps the default.</p>
               </div>
             </details>
-            <DeskGridTwoValues :field-key="editingField.key" :boolean="editingField.boolean" @update:rules="writeField({ rules: $event })" />
+            <DeskGridTwoValues :field-key="editingField.key" :boolean="editingField.boolean" :rules="editingField.rules" @update:rules="writeField({ rules: $event })" />
             <details class="desk-grid-studio-section" :open="editingField.rules.length > 0">
               <summary>Rules<span class="hint"> · {{ editingField.rules.length }}/5</span></summary>
               <div class="desk-grid-studio-section-body">

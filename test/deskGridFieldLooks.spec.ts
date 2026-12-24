@@ -3,7 +3,8 @@ import { describe, expect, it } from 'vitest';
 import DeskCellBlocks from '../src/grid/DeskCellBlocks.vue';
 import { blocksText, cellBlocks, cleanLayout, cloneLayout, shippedLayout, wordsText } from '../src/grid/layout/compile';
 import type { DeskFieldCatalog } from '../src/grid/layout/types';
-import { DESK_TWO_VALUE_LOOKS, twoValueList, twoValueRules, type DeskTwoValueLook } from '../src/grid/layout/twoValues';
+import { DESK_TWO_VALUE_LOOKS, twoValueList, twoValueRules, twoValuesOf, type DeskTwoValueLook } from '../src/grid/layout/twoValues';
+import DeskGridTwoValues from '../src/grid/layout/DeskGridTwoValues.vue';
 
 const accounts: DeskFieldCatalog = {
   relations: [],
@@ -152,5 +153,44 @@ describe('row spacing', () => {
     expect(shipped.spacing).toBe('comfortable');
     expect(cloneLayout(shipped).spacing).toBe('comfortable');
     expect(shippedLayout(columns, accounts).spacing).toBeUndefined();
+  });
+});
+
+describe('two values: a saved layout opens with its values again', () => {
+  const flags: DeskFieldCatalog = { relations: [], fields: [{ key: 'state', label: 'State', type: 'text' }, { key: 'isPan', label: 'PAN', type: 'boolean' }], always: ['id'] };
+  const saved = (rules: ReturnType<typeof twoValueRules>) => {
+    const layout = cleanLayout({ id: 'x', name: 'X', kind: 'menu', columns: [{ id: 'state', header: 'S', lines: [[{ field: 'state', rules }]] }] }, flags);
+    const stored = JSON.parse(JSON.stringify(layout)) as typeof layout; // as the layout store keeps it
+    const part = stored.columns[0]!.lines[0]![0] as { rules?: ReturnType<typeof twoValueRules> };
+    return part.rules;
+  };
+
+  it('every look and its positive values read back from the saved rules, quotes and all', () => {
+    for (const { value } of DESK_TWO_VALUE_LOOKS) {
+      expect(twoValuesOf(saved(twoValueRules(value, ['active', 'Y', 'say "hi"']))), value).toEqual({ look: value, positives: ['active', 'Y', 'say "hi"'] });
+    }
+  });
+
+  it('rules not written by Two values (edited, one rule, a third rule) read as none', () => {
+    const rules = twoValueRules('ticks', ['Yes']);
+    expect(twoValuesOf(undefined)).toBeNull();
+    expect(twoValuesOf([rules[0]!])).toBeNull();
+    expect(twoValuesOf([...rules, { when: 'this = "x"', tone: 'info' }])).toBeNull();
+    expect(twoValuesOf([{ ...rules[0]!, tone: 'info' }, rules[1]!])).toBeNull();
+    expect(twoValuesOf([rules[0]!, { ...rules[1]!, when: 'this = "No"' }])).toBeNull();
+  });
+
+  it('the designer section opens prefilled with the saved values and look; another field starts afresh', async () => {
+    const wrapper = mount(DeskGridTwoValues, { props: { fieldKey: 'state', boolean: false, rules: saved(twoValueRules('dots', ['active', 'Y'])) } });
+    expect(wrapper.get('details').attributes('open')).toBeDefined();
+    expect((wrapper.get('[data-desk-field="grid-layout-two-values"]').element as HTMLInputElement).value).toBe('active, Y');
+    expect(wrapper.text()).toContain('applied');
+    await wrapper.get('[data-desk-field="grid-layout-two-values-apply"]').trigger('click');
+    expect(wrapper.emitted('update:rules')![0]![0]).toEqual(twoValueRules('dots', ['active', 'Y']));
+    await wrapper.setProps({ fieldKey: 'isPan', boolean: true, rules: [] });
+    expect((wrapper.get('[data-desk-field="grid-layout-two-values"]').element as HTMLInputElement).value).toBe('Yes');
+    expect(wrapper.get('details').attributes('open')).toBeUndefined();
+    await wrapper.get('[data-desk-field="grid-layout-two-values-apply"]').trigger('click');
+    expect(wrapper.emitted('update:rules')![1]![0]).toEqual(twoValueRules('tick-only', ['Yes']));
   });
 });
