@@ -1,6 +1,8 @@
+import { flushPromises, mount } from '@vue/test-utils';
 import { describe, expect, it } from 'vitest';
+import DeskSpotlight from '../src/spotlight/DeskSpotlight.vue';
 import { createFuzzySpotlightRanker, withinOneEdit, wordScore } from '../src/spotlight/fuzzyRanker';
-import { deskSpotlightBoost, deskSpotlightGroups, type DeskSpotlightItem } from '../src/spotlight/spotlight';
+import { deskSpotlightBoost, deskSpotlightGroups, deskSpotlightOpen, openDeskSpotlight, type DeskSpotlightItem } from '../src/spotlight/spotlight';
 import type { DeskSpotlightEntry } from '../src/spotlight/types';
 import { indexBindings, mergeBindings } from '../src/keys/keymap';
 
@@ -144,6 +146,54 @@ describe('desk spotlight: short codes', () => {
     expect(order('contra si')[0]).toBe('new-contra');
     // A kind word still picks the kind.
     expect(order('si setting')[0]).toBe('s-si');
+  });
+});
+
+describe('desk spotlight: a code whose page the user does not have', () => {
+  // No QC or SC page; decoys are other "New …" rows, a label starting with the code's letters, a code starting with them.
+  const items = [
+    entry('scheme', 'Scheme'),
+    entry('qc-setup', 'Quality Control Setup', { keywords: ['qc'] }),
+    entry('new-mo', 'New Material Out', { kind: 'action', codes: ['JWO'] }),
+    entry('new-scn', 'New Sales Credit Note', { kind: 'action', codes: ['SCN'] }),
+  ];
+
+  it('finds nothing but whole-word matches; other words and codes in use are as before', () => {
+    const own = createFuzzySpotlightRanker({ codes: ['QC', 'SC', 'JWO', 'SCN'] });
+    own.prepare(items);
+    const order = (query: string) => own.rank(query, 30).map((hit) => hit.entry.id);
+    for (const query of ['new qc', 'qc new', 'new sc', 'NEW SC ', 'sc ']) expect(order(query), query).toEqual([]);
+    expect(order('qc ')).toEqual(['qc-setup']);
+    expect(order('new jwo')).toEqual(['new-mo']);
+    expect(order('new scn')).toEqual(['new-scn']);
+    // Still being typed, and no code at all: near matches as ever.
+    expect(order('sc')).toContain('scheme');
+    expect(order('new xyz')).toContain('new-mo');
+    // The page arrives (a later source, another company's menu): the code finds it.
+    own.prepare([...items, entry('new-qc', 'New Quality Control', { kind: 'action', codes: ['QC'] })]);
+    expect(order('new qc')).toEqual(['new-qc']);
+  });
+
+  it('the box says "Nothing matches" above the ask row, and not when something matches', async () => {
+    const ask = (query: string): DeskSpotlightEntry => entry('ask', `Ask: ${query}`, { kind: 'ask' });
+    const wrapper = mount(DeskSpotlight, { props: { sources: [{ label: 'All', entries: () => items, tail: ask }], codes: ['QC'] }, attachTo: document.body });
+    openDeskSpotlight();
+    await flushPromises();
+    const type = async (words: string) => {
+      const input = document.querySelector<HTMLInputElement>('.desk-spotlight-input')!;
+      input.value = words;
+      input.dispatchEvent(new Event('input'));
+      await flushPromises();
+      return {
+        says: document.querySelector('.desk-spotlight-empty')?.textContent ?? '',
+        rows: [...document.querySelectorAll('[data-desk-spotlight]')].map((row) => row.getAttribute('data-desk-spotlight')),
+      };
+    };
+    expect(await type('new qc')).toEqual({ says: 'Nothing matches', rows: ['ask'] });
+    expect(await type('new jwo')).toEqual({ says: '', rows: ['new-mo', 'ask'] });
+    expect(await type('')).toEqual({ says: 'Type to search pages, settings and actions', rows: [] });
+    deskSpotlightOpen.value = false;
+    wrapper.unmount();
   });
 });
 

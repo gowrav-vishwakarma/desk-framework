@@ -22,6 +22,9 @@
           <col class="desk-spotlight-col-key" />
         </colgroup>
         <tbody>
+          <tr v-if="nothing" class="hit head">
+            <td colspan="4" class="desk-spotlight-empty">{{ query.trim() ? 'Nothing matches' : 'Type to search pages, settings and actions' }}</td>
+          </tr>
           <template v-for="group in shown" :key="group.label">
             <tr class="hit head desk-spotlight-group">
               <td colspan="4">{{ group.label }}</td>
@@ -46,9 +49,6 @@
               <td class="desk-spotlight-key"><kbd v-if="row.hit.entry.key">{{ row.hit.entry.key }}</kbd></td>
             </tr>
           </template>
-          <tr v-if="rows.length === 0" class="hit head">
-            <td colspan="4" class="desk-spotlight-empty">{{ query.trim() ? 'Nothing matches' : 'Type to search pages, settings and actions' }}</td>
-          </tr>
         </tbody>
       </table>
     </div>
@@ -93,11 +93,13 @@ const props = withDefaults(
     sources: readonly DeskSpotlightSource[];
     /** Words that mean the same for the default ranker ({ godown: ['warehouse'] }). */
     synonyms?: Readonly<Record<string, readonly string[]>>;
+    /** Every short code in use (`SI`), also of pages this user does not have: such a code finds nothing, not a near miss. */
+    codes?: readonly string[];
     /** Replaces the default fuzzy ranker (an embeddings one, later). */
     ranker?: DeskSpotlightRanker;
     limit?: number;
   }>(),
-  { synonyms: () => ({}), limit: 30 },
+  { synonyms: () => ({}), codes: () => [], limit: 30 },
 );
 
 const KIND_MARK = { page: '▤', setting: '⚙', action: '＋', record: '◇', ask: '?' } as const;
@@ -108,7 +110,7 @@ const active = ref(0);
 const listEl = ref<HTMLElement | null>(null);
 const items = shallowRef<DeskSpotlightItem[]>([]);
 const found = shallowRef<DeskSpotlightGroup[]>([]);
-const ranker = computed(() => props.ranker ?? createFuzzySpotlightRanker({ synonyms: props.synonyms, boost: (id) => deskSpotlightBoost(deskSpotlightSaved.value, id) }));
+const ranker = computed(() => props.ranker ?? createFuzzySpotlightRanker({ synonyms: props.synonyms, codes: props.codes, boost: (id) => deskSpotlightBoost(deskSpotlightSaved.value, id) }));
 
 // Entries are read at each opening: the menu, rights and settings may have changed since.
 watch(deskSpotlightOpen, (open) => {
@@ -154,6 +156,8 @@ const shown = computed(() => {
   return groups.value.map((group) => ({ label: group.label, rows: group.hits.map((hit): Row => ({ hit, index: index++ })) }));
 });
 const rows = computed(() => shown.value.flatMap((group) => group.rows));
+/** No match of its own: the ask rows are offered for any words. */
+const nothing = computed(() => rows.value.every((row) => row.hit.entry.kind === 'ask'));
 
 // Remote sources (records, later): asked after a pause, the last question only.
 let searchTimer = 0;
