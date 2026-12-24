@@ -73,6 +73,45 @@ const config = {
   home: (scope: string) => `/${scope}`,
 };
 
+describe('desk window host: query keys that make another page (`pageQuery`)', () => {
+  it('each value has its own page and window, typing kept; any other query is the same page; windows off too', async () => {
+    for (const on of [true, false]) {
+      sessionStorage.clear();
+      resetDeskWindows();
+      deskWindowsOn.value = on;
+      mounts = [];
+      const router = makeRouter();
+      await router.push('/c1');
+      const stop = installDeskWindows(router, { ...config, pageQuery: ['kind'] });
+      const wrapper = mount(defineComponent({ render: () => h(RouterView) }), { global: { plugins: [router] } });
+      const open = async (path: string) => {
+        await openDeskWindow(path);
+        await flushPromises();
+      };
+      const typed = () => (wrapper.get('input.page-items').element as HTMLInputElement).value;
+      const items = () => mounts.filter((name) => name === 'items').length;
+      await open('/c1/items');
+      await wrapper.get('input.page-items').setValue('credit');
+      await open('/c1/items?kind=debit');
+      expect(typed(), `windows ${on}`).toBe('');
+      expect(items(), `windows ${on}`).toBe(2);
+      // Decoy: another query on the same kind is that page still.
+      await wrapper.get('input.page-items').setValue('debit');
+      await open('/c1/items?kind=debit&tab=two');
+      expect([typed(), items()], `windows ${on}`).toEqual(['debit', 2]);
+      if (on) {
+        expect(deskWindows.value.map((win) => win.fullPath)).toEqual(['/c1/items?kind=debit&tab=two', '/c1/items']);
+        await open('/c1/items');
+        expect([typed(), items()]).toEqual(['credit', 2]);
+        await open('/c1/items?kind=debit');
+        expect([typed(), items()]).toEqual(['debit', 2]);
+      }
+      wrapper.unmount();
+      stop();
+    }
+  });
+});
+
 describe('desk window host', () => {
   let wrapper: VueWrapper;
   let router: Router;

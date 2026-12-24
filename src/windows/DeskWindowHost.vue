@@ -5,17 +5,17 @@
         <component :is="frameOf(deskActiveWindowId)" v-if="Component && deskActiveWindowId" :key="deskActiveWindowId" :window-id="deskActiveWindowId">
           <!-- The slot runs again in a kept window too: it may read only what that window hands it, never the active window. -->
           <template #default="{ generation }">
-            <DeskPageLayer :key="`${route.path}#${generation}`" v-bind="nameOf(route.path)">
+            <DeskPageLayer :key="`${deskPageKey(route.fullPath)}#${generation}`" v-bind="nameOf(route.path)">
               <component :is="Component" />
             </DeskPageLayer>
           </template>
         </component>
       </KeepAlive>
-      <DeskPageLayer v-if="Component && !deskActiveWindowId" :key="route.path" v-bind="nameOf(route.path)">
+      <DeskPageLayer v-if="Component && !deskActiveWindowId" :key="deskPageKey(route.fullPath)" v-bind="nameOf(route.path)">
         <component :is="Component" />
       </DeskPageLayer>
     </template>
-    <DeskPageLayer v-else :key="route.path" v-bind="nameOf(route.path)">
+    <DeskPageLayer v-else :key="deskPageKey(route.fullPath)" v-bind="nameOf(route.path)">
       <component :is="Component" />
     </DeskPageLayer>
   </router-view>
@@ -25,7 +25,7 @@
 import { defineComponent, h, type Component as VueComponent } from 'vue';
 import DeskPageLayer from '../layout/DeskPageLayer.vue';
 import DeskWindowFrame from './DeskWindowFrame.vue';
-import { deskActiveWindowId, deskKeptWindowNames, deskWindowComponentName, deskWindowsOn } from './deskWindows';
+import { deskActiveWindowId, deskKeptWindowNames, deskWindowComponentName, deskPageKey, deskWindowsOn } from './deskWindows';
 
 /**
  * The routed page area with desk windows: each window is kept alive under its own name, so closing one (or

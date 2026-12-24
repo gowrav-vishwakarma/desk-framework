@@ -23,7 +23,7 @@ export { deskActiveWindowId, deskWindowSwitching } from './windowContext';
 export interface DeskWindow {
   /** Stable within this browser tab. */
   readonly id: string;
-  /** Where the window was opened from (the menu's address, no query): a second pick of it brings it back. */
+  /** Where the window was opened from (the menu's address as `deskPageKey` reads it): a second pick of it brings it back. */
   readonly origin: string;
   /** Where the window is now (address with query). */
   fullPath: string;
@@ -63,6 +63,11 @@ export interface DeskWindowsConfig {
   home: (scope: string) => string;
   /** A window's title for its address; the page's own heading replaces it once shown. */
   titleOf?: (path: string) => string;
+  /**
+   * Query keys that make an address another page (`['noteType']`: a new debit note is not a new credit note, though one
+   * form serves both). Each value gets its own window and its own page; any other query is the same page.
+   */
+  pageQuery?: readonly string[];
   /** How many windows stay alive off screen; older ones (without unsaved changes) reload when shown. */
   maxKept?: number;
   /**
@@ -137,6 +142,16 @@ export function deskWindowComponentName(id: string): string {
 
 function pathOf(fullPath: string): string {
   return fullPath.split(/[?#]/)[0] ?? fullPath;
+}
+
+/** What page an address is: its path, with the query keys the host says make another page (`pageQuery`). */
+export function deskPageKey(fullPath: string): string {
+  const path = pathOf(fullPath);
+  const keys = config?.pageQuery ?? [];
+  if (keys.length === 0 || !fullPath.includes('?')) return path;
+  const query = new URLSearchParams(fullPath.slice(fullPath.indexOf('?')).split('#')[0]);
+  const own = keys.flatMap((key) => (query.get(key) ? [`${key}=${query.get(key)}`] : []));
+  return own.length ? `${path}?${own.join('&')}` : path;
 }
 
 function titleFor(fullPath: string): string {
@@ -253,11 +268,11 @@ function resolve(to: RouteLocationNormalized): void {
   if (!win) win = deskWindows.value.find((item) => item.fullPath === to.fullPath) ?? null;
   // Just restored (no window on screen yet): the window of that page, though the address gained a query on the way
   // (`?deskAutomation=1`, a link with filters).
-  if (!win && !deskActiveWindow.value) win = deskWindows.value.find((item) => pathOf(item.fullPath) === to.path) ?? null;
+  if (!win && !deskActiveWindow.value) win = deskWindows.value.find((item) => deskPageKey(item.fullPath) === deskPageKey(to.fullPath)) ?? null;
   // A move inside the page on screen (list to form): the same window.
   if (!win) win = deskActiveWindow.value;
   if (!win) {
-    win = newWindow(to.fullPath, to.path);
+    win = newWindow(to.fullPath, deskPageKey(to.fullPath));
     deskWindows.value.unshift(win);
     opened = true;
   }
@@ -342,11 +357,11 @@ async function openWindow(fullPath: string): Promise<void> {
     await go(resolved.fullPath, null);
     return;
   }
-  const origin = resolved.path;
+  const origin = deskPageKey(resolved.fullPath);
   const open = deskWindows.value.find((win) => win.origin === origin);
   if (open) {
     toFront(open);
-    const relink = Object.keys(resolved.query).length > 0 && pathOf(open.fullPath) === resolved.path && open.fullPath !== resolved.fullPath;
+    const relink = Object.keys(resolved.query).length > 0 && deskPageKey(open.fullPath) === origin && open.fullPath !== resolved.fullPath;
     if (relink) await go(resolved.fullPath, open.id);
     else await activateDeskWindow(open.id);
     persist();

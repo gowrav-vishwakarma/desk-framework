@@ -93,6 +93,56 @@ describe('desk spotlight: the fuzzy ranker', () => {
   });
 });
 
+describe('desk spotlight: short codes', () => {
+  // Decoys: labels that start with a code's letters (POS, Picklist, Size) or hold them in order (Scan), another "New …",
+  // a setting with the same letters, and a starred one.
+  const vouchers = [
+    entry('pos', 'POS'),
+    entry('picklist', 'Picklist'),
+    entry('size', 'Size Setup'),
+    entry('scan', 'Scan'),
+    entry('si', 'Sales Invoice', { codes: ['SI'] }),
+    entry('po', 'Purchase Order', { codes: ['PO'] }),
+    entry('pi', 'Purchase Invoice', { codes: ['PI'] }),
+    entry('scn', 'Sales Notes', { codes: ['SCN', 'SDN', 'CN', 'DN'] }),
+    entry('new-contra', 'New Contra', { kind: 'action' }),
+    entry('new-si', 'New Sales Invoice', { kind: 'action', codes: ['SI'] }),
+    entry('new-po', 'New Purchase Order', { kind: 'action', codes: ['PO'] }),
+    entry('new-pi', 'New Purchase Invoice', { kind: 'action', codes: ['PI'] }),
+    entry('new-scn', 'New Sales Credit Note', { kind: 'action', codes: ['SCN', 'CN'] }),
+    entry('new-sdn', 'New Sales Debit Note', { kind: 'action', codes: ['SDN', 'DN'] }),
+    entry('s-si', 'SI Prefix', { kind: 'setting' }),
+  ];
+  const own = createFuzzySpotlightRanker({ boost: (id) => (id === 'pos' || id === 'new-contra' ? 2.3 : 0) });
+  own.prepare(vouchers);
+  const order = (query: string) => own.rank(query, 30).map((hit) => hit.entry.id);
+
+  it('a code with a space after it, or beside another word in either order and any case, leads', () => {
+    const wanted: [string, string[]][] = [
+      ['si ', ['si', 'new-si']],
+      ['PO ', ['po', 'new-po']],
+      ['pi ', ['pi', 'new-pi']],
+      ['cn ', ['scn', 'new-scn']],
+      ['sdn ', ['scn', 'new-sdn']],
+    ];
+    for (const [query, ids] of wanted) expect(order(query).slice(0, 2), query).toEqual(ids);
+    // Both words match one entry: only it, with no near misses ("New Contra", starred, has just "new").
+    for (const [code, id] of [['si', 'new-si'], ['po', 'new-po'], ['pi', 'new-pi'], ['scn', 'new-scn'], ['dn', 'new-sdn']]) {
+      for (const query of [`new ${code}`, `${code} new`, `${code} new `, `NEW ${code!.toUpperCase()}`]) expect(order(query), query).toEqual([id]);
+    }
+  });
+
+  it('a word still being typed is no code yet, and a code whose other words do not match leads nothing', () => {
+    expect(order('po')[0]).toBe('pos');
+    expect(order('pi')[0]).toBe('picklist');
+    expect(order('po')).toContain('po');
+    // "contra si": no invoice has "contra", so the entry named by the full word stays first.
+    expect(order('contra si')[0]).toBe('new-contra');
+    // A kind word still picks the kind.
+    expect(order('si setting')[0]).toBe('s-si');
+  });
+});
+
 describe('desk spotlight: what it lists', () => {
   const ranker = createFuzzySpotlightRanker();
   ranker.prepare(ALL.map((item) => item.entry));
