@@ -340,6 +340,15 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
+  min-width: 0;
+  text-overflow: inherit;
+}
+
+/* A long value beside its initials is cut the way its column cuts text ("…", clip or wrap): each box passes the column's setting on. */
+.desk-cell-avatar-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: inherit;
 }
 
 .desk-cell-avatar {
