@@ -105,6 +105,9 @@ describe('desk spotlight: short codes', () => {
     entry('po', 'Purchase Order', { codes: ['PO'] }),
     entry('pi', 'Purchase Invoice', { codes: ['PI'] }),
     entry('scn', 'Sales Notes', { codes: ['SCN', 'SDN', 'CN', 'DN'] }),
+    // A list named longer than its "New …" row still comes first.
+    entry('st', 'Create Stock Transfer', { codes: ['ST'] }),
+    entry('new-st', 'New Stock Transfer', { kind: 'action', codes: ['ST'] }),
     entry('new-contra', 'New Contra', { kind: 'action' }),
     entry('new-si', 'New Sales Invoice', { kind: 'action', codes: ['SI'] }),
     entry('new-po', 'New Purchase Order', { kind: 'action', codes: ['PO'] }),
@@ -124,6 +127,7 @@ describe('desk spotlight: short codes', () => {
       ['pi ', ['pi', 'new-pi']],
       ['cn ', ['scn', 'new-scn']],
       ['sdn ', ['scn', 'new-sdn']],
+      ['st ', ['st', 'new-st']],
     ];
     for (const [query, ids] of wanted) expect(order(query).slice(0, 2), query).toEqual(ids);
     // Both words match one entry: only it, with no near misses ("New Contra", starred, has just "new").

@@ -47,6 +47,8 @@ interface Prepared {
 const WEIGHT = { label: 4, codes: 4, keywords: 3, path: 2, about: 1 } as const;
 /** Of two equal matches, a page (where a thing is made) before an action, before a setting (many, and alike). */
 const KIND_LEAD: Partial<Record<DeskSpotlightEntry['kind'], number>> = { page: 0.05, action: 0.03 };
+/** By a code, the page (the list) before its "New …" however long their names: the lead outweighs a label's length. */
+const CODE_LEAD_FACTOR = 10;
 /** Larger than any match: a named kind or a finished code goes above, a quiet kind below, everything else. */
 const KIND_SHIFT = 100;
 const DEFAULT_KIND_WORDS: Partial<Record<DeskSpotlightEntry['kind'], readonly string[]>> = { setting: ['setting', 'settings'] };
@@ -230,8 +232,8 @@ export function createFuzzySpotlightRanker(options: DeskSpotlightFuzzyOptions = 
       if (allInLabel) score += 2;
       if (tokens[0] && item.label.startsWith(tokens[0])) score += 1;
       // Of two equal matches the shorter label is the nearer one; a page leads a setting.
-      score += (options.boost?.(item.entry.id) ?? 0) + (KIND_LEAD[item.entry.kind] ?? 0) - item.label.length * 0.01;
       const byCode = finished && missing === 0 && named.size === 0 && tokens.some((token) => item.codes.has(token));
+      score += (options.boost?.(item.entry.id) ?? 0) + (KIND_LEAD[item.entry.kind] ?? 0) * (byCode ? CODE_LEAD_FACTOR : 1) - item.label.length * 0.01;
       coded ||= byCode;
       if (byCode || named.has(item.entry.kind)) score += KIND_SHIFT;
       else if (quiet.has(item.entry.kind) && named.size === 0 && item.exact !== exact) score -= KIND_SHIFT;
