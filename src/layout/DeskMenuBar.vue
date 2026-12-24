@@ -332,10 +332,10 @@ useDeskAutomationNode({
 <style scoped>
 .desk-menu {
   display: flex;
-  gap: 2px;
+  gap: var(--desk-menu-gap, 2px);
   align-items: center;
-  min-height: 32px;
-  padding: 0 6px;
+  min-height: var(--desk-menu-bar-height, 32px);
+  padding: 0 var(--desk-menu-bar-pad-x, 6px);
   overflow: visible;
 }
 .desk-menu-item {
@@ -349,18 +349,27 @@ useDeskAutomationNode({
   font-weight: 600;
 }
 .desk-menu-item > button {
-  height: 26px;
+  height: var(--desk-menu-item-height, 26px);
   border: 0;
   background: transparent;
   font-size: 0.88rem;
   cursor: pointer;
   color: inherit;
-  padding: 0 8px;
+  padding: 0 var(--desk-menu-item-pad-x, 8px);
   white-space: nowrap;
+  border-radius: var(--desk-menu-item-radius, 0);
+  font-weight: var(--desk-menu-item-weight, normal);
 }
 .desk-menu-item > button.on {
-  background: var(--desk-menu-on-bg, #fff);
-  border: 1px solid var(--desk-grid-line, lightgray);
+  background: var(--desk-menu-active-bg, var(--desk-menu-on-bg, #fff));
+  color: var(--desk-menu-active-text, inherit);
+  border: 1px solid var(--desk-menu-active-line, var(--desk-grid-line, lightgray));
+}
+/* Hover by theme tokens (unset: no change); :where() keeps it under the open item's look. */
+.desk-menu-item > button:where(:hover),
+.desk-menu :slotted(button:where(:hover)) {
+  background: var(--desk-menu-hover-bg, transparent);
+  color: var(--desk-menu-hover-text, inherit);
 }
 .desk-menu-item > button.desk-menu-refused-permission {
   color: var(--desk-denied, #6b4fa0);
@@ -369,13 +378,15 @@ useDeskAutomationNode({
   color: var(--desk-muted, #6c757d);
 }
 .desk-menu :slotted(button) {
-  height: 26px;
+  height: var(--desk-menu-item-height, 26px);
   border: 0;
   background: transparent;
   font-size: 0.88rem;
   cursor: pointer;
   color: inherit;
-  padding: 0 8px;
+  padding: 0 var(--desk-menu-item-pad-x, 8px);
+  border-radius: var(--desk-menu-item-radius, 0);
+  font-weight: var(--desk-menu-item-weight, normal);
 }
 .spacer {
   flex: 1;

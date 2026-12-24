@@ -100,10 +100,11 @@ function choose(item: DeskMenuNode, index: number): void {
   left: 0;
   z-index: 40;
   min-width: 220px;
-  background: var(--desk-menu-on-bg, #fff);
-  border: 1px solid var(--desk-grid-line, lightgray);
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
-  backdrop-filter: blur(var(--desk-chrome-blur, 0px));
+  background: var(--desk-popup-bg, var(--desk-menu-on-bg, #fff));
+  border: 1px solid var(--desk-popup-line, var(--desk-grid-line, lightgray));
+  box-shadow: var(--desk-popup-shadow, 0 2px 8px rgba(0, 0, 0, 0.08));
+  backdrop-filter: blur(var(--desk-popup-blur, var(--desk-chrome-blur, 0px)));
+  border-radius: var(--desk-popup-radius, 0);
 }
 .desk-flyout-row {
   position: relative;

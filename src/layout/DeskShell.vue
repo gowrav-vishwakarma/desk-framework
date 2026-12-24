@@ -37,7 +37,7 @@ useDeskShellLayer();
 
 <style scoped>
 .desk-shell {
-  background: var(--desk-row-bg, #fff);
+  background: var(--desk-canvas-bg, var(--desk-row-bg, #fff));
   color: var(--desk-text, #212529);
   /* Stay one viewport tall. The header is fixed, so the page container's padding
      already clears it. A fixed subtraction (header 32, bar 33, status 25) was
@@ -47,10 +47,12 @@ useDeskShellLayer();
   overflow: hidden;
 }
 .desk-top {
-  background: var(--desk-header-bg, #e9ecef);
-  color: var(--desk-text, #212529);
+  background: var(--desk-chrome-bg, var(--desk-header-bg, #e9ecef));
+  color: var(--desk-chrome-text, var(--desk-text, #212529));
   overflow: visible;
   backdrop-filter: blur(var(--desk-chrome-blur, 0px));
+  border-bottom: var(--desk-chrome-border, 0);
+  box-shadow: var(--desk-chrome-shadow, none);
 }
 .desk-shell :deep(.q-page-container) {
   height: 100%;
