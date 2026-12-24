@@ -1,7 +1,7 @@
 import { mount } from '@vue/test-utils';
 import { describe, expect, it } from 'vitest';
 import DeskCellBlocks from '../src/grid/DeskCellBlocks.vue';
-import { blocksText, cellBlocks, cleanLayout, cloneLayout, shippedLayout } from '../src/grid/layout/compile';
+import { blocksText, cellBlocks, cleanLayout, cloneLayout, shippedLayout, wordsText } from '../src/grid/layout/compile';
 import type { DeskFieldCatalog } from '../src/grid/layout/types';
 
 const accounts: DeskFieldCatalog = {
@@ -53,5 +53,26 @@ describe('letter case and shipped field looks', () => {
     expect(cleaned.columns[0]?.lines[0]?.[0]).toBe('status');
     const wrapper = mount(DeskCellBlocks, { props: { blocks: [{ kind: 'line', spans: [{ text: 'active', case: 'capitalize' }] }] } });
     expect(wrapper.get('.desk-cell-span').classes()).toContain('is-case-capitalize');
+  });
+
+  it('words: a stored code reads as words on screen; copy, rules and the stored text stay as stored', () => {
+    expect(['SUB_GROUP', 'LIABILITY', 'major__head', ' DEBIT ', 'BS', 'ūber_düsseldorf'].map(wordsText)).toEqual([
+      'Sub Group', 'Liability', 'Major Head', 'Debit', 'Bs', 'Ūber Düsseldorf',
+    ]);
+    const groups: DeskFieldCatalog = { relations: [], fields: [{ key: 'type', label: 'Type', type: 'text' }], always: ['id'] };
+    const type = shippedLayout([{ id: 'type', header: 'Type' }], groups, [], {
+      type: { style: { look: 'chip', case: 'words' }, rules: [{ when: 'this = "SUB_GROUP"', tone: 'info' }] },
+    }).columns[0]!;
+    const [line] = cellBlocks(type, { id: 1, type: 'SUB_GROUP' }, groups);
+    expect(line).toEqual({ kind: 'line', spans: [{ text: 'SUB_GROUP', shown: 'Sub Group', look: 'chip', tone: 'info', case: 'words' }] });
+    expect(blocksText([line!])).toBe('SUB_GROUP');
+    const wrapper = mount(DeskCellBlocks, { props: { blocks: [line!] } });
+    expect(wrapper.get('.desk-cell-span').text()).toBe('Sub Group');
+  });
+
+  it('an avatar on worded text takes its initials from the words', () => {
+    const groups: DeskFieldCatalog = { relations: [], fields: [{ key: 'type', label: 'Type', type: 'text' }], always: ['id'] };
+    const type = shippedLayout([{ id: 'type', header: 'Type' }], groups, [], { type: { style: { look: 'avatar', case: 'words' } } }).columns[0]!;
+    expect(cellBlocks(type, { id: 1, type: 'SUB_GROUP' }, groups)[0]).toMatchObject({ spans: [{ avatar: { initials: 'SG' } }] });
   });
 });

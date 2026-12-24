@@ -152,7 +152,7 @@ const LOOKS = new Set<DeskPartLook>(['text', 'chip', 'box', 'avatar', 'bar']);
 const ICONS = new Set<DeskPartIcon>(['lock', 'warning', 'check', 'clock', 'star', 'info', 'flag']);
 const TONES = new Set<DeskPartTone>(['default', 'muted', 'success', 'warning', 'danger', 'info']);
 const SIZES = new Set<DeskPartSize>(['small', 'normal', 'large']);
-const CASES = new Set<DeskPartCase>(['capitalize', 'upper', 'lower']);
+const CASES = new Set<DeskPartCase>(['capitalize', 'words', 'upper', 'lower']);
 const OPS = new Set<DeskStyleOp>(['eq', 'ne', 'gt', 'lt', 'contains', 'empty']);
 
 const PLACES = new Set<DeskPartPlace>(['left', 'right']);
@@ -363,12 +363,18 @@ export function styleFor(
   return cleanStyle(merged);
 }
 
+/** A stored code as words: `SUB_GROUP` reads Sub Group. CSS cannot lower a capital or drop the underscore. */
+export function wordsText(text: string): string {
+  return text.replace(/_+/g, ' ').trim().toLowerCase().replace(/(^|\s)(\p{L})/gu, (_, gap: string, letter: string) => gap + letter.toUpperCase());
+}
+
 function spanOf(text: string, style?: DeskPartStyle, bar?: number): DeskCellSpan {
   const span: DeskCellSpan = { text };
+  if (style?.case === 'words') span.shown = wordsText(text);
   if (style?.look) span.look = style.look;
   if (style?.look === 'bar' && bar !== undefined) span.bar = bar;
   if (style?.look === 'avatar') {
-    const initials = avatarInitials(text);
+    const initials = avatarInitials(span.shown ?? text);
     if (initials) span.avatar = { initials, hue: avatarHue(text) };
   }
   if (style?.tone) span.tone = style.tone;

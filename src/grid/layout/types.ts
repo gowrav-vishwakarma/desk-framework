@@ -99,8 +99,11 @@ export interface DeskListPart {
 export type DeskPartLook = 'text' | 'chip' | 'box' | 'avatar' | 'bar';
 export type DeskPartTone = 'default' | 'muted' | 'success' | 'warning' | 'danger' | 'info';
 export type DeskPartSize = 'small' | 'normal' | 'large';
-/** How the value's letters show: `capitalize` turns a stored `active` into Active. Display only: rules, filters and copy read the stored value. */
-export type DeskPartCase = 'capitalize' | 'upper' | 'lower';
+/**
+ * How the value's letters show: `capitalize` turns a stored `active` into Active, `words` a stored
+ * `SUB_GROUP` into Sub Group. Display only: rules, filters and copy read the stored value.
+ */
+export type DeskPartCase = 'capitalize' | 'words' | 'upper' | 'lower';
 /** A small icon before the value, in the value's colour. `none` in a rule takes the field's icon away. */
 export type DeskPartIcon = 'lock' | 'warning' | 'check' | 'clock' | 'star' | 'info' | 'flag';
 export type DeskPartPlace = 'left' | 'right';

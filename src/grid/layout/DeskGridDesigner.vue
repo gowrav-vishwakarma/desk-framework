@@ -522,6 +522,7 @@ const RULE_ICON_CHOICES = [{ value: '', label: 'As the field' }, { value: 'none'
 const CASE_CHOICES: { value: '' | DeskPartCase; label: string }[] = [
   { value: '', label: 'As stored' },
   { value: 'capitalize', label: 'Capitalize (Active)' },
+  { value: 'words', label: 'Words (SUB_GROUP → Sub Group)' },
   { value: 'upper', label: 'UPPER' },
   { value: 'lower', label: 'lower' },
 ];
