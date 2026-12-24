@@ -162,7 +162,7 @@ describe('two values: a saved layout opens with its values again', () => {
     const layout = cleanLayout({ id: 'x', name: 'X', kind: 'menu', columns: [{ id: 'state', header: 'S', lines: [[{ field: 'state', rules }]] }] }, flags);
     const stored = JSON.parse(JSON.stringify(layout)) as typeof layout; // as the layout store keeps it
     const part = stored.columns[0]!.lines[0]![0] as { rules?: ReturnType<typeof twoValueRules> };
-    return part.rules;
+    return part.rules ?? [];
   };
 
   it('every look and its positive values read back from the saved rules, quotes and all', () => {

@@ -383,11 +383,12 @@ export function useDeskGridLayouts(options: DeskGridLayoutsOptions) {
   /** A copy of the active layout under a new id, not saved yet. */
   function duplicate(): DeskGridLayout {
     const layout = activeLayout.value ?? shippedLayout(defaultColumns.value, catalog.value, shipped.value);
-    return { ...cloneLayout(layout), id: newLayoutId(), name: `Copy of ${layout.name}` };
+    return { ...cloneLayout(layout), id: newLayoutId(), name: `Copy of ${layout.name}`, kind: 'tab' };
   }
 
+  /** A new layout (New or Duplicate) shows as a tab over the list; the designer can make it a menu entry. */
   function blank(): DeskGridLayout {
-    return { id: newLayoutId(), name: 'New layout', kind: 'menu', columns: [] };
+    return { id: newLayoutId(), name: 'New layout', kind: 'tab', columns: [] };
   }
 
   function onSort(columnId: string, action?: DeskGridSortAction): boolean {

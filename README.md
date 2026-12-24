@@ -902,7 +902,7 @@ watch(layouts.query, () => {
 });
 ```
 
-Key the grid by `gridStorageKey`. Each layout keeps its own widths, order, and hidden columns, and the grid reads them on mount. `ready` waits for the saved layouts and for the grid's first `update:hidden`, so the first request already leaves out hidden columns. Layouts are saved under `grid-layouts:<storageKey>` as `{ version: 1, active, layouts }`. `kind: 'menu'` lists the layout in the footer menu. `kind: 'tab'` also draws it in `DeskGridLayoutTabs`.
+Key the grid by `gridStorageKey`. Each layout keeps its own widths, order, and hidden columns, and the grid reads them on mount. `ready` waits for the saved layouts and for the grid's first `update:hidden`, so the first request already leaves out hidden columns. Layouts are saved under `grid-layouts:<storageKey>` as `{ version: 1, active, layouts }`. `kind: 'menu'` lists the layout in the footer menu. `kind: 'tab'` also draws it in `DeskGridLayoutTabs`. New and Duplicate make a `tab` layout; the designer's Show as turns it into a menu entry.
 
 ### What a layout opens with
 
