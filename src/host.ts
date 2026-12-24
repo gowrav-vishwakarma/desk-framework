@@ -1,4 +1,5 @@
 import type { DeskLookupConfig } from './grid/types';
+import type { DeskPickLook } from './grid/pick';
 import type { DeskBindings } from './keys/keymap';
 import type { DeskPrefStore } from './storage/prefStore';
 import type { DeskDraftStore } from './storage/deskDrafts';
@@ -44,6 +45,11 @@ export interface DeskHost {
    * the browser's locale is used.
    */
   locale?: () => string;
+  /**
+   * How grids draw the pick mark of a row (`DESK_PICK_LOOKS`, or the project's own look by name). Read while drawing, so
+   * it may follow the theme or a user setting. Without it the checkbox. A pick column's own `pickLook` wins.
+   */
+  pickLook?: () => DeskPickLook;
   /** Lookup search. The framework draws the box; the host talks to its API. */
   searchLookup?: (lookup: DeskLookupConfig, query: string) => Promise<Record<string, unknown>[]>;
   /**

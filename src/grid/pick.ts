@@ -1,3 +1,4 @@
+import { deskHost } from '../host';
 import type { DeskColumn, DeskGridMode, DeskGridRow } from './types';
 
 /**
@@ -9,6 +10,28 @@ import type { DeskColumn, DeskGridMode, DeskGridRow } from './types';
  * shown.
  */
 export type DeskRowId = string | number;
+
+/**
+ * How the pick mark is drawn. Only the look: the keys, clicks and counts above are the same in all of them. The CSS is
+ * in `theme/desk-grid.css`; any other name is the project's own look, drawn by its CSS (README, Picking rows).
+ */
+export type DeskPickLook = 'box' | 'box-outline' | 'circle' | 'circle-outline' | 'tick' | 'tick-only' | (string & {});
+
+/** The framework's looks, for a project's own chooser. */
+export const DESK_PICK_LOOKS: readonly { value: DeskPickLook; label: string }[] = [
+  { value: 'box', label: 'Checkbox' },
+  { value: 'box-outline', label: 'Checkbox, outlined tick' },
+  { value: 'circle', label: 'Circle, solid tick when picked' },
+  { value: 'circle-outline', label: 'Circle, outlined tick when picked' },
+  { value: 'tick', label: 'Tick, faint until picked' },
+  { value: 'tick-only', label: 'Tick, blank until picked' },
+];
+
+/** The pick cell's classes: the column's own look, else the project's (`configureDesk({ pickLook })`), else the box. */
+export function pickClasses(column: DeskColumn): string[] {
+  const look = column.pickLook ?? deskHost().pickLook?.() ?? 'box';
+  return look === 'box' ? ['is-pick'] : ['is-pick', 'is-pick-icon', `is-pick-look-${look}`];
+}
 
 /** The grid's pick column; two are a mistake in the page's columns. */
 export function pickColumnOf(columns: readonly DeskColumn[]): DeskColumn | null {

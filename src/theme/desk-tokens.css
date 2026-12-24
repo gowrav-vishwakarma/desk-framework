@@ -320,6 +320,7 @@
  *                  --desk-row-tint-blue --desk-row-muted-text
  * Data bar look    --desk-bar-height --desk-bar-track --desk-bar-fill --desk-bar-negative
  * Avatar look      --desk-avatar-size --desk-avatar-size-medium --desk-avatar-size-large --desk-avatar-bg-light --desk-avatar-text-light
+ * Pick mark        --desk-pick-size --desk-pick-color --desk-pick-line (icon looks; a look's own icons: --desk-pick-on --desk-pick-off)
  * Cell cursor      --desk-cursor-width --desk-cursor-ring --desk-cursor-radius --desk-cursor-glow
  * Buttons          --desk-button-height --desk-button-pad-x --desk-button-bg --desk-button-line --desk-button-text
  *                  --desk-button-radius --desk-button-shadow --desk-button-weight --desk-button-hover-bg

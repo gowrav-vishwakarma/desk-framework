@@ -1,3 +1,4 @@
+import type { DeskPickLook } from './pick';
 import type { DeskTyping } from '../form/typing';
 import type { DeskDecimalKind, DeskMoneyFrom, DeskMoneyView } from '../currency/money';
 import type { DeskFieldMenu } from '../menu/fieldMenu';
@@ -244,6 +245,8 @@ export interface DeskColumn<T extends Record<string, unknown> = Record<string, u
    * and unpick, in every mode (a pick is a selection, not an edit). Picks live in `v-model:picked` or this row field.
    */
   pick?: boolean;
+  /** How this grid draws its pick mark, when it differs from the project's (`configureDesk({ pickLook })`). */
+  pickLook?: DeskPickLook;
   visible?: () => boolean;
   /**
    * Fixed at the left or right when the grid allows column reorder.

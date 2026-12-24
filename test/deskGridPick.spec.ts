@@ -1,8 +1,10 @@
 import { flushPromises, mount } from '@vue/test-utils';
 import { describe, expect, it, vi } from 'vitest';
+import { readFileSync } from 'node:fs';
 import DeskGrid from '../src/grid/DeskGrid.vue';
+import { configureDesk, deskHost } from '../src/host';
 import { resolveGridKey, type GridKeyInput, type GridKeyState } from '../src/grid/keyboard';
-import { nextPicked, pickColumnOf, pickHeader, pickRefusal, rowIdOf, spacePicks } from '../src/grid/pick';
+import { DESK_PICK_LOOKS, nextPicked, pickColumnOf, pickHeader, pickRefusal, rowIdOf, spacePicks } from '../src/grid/pick';
 import type { DeskColumn, DeskGridRow } from '../src/grid/types';
 
 /**
@@ -187,5 +189,40 @@ describe('an entry grid that picks on the row field', () => {
     await press(wrapper, 'ArrowRight');
     await press(wrapper, ' ');
     expect(rows[0]!.pick).toBe(true);
+  });
+});
+
+describe('pick looks', () => {
+  it('every look, the project default, a grid of its own and a project-made look: same mark and same Space, only the class differs', async () => {
+    const css = readFileSync('src/theme/desk-grid.css', 'utf8');
+    const before = deskHost();
+    const draw = async (project: string | undefined, own: string | undefined) => {
+      configureDesk({ ...before, ...(project ? { pickLook: () => project } : {}) });
+      const columns = [{ ...pickColumns[0]!, ...(own ? { pickLook: own } : {}) }, pickColumns[1]!];
+      const wrapper = grid({ columns, picked: [12] });
+      const cells = wrapper.findAll('td.is-pick');
+      const seen = {
+        looks: cells[0]!.classes().filter((name) => name.startsWith('is-pick-')),
+        marks: cells.map((cell) => cell.get('.desk-cell-check').classes()[1]),
+      };
+      await press(wrapper, ' ');
+      const picked = lastPicked(wrapper);
+      wrapper.unmount();
+      expect(seen.marks, `${project} ${own}`).toEqual(['is-empty', 'is-full', 'is-empty']);
+      expect(picked, `${project} ${own}`).toEqual([12, 11]);
+      return seen.looks;
+    };
+    try {
+      for (const { value } of DESK_PICK_LOOKS) {
+        const looks = value === 'box' ? [] : ['is-pick-icon', `is-pick-look-${value}`];
+        expect(await draw(value, undefined), value).toEqual(looks);
+        expect(await draw('tick', value), `${value} on the column`).toEqual(looks);
+        if (value !== 'box') expect(css, value).toMatch(new RegExp(`td\\.is-pick-look-${value}[ ,]`));
+      }
+      expect(await draw(undefined, undefined)).toEqual([]);
+      expect(await draw('star', undefined)).toEqual(['is-pick-icon', 'is-pick-look-star']);
+    } finally {
+      configureDesk(before);
+    }
   });
 });

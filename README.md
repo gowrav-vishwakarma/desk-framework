@@ -615,6 +615,23 @@ A grid takes rows for an action (post these parties, link these lines) through o
 column (`grid/pick.ts`; two are refused). It shows a check mark for a picked row, and picking is a selection, not an edit,
 so it works in every mode, read-only `report` and `list` grids included.
 
+How the mark looks is separate from how picking works. The looks (`DESK_PICK_LOOKS`) are `box` (the default checkbox),
+`box-outline`, `circle` (an empty circle, a solid one with a tick when picked), `circle-outline`, `tick` (faint until
+picked) and `tick-only` (blank until picked). They are CSS on the same element, so every key, click and test id is the same.
+
+- A project sets its own for every grid: `configureDesk({ pickLook: () => 'circle' })`. It is read while drawing, so it
+  may follow the theme or a user setting.
+- One grid differs with `pickLook` on its pick column; that wins over the project's.
+- Themes set `--desk-pick-size`, `--desk-pick-color` (picked) and `--desk-pick-line` (not picked).
+- A project's own look is any other name plus its two icons (SVG masks, painted in those colours):
+
+```css
+/* configureDesk({ pickLook: () => 'star' }) */
+.desk-grid td.is-pick-look-star { --desk-pick-off: url('star-line.svg'); --desk-pick-on: url('star-solid.svg'); }
+```
+
+  For anything an icon cannot draw, style `.desk-cell-check.is-empty` / `.is-full` under that class.
+
 - Keys on the pick column: **Y** picks, **N** unpicks (any case), **Space** toggles; a **double-click** toggles (a single
   click only moves there). **Shift+Up / Down** picks while moving. **Ctrl+A** picks the rows shown, **Ctrl+Shift+A**
   unpicks them. Nothing picks while a cell is being typed into.

@@ -347,7 +347,7 @@
 </template>
 
 <script setup lang="ts">
-import { nextPicked, pickColumnOf, pickHeader, pickRefusal, rowIdOf, spacePicks, type DeskRowId } from './pick';
+import { nextPicked, pickClasses, pickColumnOf, pickHeader, pickRefusal, rowIdOf, spacePicks, type DeskRowId } from './pick';
 import { computed, getCurrentInstance, inject, nextTick, onMounted, onUnmounted, reactive, ref, useSlots, watch } from 'vue';
 import { DESK_FORM_ISSUES } from '../form/issues';
 import { useVirtualizer } from '@tanstack/vue-virtual';
@@ -1254,7 +1254,7 @@ function cellCheckOf(column: DeskColumn, row: DeskGridRow | undefined): 'full' |
 
 function cellClass(row: DeskGridRow | undefined, column: DeskColumn, rowIndex: number, colIndex: number): string[] {
   const classes = [alignClass(column)];
-  if (column.pick) classes.push('is-pick');
+  if (column.pick) classes.push(...pickLookClasses.value);
   if (column.textLayoutMenu) classes.push(textLayoutClass(columnLayout.effectiveTextLayout(column.id)));
   if (column.quiet) classes.push('is-quiet');
   if (column.repeats && repeatInfo.value?.repeated.get(column.id)?.has(rowIndex)) classes.push(`is-repeat-${column.repeats}`);
@@ -2391,6 +2391,8 @@ const refusal = ref('');
 
 /** Row picking (`pick.ts`): the pick column, whether Space picks from any cell, and how many rows are picked. */
 const pickColumn = computed(() => pickColumnOf(props.columns));
+/** Worked out once per grid, not per cell. */
+const pickLookClasses = computed(() => (pickColumn.value ? pickClasses(pickColumn.value) : []));
 const pickAnywhere = computed(() => spacePicks(props.mode, props.columns, pickColumn.value, props.pickOnSpace));
 const pickedCount = computed(() => {
   const column = pickColumn.value;
