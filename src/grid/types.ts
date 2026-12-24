@@ -388,7 +388,10 @@ export type DeskCellBlock =
 
 /** One styled piece of a layout cell line. */
 export interface DeskCellSpan {
+  /** The stored value as text: copy, export and filters read this. */
   text: string;
+  /** What the cell draws instead, when Letters change the words (`words`: SUB_GROUP reads Sub Group). */
+  shown?: string;
   look?: 'text' | 'chip' | 'box' | 'avatar' | 'bar';
   /** For the `bar` look: the value's share of the page's largest, -1 to 1. */
   bar?: number;
@@ -397,8 +400,8 @@ export interface DeskCellSpan {
   tone?: 'default' | 'muted' | 'success' | 'warning' | 'danger' | 'info';
   size?: 'small' | 'normal' | 'large';
   bold?: boolean;
-  icon?: 'lock' | 'warning' | 'check' | 'clock' | 'star' | 'info' | 'flag';
-  case?: 'capitalize' | 'upper' | 'lower';
+  icon?: 'lock' | 'warning' | 'check' | 'cross' | 'dot' | 'minus' | 'clock' | 'star' | 'info' | 'flag';
+  case?: 'capitalize' | 'words' | 'upper' | 'lower';
   place?: 'left' | 'right';
   /** Only the sides that differ from the default padding. */
   pad?: { top?: number; right?: number; bottom?: number; left?: number };

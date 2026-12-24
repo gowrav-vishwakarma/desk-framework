@@ -96,7 +96,7 @@ describe('row rules', () => {
   });
 
   it('ships with Default, survives cleaning and Duplicate', () => {
-    const shipped = shippedLayout([{ id: 'name', header: 'Name' }], books, [{ when: 'isSystem = "Yes"', tint: 'grey' }, { when: 'bad(', tint: 'red' }]);
+    const shipped = shippedLayout([{ id: 'name', header: 'Name' }], books, { rowRules: [{ when: 'isSystem = "Yes"', tint: 'grey' }, { when: 'bad(', tint: 'red' }] });
     expect(shipped.rowRules).toEqual([{ when: 'isSystem = "Yes"', tint: 'grey' }]);
     expect(shippedLayout([{ id: 'name', header: 'Name' }], books).rowRules).toBeUndefined();
     const copy = { ...cloneLayout(shipped), id: 'copy', name: 'Copy of Default' };
@@ -127,6 +127,9 @@ describe('row rules', () => {
     expect(rows[1]?.classes()).not.toContain('desk-row-tint-grey');
     expect(rows[2]?.classes()).toContain('desk-row-tint-custom');
     expect(rows[2]?.attributes('style')).toContain('--desk-row-custom: #ffe4e6');
+    expect(wrapper.classes()).not.toContain('is-spacing-comfortable');
+    await wrapper.setProps({ spacing: 'comfortable' });
+    expect(wrapper.classes()).toContain('is-spacing-comfortable');
     wrapper.unmount();
   });
 });

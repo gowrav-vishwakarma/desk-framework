@@ -2,7 +2,7 @@
   <div
     ref="rootEl"
     class="desk-grid component-content"
-    :class="{ 'pin-foot': footPinned, 'grid-focused': gridActive && !displayOnly, 'desk-grid-display-only': displayOnly, 'is-fit': fitWidth, 'is-soft-cursor': softCursor }"
+    :class="[{ 'pin-foot': footPinned, 'grid-focused': gridActive && !displayOnly, 'desk-grid-display-only': displayOnly, 'is-fit': fitWidth, 'is-soft-cursor': softCursor }, spacing ? `is-spacing-${spacing}` : '']"
     @mousedown="settingsOpen = false; headerFilter = null; headerMenu = null"
   >
     <div
@@ -363,7 +363,7 @@ import DeskCellBlocks from './DeskCellBlocks.vue';
 import DeskGridRowActions from './DeskGridRowActions.vue';
 import DeskGridSquare from './DeskGridSquare.vue';
 import DeskGridLayoutMenu from './layout/DeskGridLayoutMenu.vue';
-import type { DeskGridLayoutCommand, DeskGridLayoutMenuState } from './layout/types';
+import { DESK_GRID_SPACING_PAD, type DeskGridLayoutCommand, type DeskGridLayoutMenuState, type DeskGridSpacing } from './layout/types';
 import { isDeskDialogTarget, type DeskBackDialog, type DeskCellTag, type DeskColumn, type DeskColumnTextLayout, type DeskCursor, type DeskGridApi, type DeskGridMode, type DeskGridOption, type DeskGridRow, type DeskGridSortAction, type DeskLookupConfig, type DeskNextFocus, type DeskRange, type DeskRowAction } from './types';
 import { afterBlankMove, cellOpensOnEnter, cellText, columnOptions, currencyCaption, editorText, footText, isReadonly, optionLabel, parseEditorValue, resolveColumnLookup, summaryValue, asNumber, typedCellValue, commitText } from './display';
 import { typed, typingFor } from '../form/typing';
@@ -417,6 +417,8 @@ const props = withDefaults(
     rowClass?: (row: DeskGridRow) => string;
     /** Inline style for a body row, such as a row rule's own colour (`--desk-row-custom`). */
     rowStyle?: (row: DeskGridRow) => Record<string, string> | undefined;
+    /** More room in every body row than the compact default (a layout's row spacing). */
+    spacing?: DeskGridSpacing;
     /** A lighter cell frame and no fill handle, for a read-only report that moves by cell. */
     softCursor?: boolean;
     /**
@@ -1365,14 +1367,15 @@ function onHeaderMenuTextLayout(layout: DeskColumnTextLayout): void {
   columnLayout.setTextLayout(id, layout);
 }
 
-/** A one-line row is 28px; every further block line adds a caption-size line. */
+/** A one-line row is 28px; every further block line adds a caption-size line; spacing pads top and bottom. */
 function rowHeightEstimate(row: DeskGridRow | undefined): number {
-  if (!row) return 28;
+  const room = props.spacing ? DESK_GRID_SPACING_PAD[props.spacing] * 2 : 0;
+  if (!row) return 28 + room;
   let lines = 1;
   for (const column of visibleColumns.value) {
     if (column.lineCount) lines = Math.max(lines, column.lineCount(row));
   }
-  return 28 + (lines - 1) * 14;
+  return 28 + (lines - 1) * 14 + room;
 }
 
 /**

@@ -74,8 +74,10 @@ const emit = defineEmits<{
 /** Paging, the picks list when bound, and the layout's row looks when it has any. */
 const gridBind = computed(() => {
   const look = props.layouts.rowLook.value;
+  const spacing = props.layouts.spacing.value;
   return {
     ...props.gridPaging,
+    ...(spacing ? { spacing } : {}),
     ...(picked.value === undefined ? {} : { picked: picked.value }),
     ...(look ? { rowClass: look.rowClass, rowStyle: look.rowStyle } : {}),
   };

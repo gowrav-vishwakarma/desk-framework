@@ -89,6 +89,19 @@
   border-bottom: 1px solid var(--desk-grid-line);
 }
 
+/* A layout's row spacing: body cells only, so the header keeps its height. Pixels match
+   DESK_GRID_SPACING_PAD, which the virtual row estimate adds too. */
+.desk-grid.is-spacing-comfortable {
+  --desk-grid-spacing: 3px;
+}
+.desk-grid.is-spacing-roomy {
+  --desk-grid-spacing: 6px;
+}
+.desk-grid:is(.is-spacing-comfortable, .is-spacing-roomy) .systable tbody td {
+  padding-top: calc(var(--desk-cell-pad-y, 0.2rem) + var(--desk-grid-spacing));
+  padding-bottom: calc(var(--desk-cell-pad-y, 0.2rem) + var(--desk-grid-spacing));
+}
+
 .desk-grid .systable th,
 .desk-grid .systable td {
   vertical-align: bottom;
@@ -260,6 +273,15 @@
   --desk-cell-icon: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'><path d='M4 12.5 9.5 18 20 6'/></svg>");
 }
 
+.desk-cell-icon.is-cross {
+  --desk-cell-icon: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'><path d='M6 6l12 12M18 6 6 18'/></svg>");
+}
+.desk-cell-icon.is-dot {
+  --desk-cell-icon: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><circle cx='12' cy='12' r='5' fill='black'/></svg>");
+}
+.desk-cell-icon.is-minus {
+  --desk-cell-icon: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round'><path d='M6 12h12'/></svg>");
+}
 .desk-cell-icon.is-clock {
   --desk-cell-icon: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'><circle cx='12' cy='12' r='9'/><path d='M12 7v5l3 2'/></svg>");
 }

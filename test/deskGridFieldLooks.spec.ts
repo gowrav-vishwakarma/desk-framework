@@ -1,8 +1,9 @@
 import { mount } from '@vue/test-utils';
 import { describe, expect, it } from 'vitest';
 import DeskCellBlocks from '../src/grid/DeskCellBlocks.vue';
-import { blocksText, cellBlocks, cleanLayout, cloneLayout, shippedLayout } from '../src/grid/layout/compile';
+import { blocksText, cellBlocks, cleanLayout, cloneLayout, shippedLayout, wordsText } from '../src/grid/layout/compile';
 import type { DeskFieldCatalog } from '../src/grid/layout/types';
+import { DESK_TWO_VALUE_LOOKS, twoValueList, twoValueRules, type DeskTwoValueLook } from '../src/grid/layout/twoValues';
 
 const accounts: DeskFieldCatalog = {
   relations: [],
@@ -29,7 +30,7 @@ const statusLook = {
 
 describe('letter case and shipped field looks', () => {
   it('Default carries the page field look on that field only, cleaned; a copy keeps it', () => {
-    const shipped = shippedLayout(columns, accounts, [], statusLook);
+    const shipped = shippedLayout(columns, accounts, { fieldLooks: statusLook });
     expect(shipped.columns.map((column) => column.lines)).toEqual([
       [['name']],
       [[{ field: 'status', style: { case: 'capitalize' }, rules: [{ when: 'this = "active"', tone: 'success' }, { when: 'this = "inactive"', tone: 'danger' }] }]],
@@ -40,7 +41,7 @@ describe('letter case and shipped field looks', () => {
   });
 
   it('status reads green when active, red when inactive, plain otherwise; rules and copy see the stored text', () => {
-    const status = shippedLayout(columns, accounts, [], statusLook).columns[1]!;
+    const status = shippedLayout(columns, accounts, { fieldLooks: statusLook }).columns[1]!;
     const draw = (value: unknown) => cellBlocks(status, { id: 1, status: value }, accounts)[0];
     expect(draw('active')).toEqual({ kind: 'line', spans: [{ text: 'active', tone: 'success', case: 'capitalize' }] });
     expect(draw('inactive')).toEqual({ kind: 'line', spans: [{ text: 'inactive', tone: 'danger', case: 'capitalize' }] });
@@ -53,5 +54,86 @@ describe('letter case and shipped field looks', () => {
     expect(cleaned.columns[0]?.lines[0]?.[0]).toBe('status');
     const wrapper = mount(DeskCellBlocks, { props: { blocks: [{ kind: 'line', spans: [{ text: 'active', case: 'capitalize' }] }] } });
     expect(wrapper.get('.desk-cell-span').classes()).toContain('is-case-capitalize');
+  });
+
+  it('words: a stored code reads as words on screen; copy, rules and the stored text stay as stored', () => {
+    expect(['SUB_GROUP', 'LIABILITY', 'major__head', ' DEBIT ', 'BS', 'ūber_düsseldorf'].map(wordsText)).toEqual([
+      'Sub Group', 'Liability', 'Major Head', 'Debit', 'Bs', 'Ūber Düsseldorf',
+    ]);
+    const groups: DeskFieldCatalog = { relations: [], fields: [{ key: 'type', label: 'Type', type: 'text' }], always: ['id'] };
+    const type = shippedLayout([{ id: 'type', header: 'Type' }], groups, {
+      fieldLooks: { type: { style: { look: 'chip', case: 'words' }, rules: [{ when: 'this = "SUB_GROUP"', tone: 'info' }] } },
+    }).columns[0]!;
+    const [line] = cellBlocks(type, { id: 1, type: 'SUB_GROUP' }, groups);
+    expect(line).toEqual({ kind: 'line', spans: [{ text: 'SUB_GROUP', shown: 'Sub Group', look: 'chip', tone: 'info', case: 'words' }] });
+    expect(blocksText([line!])).toBe('SUB_GROUP');
+    const wrapper = mount(DeskCellBlocks, { props: { blocks: [line!] } });
+    expect(wrapper.get('.desk-cell-span').text()).toBe('Sub Group');
+  });
+
+  it('an avatar on worded text takes its initials from the words', () => {
+    const groups: DeskFieldCatalog = { relations: [], fields: [{ key: 'type', label: 'Type', type: 'text' }], always: ['id'] };
+    const type = shippedLayout([{ id: 'type', header: 'Type' }], groups, { fieldLooks: { type: { style: { look: 'avatar', case: 'words' } } } }).columns[0]!;
+    expect(cellBlocks(type, { id: 1, type: 'SUB_GROUP' }, groups)[0]).toMatchObject({ spans: [{ avatar: { initials: 'SG' } }] });
+  });
+});
+
+describe('two values: any positive values, a ready look, ordinary rules', () => {
+  const flags: DeskFieldCatalog = {
+    relations: [],
+    fields: [
+      { key: 'isPan', label: 'PAN', type: 'boolean' },
+      { key: 'state', label: 'State', type: 'text' },
+    ],
+    always: ['id'],
+  };
+  const draw = (key: 'isPan' | 'state', look: DeskTwoValueLook, positives: string[], value: unknown) => {
+    const layout = shippedLayout([{ id: key, header: key }], flags, { fieldLooks: { [key]: { rules: twoValueRules(look, positives) } } });
+    return cellBlocks(layout.columns[0]!, { id: 1, [key]: value }, flags)[0];
+  };
+
+  it('a Yes / No field: tick for Yes, blank for No, nothing for an empty value; copy reads Yes and No', () => {
+    const yes = draw('isPan', 'tick-only', ['Yes'], true)!;
+    const no = draw('isPan', 'tick-only', ['Yes'], false)!;
+    expect(yes).toEqual({ kind: 'line', spans: [{ text: 'Yes', shown: '', tone: 'success', icon: 'check' }] });
+    expect(no).toEqual({ kind: 'line', spans: [{ text: 'No', shown: '' }] });
+    expect([blocksText([yes]), blocksText([no])]).toEqual(['Yes', 'No']);
+    expect(draw('isPan', 'tick-only', ['Yes'], null)).toBeUndefined();
+    const wrapper = mount(DeskCellBlocks, { props: { blocks: [yes] } });
+    expect(wrapper.find('.desk-cell-icon.is-check').exists()).toBe(true);
+    expect(wrapper.get('.desk-cell-span').text()).toBe('');
+  });
+
+  it('any values count as positive (active, Y, true); every other value is the other side', () => {
+    const positives = twoValueList(' active , Y,, true, active ');
+    expect(positives).toEqual(['active', 'Y', 'true']);
+    expect(['active', 'Y', 'true', 'inactive', 'N'].map((value) => draw('state', 'ticks', positives, value)?.kind === 'line' && (draw('state', 'ticks', positives, value) as { spans: { icon?: string }[] }).spans[0]!.icon)).toEqual([
+      'check', 'check', 'check', 'cross', 'cross',
+    ]);
+    expect(draw('state', 'chips', positives, 'inactive')).toEqual({ kind: 'line', spans: [{ text: 'inactive', look: 'chip', tone: 'danger' }] });
+    expect(draw('state', 'dots', positives, 'active')).toEqual({ kind: 'line', spans: [{ text: 'active', tone: 'success', icon: 'dot' }] });
+  });
+
+  it('every look writes two rules that survive cleaning, positives quoted safely; none without positives', () => {
+    for (const { value } of DESK_TWO_VALUE_LOOKS) {
+      const rules = twoValueRules(value, ['Yes', 'say "hi"']);
+      expect(rules, value).toHaveLength(2);
+      const layout = cleanLayout({ id: 'x', name: 'X', kind: 'menu', columns: [{ id: 'state', header: 'S', lines: [[{ field: 'state', rules }]] }] }, flags);
+      expect(layout.columns[0]!.lines[0]![0], value).toMatchObject({ rules: rules.map((rule) => expect.objectContaining({ when: rule.when })) });
+    }
+    expect(twoValueRules('ticks', ['say "hi"'])[0]!.when).toBe('this in ("say \\"hi\\"")');
+    expect(twoValueRules('ticks', [])).toEqual([]);
+  });
+});
+
+describe('row spacing', () => {
+  it('a layout keeps comfortable or roomy, drops anything else; Default ships it and a copy keeps it', () => {
+    const base = { id: 'x', name: 'X', kind: 'menu' as const, columns: [{ id: 'name', header: 'N', lines: [['name']] }] };
+    expect(cleanLayout({ ...base, spacing: 'roomy' }, accounts).spacing).toBe('roomy');
+    expect(cleanLayout({ ...base, spacing: 'huge' as never }, accounts).spacing).toBeUndefined();
+    const shipped = shippedLayout(columns, accounts, { spacing: 'comfortable' });
+    expect(shipped.spacing).toBe('comfortable');
+    expect(cloneLayout(shipped).spacing).toBe('comfortable');
+    expect(shippedLayout(columns, accounts).spacing).toBeUndefined();
   });
 });
