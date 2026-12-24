@@ -2,7 +2,7 @@
   <details class="desk-grid-studio-section" :open="rules.length > 0">
     <summary>Row rules<span class="hint"> · {{ rules.length }}/{{ DESK_ROW_RULES_MAX }}</span></summary>
     <div class="desk-grid-studio-section-body">
-      <p class="hint">The first matching rule tints the whole row. Checked as data, never run as code.</p>
+      <p class="hint">The first matching rule tints the whole row. Dates count in days: <code>dueDate &lt; today</code>, <code>today - billDate &gt; 45</code>. Checked as data, never run as code.</p>
       <div v-for="(rule, index) in rules" :key="index" class="desk-grid-designer-rule">
         <label class="desk-designer-style">
           <span>When</span>
@@ -64,7 +64,10 @@ const TINT_CHOICES: { value: '' | 'custom' | DeskRowTint; label: string }[] = [
 const DEFAULT_CUSTOM = '#eef2ff';
 
 const allowed = computed(() => ruleFieldKeys(props.catalog));
-const fieldChoices = computed(() => allowed.value.map((key) => ({ value: key, label: catalogField(props.catalog, key)?.label ?? key })));
+const fieldChoices = computed(() => [
+  { value: 'today', label: 'Today (days)' },
+  ...allowed.value.map((key) => ({ value: key, label: catalogField(props.catalog, key)?.label ?? key })),
+]);
 
 function colourChoice(rule: DeskRowRule): string {
   if (rule.tint) return rule.tint;

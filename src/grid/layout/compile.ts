@@ -1,5 +1,5 @@
 import type { DeskCellBlock, DeskCellSpan, DeskColumn, DeskEditorKind, DeskGridRow } from '../types';
-import { evalRule, expressionKey, parseRule, type RuleAst, type RuleScalar } from './ruleExpr';
+import { evalRule, expressionKey, parseRule, ruleDayNumber, type RuleAst, type RuleScalar } from './ruleExpr';
 import { cleanRowRules } from './rowRules';
 import { avatarHue, avatarInitials } from './avatar';
 import { formatDeskDate } from '../../date/deskDate';
@@ -271,7 +271,10 @@ export function fieldScalar(
   formatters: DeskFieldFormatters = {},
 ): RuleScalar {
   const raw = readPath(row, key);
-  return { num: numeric(raw), text: formatFieldValue(catalogField(catalog, key), raw, row, formatters) };
+  const field = catalogField(catalog, key);
+  // A date reads as days, so a rule can compare it with `today` or subtract it.
+  const num = field?.type === 'date' ? (ruleDayNumber(raw) ?? Number.NaN) : numeric(raw);
+  return { num, text: formatFieldValue(field, raw, row, formatters) };
 }
 
 function termValue(

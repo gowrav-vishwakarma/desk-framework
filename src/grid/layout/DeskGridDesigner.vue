@@ -643,6 +643,7 @@ const filterChoices = computed(() => [
 
 const insertFieldChoices = computed(() => [
   { value: 'this', label: 'This field' },
+  { value: 'today', label: 'Today (days)' },
   ...ruleFieldKeys(props.catalog).map((key) => ({ value: key, label: fieldOf(key)?.label ?? key })),
 ]);
 
