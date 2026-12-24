@@ -10,7 +10,9 @@ import type { DeskSpotlightEntry, DeskSpotlightHit, DeskSpotlightRanker } from '
  * results, entries missing one of several words follow, lower.
  *
  * An entry's short codes (SI, PO) lead once the code is a finished word: a space after it, or other words beside it
- * ("si ", "new si", "si new"). Before that "po" may still become "pos", so it ranks as any other word.
+ * ("si ", "new si", "si new"). Before that "po" may still become "pos", so it ranks as any other word. A finished code of
+ * the host's (`codes`) that no entry carries (a voucher this user's menu does not have) matches only as a whole word:
+ * a near miss there would open another voucher.
  */
 
 export interface DeskSpotlightFuzzyOptions {
@@ -23,6 +25,8 @@ export interface DeskSpotlightFuzzyOptions {
   quietKinds?: readonly DeskSpotlightEntry['kind'][];
   /** Words that name a kind; typed beside other words, that kind leads ("warehouse setting"). Default: setting(s). */
   kindWords?: Partial<Record<DeskSpotlightEntry['kind'], readonly string[]>>;
+  /** Every short code the host uses, also those whose page this user does not have. */
+  codes?: readonly string[];
   /** Extra score for an entry by id (starred, opened lately). */
   boost?: (id: string) => number;
 }
@@ -149,7 +153,10 @@ export function createFuzzySpotlightRanker(options: DeskSpotlightFuzzyOptions = 
   const quiet = new Set(options.quietKinds ?? ['setting']);
   const kindOf = new Map<string, DeskSpotlightEntry['kind']>();
   for (const [kind, words] of Object.entries(options.kindWords ?? DEFAULT_KIND_WORDS)) for (const word of words ?? []) kindOf.set(word.toLowerCase(), kind as DeskSpotlightEntry['kind']);
+  const hostCodes = new Set((options.codes ?? []).map((code) => code.toLowerCase()));
   let prepared: Prepared[] = [];
+  /** The host's codes no entry carries now. */
+  let absent = new Set<string>();
 
   function prepare(entries: readonly DeskSpotlightEntry[]): void {
     prepared = entries.map((entry) => {
@@ -171,6 +178,8 @@ export function createFuzzySpotlightRanker(options: DeskSpotlightFuzzyOptions = 
         ],
       };
     });
+    const present = new Set(prepared.flatMap((item) => [...item.codes]));
+    absent = new Set([...hostCodes].filter((code) => !present.has(code)));
   }
 
   /** The best match of one typed word (or a synonym, a little lower) in an entry, and where it is in the label. */
@@ -213,10 +222,12 @@ export function createFuzzySpotlightRanker(options: DeskSpotlightFuzzyOptions = 
     const exact = exactKey(tokens);
     // One word still being typed is not a code yet ("po" on its way to "pos"); a space or another word finishes it.
     const finished = typed.length > 1 || /[^\p{L}\p{N}]$/u.test(query);
+    const gone = finished ? tokens.filter((token) => absent.has(token)) : [];
     let coded = false;
     const full: DeskSpotlightHit[] = [];
     const partial: DeskSpotlightHit[] = [];
     for (const item of prepared) {
+      if (gone.some((code) => !item.fields.some((field) => field.words.some((word) => word.text === code)))) continue;
       let score = 0;
       let missing = 0;
       let allInLabel = true;
@@ -242,8 +253,8 @@ export function createFuzzySpotlightRanker(options: DeskSpotlightFuzzyOptions = 
     }
     const byScore = (a: DeskSpotlightHit, b: DeskSpotlightHit): number => b.score - a.score;
     full.sort(byScore);
-    // A code says exactly what is wanted: no near misses beside it.
-    if (!coded && full.length < ENOUGH) full.push(...partial.sort(byScore).slice(0, ENOUGH - full.length));
+    // A code says exactly what is wanted: no near misses beside it, nor in place of a page the user does not have.
+    if (!coded && gone.length === 0 && full.length < ENOUGH) full.push(...partial.sort(byScore).slice(0, ENOUGH - full.length));
     return full.slice(0, limit);
   }
 

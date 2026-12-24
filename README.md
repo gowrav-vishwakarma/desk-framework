@@ -294,7 +294,7 @@ A host that wants each menu pick in its own window renders `DeskWindowHost` wher
 
 ## Spotlight (Ctrl+Space)
 
-`<DeskSpotlight :sources :synonyms />` (in the shell's `overlay` slot): one search box over everything a user can go to,
+`<DeskSpotlight :sources :synonyms :codes />` (in the shell's `overlay` slot): one search box over everything a user can go to,
 in the lookup's look (the suggest table, theme tokens). `openDeskSpotlight()` opens it from a button; the key is
 `desk-spotlight` (Ctrl+Space; macOS and some Linux input methods take Ctrl+Space first: the user rebinds it).
 
@@ -314,7 +314,8 @@ in the lookup's look (the suggest table, theme tokens). `openDeskSpotlight()` op
   match unless one's name is exactly what was typed or a kind word is typed ("warehouse setting" puts settings first);
   an entry's **code** leads everything once it is a finished word, with a space after it or other words beside it, in
   either order ("si ", "new si", "si new"), if the other words match too; until then "po" may still become "pos" and
-  ranks as any word;
+  ranks as any word. `codes` (the host's whole list) names codes whose page this user may not have: such a finished code
+  matches only as a whole word, so "Nothing matches" shows instead of another voucher;
   with few results, entries missing one of several words follow. An embeddings ranker can replace or wrap it later:
   same interface, loaded only when on.
 - **Lists** (`deskSpotlightGroups`): nothing typed, the starred entries then the recent ones (`deskPrefs`, per user);
