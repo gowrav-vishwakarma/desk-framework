@@ -704,7 +704,17 @@ function strip(field: string): string {
 }
 
 /** The developer's visible columns as an editable layout. */
-export function layoutFromColumns(columns: readonly DeskColumn[], catalog: DeskFieldCatalog, name: string): DeskGridLayout {
+export function layoutFromColumns(
+  columns: readonly DeskColumn[],
+  catalog: DeskFieldCatalog,
+  name: string,
+  rules: readonly DeskStyleRule[] = [],
+): DeskGridLayout {
+  // Every field part carries the rules as written, so a copy keeps them and the designer shows them.
+  const ruled = (part: DeskFieldPart): DeskCellPart => {
+    if (!rules.length) return part.style ? part : part.field;
+    return { ...part, rules: [...(part.rules ?? []), ...rules].slice(0, 5) };
+  };
   const out: DeskLayoutColumn[] = [];
   for (const column of columns) {
     if (column.visible && !column.visible()) continue;
@@ -713,10 +723,10 @@ export function layoutFromColumns(columns: readonly DeskColumn[], catalog: DeskF
     let keys = info.uses.map((use) => use.key).filter((key) => catalogField(catalog, key) && !manyRelationOf(catalog, key));
     if (keys.length === 0 && catalogField(catalog, column.id)?.virtual) keys = [column.id];
     if (keys.length === 0) continue;
-    const parts: DeskCellPart[] = keys;
+    const parts: DeskCellPart[] = keys.map((key) => ruled({ field: key }));
     const lines: DeskCellPart[][] = [parts];
     if (column.captionField && catalogField(catalog, column.captionField)) {
-      lines.push([{ field: column.captionField, style: { tone: 'muted', size: 'small' } }]);
+      lines.push([ruled({ field: column.captionField, style: { tone: 'muted', size: 'small' } })]);
     }
     const layoutColumn: DeskLayoutColumn = {
       id: column.id,
@@ -735,9 +745,9 @@ export function layoutFromColumns(columns: readonly DeskColumn[], catalog: DeskF
   return { id: newLayoutId(), name, kind: 'menu', columns: out };
 }
 
-/** The list's built-in layout. Pages ship this; a saved copy with the same id is the user's edit. */
-export function shippedLayout(columns: readonly DeskColumn[], catalog: DeskFieldCatalog): DeskGridLayout {
-  return { ...layoutFromColumns(columns, catalog, 'Default'), id: DESK_DEFAULT_LAYOUT_ID };
+/** The list's built-in layout. `rules` go on every field it shows (a page's row look, such as system rows muted). */
+export function shippedLayout(columns: readonly DeskColumn[], catalog: DeskFieldCatalog, rules: readonly DeskStyleRule[] = []): DeskGridLayout {
+  return { ...layoutFromColumns(columns, catalog, 'Default', rules), id: DESK_DEFAULT_LAYOUT_ID };
 }
 
 function newLayoutId(): string {

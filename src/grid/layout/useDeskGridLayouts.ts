@@ -22,6 +22,7 @@ import {
   type DeskGridLayoutView,
   type DeskGridQueryFilter,
   type DeskGridQueryState,
+  type DeskStyleRule,
 } from './types';
 
 interface SavedLayouts {
@@ -43,6 +44,11 @@ export interface DeskGridLayoutsOptions {
   /** The developer's columns. They are the shipped Default layout. */
   columns: MaybeRefOrGetter<DeskColumn[]>;
   formatters?: MaybeRefOrGetter<DeskFieldFormatters>;
+  /**
+   * Rules the shipped Default puts on every field it shows, such as system rows muted. They are
+   * ordinary layout rules: a copy of Default keeps them and the designer shows how they work.
+   */
+  shippedRules?: MaybeRefOrGetter<readonly DeskStyleRule[]>;
   /**
    * For a page that saves its own filters (a filter panel, toggles) into layouts. Return whether
    * what the page shows differs from the active layout's saved view. Turns on the menu's
@@ -114,6 +120,7 @@ export function useDeskGridLayouts(options: DeskGridLayoutsOptions) {
   const catalog = computed(() => toValue(options.catalog));
   const defaultColumns = computed(() => toValue(options.columns));
   const formatters = computed(() => toValue(options.formatters) ?? {});
+  const shippedRules = computed(() => toValue(options.shippedRules) ?? []);
 
   const defaultOverridden = computed(() => saved.value.layouts.some((layout) => layout.id === DESK_DEFAULT_LAYOUT_ID));
 
@@ -122,7 +129,7 @@ export function useDeskGridLayouts(options: DeskGridLayoutsOptions) {
       .filter((layout) => layout.id !== DESK_DEFAULT_LAYOUT_ID)
       .map((layout) => cleanLayout(layout, catalog.value));
     const savedDefault = saved.value.layouts.find((layout) => layout.id === DESK_DEFAULT_LAYOUT_ID);
-    const builtin = savedDefault ? cleanLayout(savedDefault, catalog.value) : shippedLayout(defaultColumns.value, catalog.value);
+    const builtin = savedDefault ? cleanLayout(savedDefault, catalog.value) : shippedLayout(defaultColumns.value, catalog.value, shippedRules.value);
     return [{ ...builtin, id: DESK_DEFAULT_LAYOUT_ID }, ...rest];
   });
   const activeLayout = computed(() => layouts.value.find((layout) => layout.id === saved.value.active) ?? layouts.value[0] ?? null);
@@ -351,7 +358,7 @@ export function useDeskGridLayouts(options: DeskGridLayoutsOptions) {
 
   /** A copy of the active layout under a new id, not saved yet. */
   function duplicate(): DeskGridLayout {
-    const layout = activeLayout.value ?? shippedLayout(defaultColumns.value, catalog.value);
+    const layout = activeLayout.value ?? shippedLayout(defaultColumns.value, catalog.value, shippedRules.value);
     return { ...cloneLayout(layout), id: newLayoutId(), name: `Copy of ${layout.name}` };
   }
 
