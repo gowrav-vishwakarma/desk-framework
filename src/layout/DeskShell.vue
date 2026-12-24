@@ -50,9 +50,18 @@ useDeskShellLayer();
   background: var(--desk-chrome-bg, var(--desk-header-bg, #e9ecef));
   color: var(--desk-chrome-text, var(--desk-text, #212529));
   overflow: visible;
-  backdrop-filter: blur(var(--desk-chrome-blur, 0px));
   border-bottom: var(--desk-chrome-border, 0);
   box-shadow: var(--desk-chrome-shadow, none);
+}
+/* The bar's blur is a layer behind its content, never the bar itself: an element with a backdrop
+   filter is a backdrop root, and the menus that open inside the bar could then blur only the bar. */
+.desk-top::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  backdrop-filter: blur(var(--desk-chrome-blur, 0px));
 }
 .desk-shell :deep(.q-page-container) {
   height: 100%;

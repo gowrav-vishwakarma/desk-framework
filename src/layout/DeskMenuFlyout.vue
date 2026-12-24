@@ -103,8 +103,18 @@ function choose(item: DeskMenuNode, index: number): void {
   background: var(--desk-popup-bg, var(--desk-menu-on-bg, #fff));
   border: 1px solid var(--desk-popup-line, var(--desk-grid-line, lightgray));
   box-shadow: var(--desk-popup-shadow, 0 2px 8px rgba(0, 0, 0, 0.08));
-  backdrop-filter: blur(var(--desk-popup-blur, var(--desk-chrome-blur, 0px)));
   border-radius: var(--desk-popup-radius, 0);
+}
+/* Blur on a layer behind the list, as the top bar's: a submenu opens inside its parent's list, and
+   a backdrop filter on the list itself would let that submenu blur only the parent. */
+.desk-flyout::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  border-radius: inherit;
+  backdrop-filter: blur(var(--desk-popup-blur, var(--desk-chrome-blur, 0px)));
 }
 .desk-flyout-row {
   position: relative;

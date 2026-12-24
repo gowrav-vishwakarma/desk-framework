@@ -36,3 +36,24 @@ describe('theme shape tokens', () => {
     for (const token of documented) expect(read.has(token), token).toBe(true);
   });
 });
+
+describe('chrome blur', () => {
+  // A backdrop filter on the bar makes it a backdrop root: menus opened inside it could blur only the bar.
+  const shell = readFileSync(join(SRC, 'layout', 'DeskShell.vue'), 'utf8');
+  const rule = (selector: string): string => new RegExp(`^${selector.replace(/[.:]/g, '\\$&')} \\{([^}]*)\\}`, 'm').exec(shell)?.[1] ?? '';
+
+  it('sits on a layer behind the top bar, never on the bar itself', () => {
+    expect(rule('.desk-top')).not.toBe('');
+    expect(rule('.desk-top')).not.toMatch(/backdrop-filter/);
+    expect(rule('.desk-top::before')).toMatch(/backdrop-filter: blur\(var\(--desk-chrome-blur, 0px\)\)/);
+    expect(rule('.desk-top::before')).toMatch(/z-index: -1/);
+  });
+
+  it('sits on a layer behind a menu list, so its submenus blur the page too', () => {
+    const flyout = readFileSync(join(SRC, 'layout', 'DeskMenuFlyout.vue'), 'utf8');
+    const own = (selector: string): string => new RegExp(`^${selector.replace(/[.:]/g, '\\$&')} \\{([^}]*)\\}`, 'm').exec(flyout)?.[1] ?? '';
+    expect(own('.desk-flyout')).toMatch(/z-index: 40/);
+    expect(own('.desk-flyout')).not.toMatch(/backdrop-filter/);
+    expect(own('.desk-flyout::before')).toMatch(/backdrop-filter: blur\(var\(--desk-popup-blur, var\(--desk-chrome-blur, 0px\)\)\)/);
+  });
+});
