@@ -44,6 +44,7 @@ import { claimDeskKey, isDeskNavKey } from '../focus/useDeskFocus';
 import DeskContextMenu from '../menu/DeskContextMenu.vue';
 import { placePopup } from '../menu/placePopup';
 import DeskMark from '../form/DeskMark.vue';
+import { useOpenEditor } from '../form/openEditors';
 import { mergeDeskMenus, useDeskContextMenu, type DeskFieldMenu } from '../menu/fieldMenu';
 import DeskCalendar from './DeskCalendar.vue';
 import { dateFieldMenu } from './dateMenu';
@@ -220,6 +221,9 @@ function finish(): boolean {
   return true;
 }
 
+// The text is this box's own until Enter or a blur: Ctrl+S or a dialog's OK, pressed while typing, writes it first.
+useOpenEditor(() => focused.value && !props.readonly, () => void finish());
+
 function onFocus(): void {
   focused.value = true;
   invalid.value = false;
@@ -253,15 +257,22 @@ function onBlur(): void {
   }
 }
 
+/** A box in a cell keeps the cell's text up to date, so the cell judges what was typed, never just its first key. */
+function tellCell(): void {
+  if (props.variant === 'grid') model.value = draft.value;
+}
+
 function onInput(event: Event): void {
   typed.value = true;
   invalid.value = false;
   const raw = (event.target as HTMLInputElement).value;
   if (prefs.value.typing !== 'mask') {
     draft.value = raw;
+    tellCell();
     return;
   }
   draft.value = maskDateDigits(raw.replace(/\D/g, '').slice(0, 8), prefs.value.show);
+  tellCell();
   void nextTick(() => {
     const input = box.value;
     if (!input) return;

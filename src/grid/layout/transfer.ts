@@ -30,19 +30,6 @@ export type DeskLayoutImportMode = 'overwrite' | 'add';
 /** At most this many layouts in one file. */
 const MAX_LAYOUTS = 50;
 
-function fileLayout(layout: DeskGridLayout, catalog: DeskFieldCatalog): DeskGridLayout {
-  const clean = cleanLayout(layout, catalog);
-  return {
-    id: clean.id,
-    name: clean.name,
-    kind: clean.kind,
-    columns: clean.columns,
-    ...(clean.view ? { view: clean.view } : {}),
-    ...(clean.hideActions ? { hideActions: true } : {}),
-    ...(clean.note ? { note: clean.note } : {}),
-  };
-}
-
 function fileText(body: Pick<DeskLayoutFile, 'layout' | 'layouts'>, list: string, page?: string): string {
   const file: DeskLayoutFile = {
     format: DESK_LAYOUT_FILE_FORMAT,
@@ -57,12 +44,12 @@ function fileText(body: Pick<DeskLayoutFile, 'layout' | 'layouts'>, list: string
 
 /** The file text for one layout of one list. */
 export function exportLayoutFile(layout: DeskGridLayout, list: string, catalog: DeskFieldCatalog, page?: string): string {
-  return fileText({ layout: fileLayout(layout, catalog) }, list, page);
+  return fileText({ layout: cleanLayout(layout, catalog) }, list, page);
 }
 
 /** The file text for every layout of one list. Default keeps the id `default`. */
 export function exportLayoutsFile(layouts: readonly DeskGridLayout[], list: string, catalog: DeskFieldCatalog, page?: string): string {
-  return fileText({ layouts: layouts.map((layout) => fileLayout(layout, catalog)) }, list, page);
+  return fileText({ layouts: layouts.map((layout) => cleanLayout(layout, catalog)) }, list, page);
 }
 
 function slug(text: string): string {

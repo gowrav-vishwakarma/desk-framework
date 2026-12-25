@@ -1,5 +1,7 @@
+import { onScopeDispose, watch, type WatchSource } from 'vue';
+
 /**
- * Cell editors that are open right now (a grid or settings cell being typed in). A shortcut such
+ * Editors that are open right now (a grid or settings cell being typed in, a date box with its own text). A shortcut such
  * as Ctrl+S or a dialog's OK runs while focus is still in the editor, so nothing has written the
  * typed value yet. The key dispatcher calls `commitOpenEditors` before it runs a shortcut, which
  * writes every open editor in place, the same as Enter would, without moving the cursor.
@@ -14,9 +16,31 @@ export function registerOpenEditor(commit: () => void): () => void {
   };
 }
 
-/** Writes every open editor. Safe to call when none is open. */
+/** Registered while `isOpen` holds, and released with the component. */
+export function useOpenEditor(isOpen: WatchSource<unknown>, commit: () => void): void {
+  let release: (() => void) | null = null;
+  const close = (): void => {
+    release?.();
+    release = null;
+  };
+  // Sync: a cell is registered before the box inside it, whatever opens them.
+  watch(
+    isOpen,
+    (now) => {
+      close();
+      if (now) release = registerOpenEditor(commit);
+    },
+    { immediate: true, flush: 'sync' },
+  );
+  onScopeDispose(close);
+}
+
+/**
+ * Writes every open editor, the newest first: a box inside a cell (a date being typed) hands its text to the cell
+ * before the cell writes the row. Safe to call when none is open.
+ */
 export function commitOpenEditors(): void {
-  for (const commit of [...open]) {
+  for (const commit of [...open].reverse()) {
     try {
       commit();
     } catch (error) {

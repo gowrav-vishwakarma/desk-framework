@@ -1038,6 +1038,7 @@ A layout can save one sort and several column filters in `view`, plus `hideActio
 Pass `:list-key="layouts.storageKey"`, `:all-layouts="layouts.layouts.value"`, and `@import-all="designer.onImportAll"` to `DeskGridDesigner` to show Export and Import (`grid/layout/transfer.ts`).
 
 - Export ▾ → **This layout** saves the layout on screen, unsaved edits included. **All layouts** saves every saved layout, Default included under the id `default`.
+- The file carries everything a layout holds: columns, looks, starting sort and filters, row rules, spacing, note, hidden actions.
 - The file is JSON: `{ format: 'desk-grid-layout', version: 1, list, page, exportedAt, layout | layouts }`. `list` is the storage key. Import refuses a file from another list, a different format or version, damaged JSON, or a file over 256 KB. Fields this list does not have are dropped, and a layout with nothing left is refused.
 - A file with one layout loads into the designer in place of the layout being edited. Nothing is saved until Save.
 - A file with all layouts asks first. **Overwrite** replaces Default and layouts with the same name (case ignored), keeps their ids, and adds the rest. **Add** keeps everything and adds the file's layouts under new ids; Default comes in as "Default (imported)" and a taken name gets a number. Both save at once through `layouts.replaceAll`.

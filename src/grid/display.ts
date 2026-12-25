@@ -1,6 +1,6 @@
 import type { DeskColumn, DeskGridRow, DeskLookupConfig, DeskSelectOption, DeskSummary } from './types';
 import { currencyLines, formatDeskNumber, placesFor, roundDeskDecimal } from '../currency/money';
-import { formatDeskDate, formatDeskMonth, parseDeskDate, parseDeskMonth } from '../date/deskDate';
+import { formatDeskDate, formatDeskMonth, parseDeskDate, parseDeskMonth, splitIso } from '../date/deskDate';
 import { dateParseOptions, datePrefs, ensureDatePrefs } from '../date/datePrefs';
 import { blocksText } from './layout/compile';
 
@@ -156,6 +156,13 @@ export function parseEditorValue(kind: string | undefined, text: string): unknow
     return parseDeskDate(trimmed, dateParseOptions()) ?? trimmed;
   }
   return text;
+}
+
+/** Text left in a date or month cell that is no date: the cell keeps what it had. */
+export function isUnreadDate(kind: string | undefined, value: unknown): boolean {
+  if (value === null) return false;
+  if (kind === 'date') return splitIso(String(value)) === null;
+  return kind === 'month' && parseDeskMonth(String(value)) === null;
 }
 
 export { currencyCaption } from '../currency/money';

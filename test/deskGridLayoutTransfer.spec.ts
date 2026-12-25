@@ -45,6 +45,30 @@ describe('grid layout files', () => {
     expect(result.dropped).toBe(0);
   });
 
+  it('carries everything a layout holds, alone and with all layouts', () => {
+    // `Required`: a new part of a layout does not type-check here until this file shows it travels.
+    const full: Required<DeskGridLayout> = {
+      ...layout,
+      view: { sort: { column: 'name', direction: 'asc' }, filters: { mrp: '100..200' } },
+      hideActions: true,
+      note: 'Red: costly.',
+      spacing: 'roomy',
+      rowRules: [
+        { when: 'mrp > 500', tint: 'red', bold: true },
+        { when: 'mrp > 100', color: '#ffeecc', muted: true, strike: true },
+      ],
+    };
+    const one = readLayoutFile(exportLayoutFile(full, 'products', catalog), 'products', catalog);
+    expect(one.ok && one.kind === 'one' && one.layout).toEqual({ ...full, id: 'import' });
+    const all = readLayoutFile(exportLayoutsFile([{ ...full, id: 'default', name: 'Default' }, full], 'products', catalog), 'products', catalog);
+    const { hideActions, ...onDefault } = full;
+    expect(hideActions).toBe(true);
+    expect(all.ok && all.kind === 'all' && all.layouts).toEqual([
+      { ...onDefault, id: 'default', name: 'Default' },
+      { ...full, id: 'import-1' },
+    ]);
+  });
+
   it('refuses a layout from another list and names where it came from', () => {
     const text = exportLayoutFile(layout, 'products', catalog, 'Products');
     const result = readLayoutFile(text, 'customers', catalog);
