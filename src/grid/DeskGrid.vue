@@ -44,6 +44,7 @@
                 },
               ]"
               :style="colStyle(header.column.id)"
+              :title="headerTitle(header)"
               @click="onHeaderClick(header)"
               @contextmenu="onHeaderMenu(header, $event)"
             >
@@ -83,11 +84,17 @@
               :key="column.id"
               class="column-filter"
               :data-filter="column.id"
-              :class="{ 'desk-filter-pending': filterDraft?.id === column.id }"
+              :class="{
+                'desk-filter-pending': filterDraft?.id === column.id,
+                'desk-filter-invalid': filterDraft?.id === column.id && filterDraft.problem !== undefined,
+                'desk-filter-none': !columnFilterEnabled(column),
+              }"
+              :title="columnFilterEnabled(column) ? undefined : filterRefusalText(column)"
               @contextmenu="openHeaderFilter(column.id, $event)"
             >
+              <template v-if="!columnFilterEnabled(column)" />
               <select
-                v-if="column.filterChoices"
+                v-else-if="column.filterChoices"
                 :value="filters[column.id] ?? ''"
                 style="width: 100%; border: 0; background: transparent; font-size: 0.88rem"
                 @change="onFilterSelect(column, $event)"
@@ -100,7 +107,8 @@
               <input
                 v-else
                 :value="shownFilter(column.id)"
-                :title="filterDraft?.id === column.id ? 'Enter to filter · Esc to cancel' : ''"
+                :title="filterBoxTitle(column)"
+                :aria-invalid="filterDraft?.id === column.id && filterDraft.problem !== undefined"
                 style="width: 100%; border: 0; background: transparent; font-size: 0.88rem"
                 @input="onFilterInput(column.id, $event)"
                 @keydown="onFilterInputKey"
@@ -298,6 +306,7 @@
       :x="headerMenu.x"
       :y="headerMenu.y"
       :show-filter="showFilter === true"
+      :can-filter="columnFilterEnabled(headerMenuColumn)"
       :show-sort="headerMenuSortEnabled"
       :show-text-layout="headerMenuTextLayoutEnabled"
       :sort-active="mode === 'list' && sortColumn === headerMenu.id"
@@ -310,7 +319,8 @@
     <DeskHeaderFilter
       v-if="headerFilter && headerFilterColumn"
       :header="headerFilterColumn.header"
-      :kind="headerFilterKind(headerFilterColumn.type)"
+      :kind="columnFilterKind(headerFilterColumn)"
+      :check="checkHeaderFilter"
       :choices="headerFilterColumn.filterChoices"
       :value="filters[headerFilterColumn.id] ?? ''"
       :x="headerFilter.x"
@@ -335,10 +345,12 @@
         <a :class="{ disabled: (page ?? 1) >= (pageCount ?? 1) }" @click="emit('page', (page ?? 1) + 1)">Next</a>
       </template>
       <span v-if="filterDraft" class="desk-filter-draft" role="status">
-        Filter <strong>{{ filterDraftHeader }}</strong>: “{{ filterDraft.text }}” · <kbd>Enter</kbd> to filter · <kbd>Esc</kbd> to cancel
+        Filter <strong>{{ filterDraftHeader }}</strong>: “{{ filterDraft.text }}” ·
+        <template v-if="filterDraft.problem">{{ filterDraft.problem }}</template>
+        <template v-else><kbd>Enter</kbd> to filter</template> · <kbd>Esc</kbd> to cancel
       </span>
       <span class="footer-end">
-        <span v-if="refusal" class="desk-grid-refusal" role="status" data-desk-grid-refusal>{{ refusal }}</span>
+        <span v-if="refusal || filterRefusal" class="desk-grid-refusal" role="status" data-desk-grid-refusal>{{ refusal || filterRefusal }}</span>
         <slot v-else name="status">{{ loading ? 'Loading…' : hint }}</slot>
         <DeskGridLayoutMenu v-if="layoutDesigner" :state="layoutDesigner" @command="emit('layout', $event)" />
       </span>
@@ -392,7 +404,7 @@ import DeskHeaderFilter from './DeskHeaderFilter.vue';
 import { DeskHelpTip, isQuestionKey } from '../focus/questionKeys';
 import { formatCellTextForLayout, textLayoutClass } from './cellTextLayout';
 import { columnSortMenuEnabled } from './listSort';
-import { headerFilterKind } from './headerFilter';
+import { columnFilterEnabled, columnFilterKind, columnFilterProblem, nearestFilterColumn } from './listFilter';
 import DeskPageSizeSelect from './DeskPageSizeSelect.vue';
 import { pageSizeLabel, type DeskPageSize } from './pageSize';
 import DeskMark from '../form/DeskMark.vue';
@@ -1333,6 +1345,13 @@ function onHeaderClick(
   }
 }
 
+/** A list header that does not sort says so; its click does nothing. */
+function headerTitle(header: { isPlaceholder: boolean; column: { id: string } }): string | undefined {
+  if (displayOnly.value || header.isPlaceholder || props.mode !== 'list') return undefined;
+  const column = columnDef(header.column.id);
+  return !column || column.pick || columnSortMenuEnabled(props.mode, column) ? undefined : `${column.header} can't be sorted`;
+}
+
 function onHeaderMenu(header: { isPlaceholder: boolean; column: { id: string } }, event: MouseEvent): void {
   if (displayOnly.value || header.isPlaceholder || !headerContextMenuEnabled(header.column.id)) return;
   event.preventDefault();
@@ -1342,7 +1361,7 @@ function onHeaderMenu(header: { isPlaceholder: boolean; column: { id: string } }
 }
 
 function openHeaderFilter(id: string, event: MouseEvent): void {
-  if (!props.showFilter) return;
+  if (!props.showFilter || !columnFilterEnabled(columnDef(id))) return;
   event.preventDefault();
   settingsOpen.value = false;
   headerMenu.value = null;
@@ -1432,6 +1451,10 @@ watch(
     Object.assign(filters, next ?? {});
   },
 );
+
+function checkHeaderFilter(text: string): string | null {
+  return headerFilterColumn.value ? columnFilterProblem(headerFilterColumn.value, text) : null;
+}
 
 function applyHeaderFilter(text: string): void {
   const id = headerFilter.value?.id;
@@ -1779,7 +1802,7 @@ function onQuestionKey(event: KeyboardEvent): boolean {
   if (editing.value || !column || (filterDraft.value?.id === column.id && filterDraft.value.text !== '')) return false;
   const row = rowAt(cursor.value.row);
   const typedCell = props.mode === 'entry' && row !== undefined && !isReadonly(column, row);
-  if (!typedCell && props.showFilter === true && !column.pick && isQuestionKey(event, 'grid-filter-open')) {
+  if (!typedCell && props.showFilter === true && columnFilterEnabled(column) && isQuestionKey(event, 'grid-filter-open')) {
     const head = scroller.value?.querySelector<HTMLElement>(`th[data-desk-col-id="${CSS.escape(column.id)}"]`);
     const box = head?.getBoundingClientRect();
     claimDeskKey(event);
@@ -1857,10 +1880,21 @@ function applyFilterKey(action: { seed?: string; backspace?: boolean; clear?: bo
     emit('filter', { ...filters });
     return;
   }
+  if (!columnFilterEnabled(column)) {
+    if (action.seed) filterRefusal.value = filterRefusalText(column);
+    return;
+  }
   const draft = filterDraft.value?.id === column.id ? filterDraft.value : { id: column.id, text: filters[column.id] ?? '', from: 'cells' as const };
   if (action.backspace && !filterDraft.value && draft.text === '') return;
   const text = action.backspace ? draft.text.slice(0, -1) : draft.text + (action.seed ?? '');
-  filterDraft.value = { ...draft, text };
+  filterDraft.value = { id: draft.id, from: draft.from, text };
+}
+
+/** Why typing or the filter key did nothing on this column; cleared when the cursor moves. */
+const filterRefusal = ref('');
+
+function filterRefusalText(column: DeskColumn): string {
+  return `${column.header || 'This column'} can't be filtered`;
 }
 
 /** The filter text one pick-list choice stands for, as the header filter writes it. */
@@ -1910,17 +1944,31 @@ function onFilterSelect(column: DeskColumn, event: Event): void {
   emit('filter', { ...filters });
 }
 
-/** Filter text typed but not applied yet. `cells`: typed on the grid; `row`: in the filter row box. */
-const filterDraft = ref<{ id: string; text: string; from: 'cells' | 'row' } | null>(null);
+/**
+ * Filter text typed but not applied yet. `cells`: typed on the grid; `row`: in the filter row box. `problem`: Enter was
+ * pressed on text that cannot filter the column, so it was not applied.
+ */
+const filterDraft = ref<{ id: string; text: string; from: 'cells' | 'row'; problem?: string } | null>(null);
+
+function filterBoxTitle(column: DeskColumn): string {
+  if (filterDraft.value?.id === column.id) return filterDraft.value.problem ?? 'Enter to filter · Esc to cancel';
+  return column.filterOn ? `Filters on ${column.filterOn}` : '';
+}
 
 function shownFilter(id: string): string {
   return filterDraft.value?.id === id ? filterDraft.value.text : (filters[id] ?? '');
 }
 
-/** Enter: the draft becomes the column's filter, one `filter` emit, and only when it changed. */
+/** Enter: the draft becomes the column's filter, one `filter` emit, and only when it changed. Text that cannot filter stays a draft and says why. */
 function commitFilterDraft(): void {
   const draft = filterDraft.value;
   if (!draft) return;
+  const column = columnDef(draft.id);
+  const problem = column ? columnFilterProblem(column, draft.text) : null;
+  if (problem) {
+    filterDraft.value = { ...draft, problem };
+    return;
+  }
   filterDraft.value = null;
   if ((filters[draft.id] ?? '') === draft.text) return;
   filters[draft.id] = draft.text;
@@ -1985,6 +2033,7 @@ watch(
   () => [cursor.value.row, cursor.value.col, gridActive.value] as const,
   () => {
     if (filterDraft.value?.from === 'cells') cancelFilterDraft();
+    filterRefusal.value = '';
   },
 );
 
@@ -3063,10 +3112,14 @@ function onRowKey(event: KeyboardEvent): boolean {
   return false;
 }
 
-/** Ctrl+F: the filter row of the cursor column. */
-function focusFilterRow(): void {
-  const inputs = scroller.value?.querySelectorAll<HTMLInputElement>('td.column-filter input');
-  inputs?.[Math.min(cursor.value.col, inputs.length - 1)]?.focus();
+/** Ctrl+F: the cursor column's filter box, typed or a pick list; the nearest column's when this one takes no filter. */
+async function focusFilterRow(): Promise<void> {
+  const target = nearestFilterColumn(visibleColumns.value, cursor.value.col);
+  const box = target && scroller.value?.querySelector<HTMLElement>(`td.column-filter[data-filter="${CSS.escape(target.id)}"] :is(input, select)`);
+  box?.focus();
+  // Focus leaving the cells clears the last refusal: say this one after it.
+  await nextTick();
+  if (activeColumn.value && target?.id !== activeColumn.value.id) filterRefusal.value = filterRefusalText(activeColumn.value);
 }
 // Ctrl+F is the grid's while it shows its search row (`filterShortcut` false leaves it to the page); otherwise the key
 // goes on to the page's filter panel.

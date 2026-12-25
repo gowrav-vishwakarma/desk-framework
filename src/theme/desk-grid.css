@@ -1145,6 +1145,12 @@ body.desk-col-dragging {
   pointer-events: none;
 }
 
+/* A column that takes no filter: no box, a faint red ground. Text that cannot filter has the strong outline below. */
+.desk-grid .systable thead td.column-filter.desk-filter-none {
+  background: color-mix(in srgb, var(--desk-tone-danger) 9%, var(--desk-filter-bg));
+  cursor: not-allowed;
+}
+
 /* Filter text typed but not applied yet: Enter applies it, Esc drops it. */
 .desk-grid .systable thead td.column-filter.desk-filter-pending {
   outline: 1px dashed var(--desk-focus, #2a6df4);
@@ -1154,6 +1160,17 @@ body.desk-col-dragging {
 
 .desk-grid .systable thead td.column-filter.desk-filter-pending input {
   font-style: italic;
+}
+
+/* Text that cannot filter its column: not applied, the footer says why. */
+.desk-grid .systable thead td.column-filter.desk-filter-invalid {
+  outline: 2px solid var(--desk-tone-danger);
+  background: var(--desk-row-bg);
+}
+
+.desk-header-filter-problem {
+  margin: 6px 0 0;
+  color: var(--desk-tone-danger);
 }
 
 .desk-grid .footer .desk-filter-draft {
@@ -1763,8 +1780,13 @@ body.desk-col-dragging {
   cursor: pointer;
 }
 
-.desk-header-column-menu-item:hover {
+.desk-header-column-menu-item:hover:not(:disabled) {
   background: var(--desk-hover-bg, #e9ecef);
+}
+
+.desk-header-column-menu-item:disabled {
+  opacity: 0.5;
+  cursor: default;
 }
 
 .desk-header-column-menu-checkitem .desk-grid-menu-check {

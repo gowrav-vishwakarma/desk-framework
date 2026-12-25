@@ -1,4 +1,4 @@
-import { catalogRelation, cloneLayout, listMaxItems, manyRelationOf, withLockedColumns } from './compile';
+import { catalogRelation, cloneLayout, fieldFilterable, fieldSortable, listMaxItems, manyRelationOf, partKeys, withLockedColumns } from './compile';
 import { isFieldPart, isListPart, partFieldKey, type DeskCellPart, type DeskFieldCatalog, type DeskFieldPart, type DeskGridLayout, type DeskLayoutColumn, type DeskListPart } from './types';
 
 /** What a designer drag or click carries. */
@@ -63,10 +63,23 @@ export interface DeskDropResult {
   at: { column: string; line: number; index: number } | null;
 }
 
+/**
+ * The column's sort and filter once it shows a field that can: a new column works like the shipped ones. A choice already
+ * made stays, and so does None in a column that had a field to choose (`before`).
+ */
+function chooseSortAndFilter(column: DeskLayoutColumn, catalog: DeskFieldCatalog, before: readonly string[]): void {
+  const keys = column.lines.flat().flatMap((part) => partKeys(part, catalog));
+  const first = (can: (catalog: DeskFieldCatalog, key: string) => boolean): string | null =>
+    before.some((key) => can(catalog, key)) ? null : (keys.find((key) => can(catalog, key)) ?? null);
+  column.sortField ??= first(fieldSortable);
+  column.filterField ??= first(fieldFilterable);
+}
+
 export function dropPart(layout: DeskGridLayout, catalog: DeskFieldCatalog, payload: DeskDesignerPayload, spot: DeskDesignerSpot): DeskDropResult {
   const next = copy(layout);
   const target = columnOf(next, spot.column);
   if (!target) return { layout, at: null };
+  const before = target.lines.flat().flatMap((item) => partKeys(item, catalog));
   let part: DeskCellPart | null;
   let line = spot.line;
   if (payload.type === 'chip') {
@@ -85,6 +98,7 @@ export function dropPart(layout: DeskGridLayout, catalog: DeskFieldCatalog, payl
   }
   if (!part) return { layout, at: null };
   const placed = insert(target, line, part);
+  chooseSortAndFilter(target, catalog, before);
   return { layout: next, at: { column: target.id, ...placed } };
 }
 

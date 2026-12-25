@@ -305,8 +305,10 @@
                 :choices="REPEAT_CHOICES"
                 @change="setRepeats(current.id, $event)"
               />
-              <DesignerSelect label="Sort by" field-id="grid-layout-sort" :value="current.sortField ?? ''" :choices="sortChoices" @change="patch(current.id, { sortField: $event || null })" />
-              <DesignerSelect label="Filter on" field-id="grid-layout-filter" :value="current.filterField ?? ''" :choices="filterChoices" @change="patch(current.id, { filterField: $event || null })" />
+              <p v-if="sortChoices.length === 1" class="hint" data-desk-field="grid-layout-no-sort">Nothing in this column can be sorted on.</p>
+              <DesignerSelect v-else label="Sort by" field-id="grid-layout-sort" :value="current.sortField ?? ''" :choices="sortChoices" @change="patch(current.id, { sortField: $event || null })" />
+              <p v-if="filterChoices.length === 1" class="hint" data-desk-field="grid-layout-no-filter">Nothing in this column can be filtered on, so it shows no filter box.</p>
+              <DesignerSelect v-else label="Filter on" field-id="grid-layout-filter" :value="current.filterField ?? ''" :choices="filterChoices" @change="patch(current.id, { filterField: $event || null })" />
               <p v-if="current.filterField" class="hint">Filter type: {{ fieldOf(current.filterField)?.type ?? 'text' }}</p>
               <div v-if="hasCurrency(current)" class="desk-grid-studio-money">
                 <h5>Currency</h5>

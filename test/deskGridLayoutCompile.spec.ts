@@ -10,6 +10,8 @@ import {
   selectionOf,
   shippedLayout,
 } from '../src/grid/layout/compile';
+import { catalogFromColumns } from '../src/grid/layout/catalogFromColumns';
+import { addColumn, dropPart, updateColumn } from '../src/grid/layout/edit';
 import { parseRule } from '../src/grid/layout/ruleExpr';
 
 // Counts parses, to prove a rule is parsed once and not on every cell draw.
@@ -17,6 +19,7 @@ vi.mock('../src/grid/layout/ruleExpr', async (actual) => {
   const real = await actual<typeof import('../src/grid/layout/ruleExpr')>();
   return { ...real, parseRule: vi.fn(real.parseRule) };
 });
+import type { DeskColumn } from '../src/grid/types';
 import { DESK_FIELD_PAD, type DeskFieldCatalog, type DeskGridLayout } from '../src/grid/layout/types';
 
 const catalog: DeskFieldCatalog = {
@@ -209,6 +212,39 @@ describe('grid layout compiler', () => {
     expect(shipped.columns.map((column) => column.id)).toEqual(['scope', 'name']);
     expect(shipped.columns[0]?.sortField).toBeNull();
     expect(selectionOf([{ key: 'scope' }, { key: 'name' }], withScope).fields).toEqual(['id', 'name']);
+  });
+
+  it('a layout column says whether it filters, and on what when it shows several values', () => {
+    const columns: DeskColumn[] = [
+      { id: 'name', header: 'Name' },
+      { id: 'count', header: 'Items', type: 'number', fields: [], sortable: false },
+      { id: 'printed', header: 'Printed', type: 'number', fields: [], sortable: false, filterable: true },
+      { id: 'device', header: 'Device', filterable: false, sortable: false },
+      { id: 'balance', header: 'Balance', filterAs: 'number' },
+    ];
+    const own = catalogFromColumns(columns).catalog;
+    const drawn = layoutColumns(shippedLayout(columns, own), own);
+    expect(drawn.map((column) => [column.id, column.filterable, column.sortable, column.type])).toEqual([
+      ['name', true, true, undefined],
+      ['count', false, false, undefined],
+      ['printed', true, false, 'number'],
+      ['device', false, false, undefined],
+      ['balance', true, true, 'number'],
+    ]);
+    expect(layoutColumns(layout, catalog).map((column) => [column.filterable, column.filterOn])).toEqual([[true, 'Name'], [false, undefined], [false, undefined]]);
+  });
+
+  it('a new column filters and sorts on its first field that can; a choice, or None, stays', () => {
+    const fields: DeskFieldCatalog = { ...catalog, fields: [...catalog.fields, { key: 'items', label: 'Items', type: 'number', virtual: true, sortable: false, filterable: false }] };
+    const drop = (from: DeskGridLayout, key: string): DeskGridLayout => dropPart(from, fields, { type: 'field', key }, { column: 'new', line: null }).layout;
+    const facts = (from: DeskGridLayout) => from.columns.filter((column) => column.id === 'new').map((column) => [column.sortField, column.filterField])[0];
+    const empty = addColumn({ ...layout, columns: [] }, 'new');
+    const items = drop(empty, 'items');
+    expect(facts(items)).toEqual([null, null]);
+    const named = drop(items, 'name');
+    expect(facts(named)).toEqual(['name', 'name']);
+    expect(facts(drop(named, 'sku'))).toEqual(['name', 'name']);
+    expect(facts(drop(updateColumn(named, 'new', { filterField: null }), 'sku'))).toEqual(['name', null]);
   });
 
   it('compares other fields and still accepts a saved value rule', () => {

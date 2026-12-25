@@ -1,4 +1,5 @@
 import type { DeskCellBlock, DeskCellSpan, DeskColumn, DeskEditorKind, DeskGridRow } from '../types';
+import { columnFilterEnabled } from '../listFilter';
 import { evalRule, expressionKey, parseRule, ruleDayNumber, type RuleAst, type RuleScalar } from './ruleExpr';
 import { cleanRowRules } from './rowRules';
 import { avatarHue, avatarInitials } from './avatar';
@@ -752,6 +753,7 @@ export function layoutColumns(
       id: column.id,
       header: column.header,
       sortable: info.sortField !== null,
+      filterable: info.filterField !== null,
       blocks,
       lineCount: (row) => blockLineCount(blocks(row), deskCompact.value),
       fields: info.uses.map((use) => use.key),
@@ -760,6 +762,7 @@ export function layoutColumns(
     if (column.align) out.align = column.align;
     if (type) out.type = type;
     if (info.filterOptions) out.filterChoices = info.filterOptions;
+    if (info.filterField && column.lines.flat().length > 1) out.filterOn = catalogField(catalog, info.filterField)?.label ?? info.filterField;
     if (column.hidden && !lock) out.defaultHidden = true;
     if (column.spill) out.spill = true;
     if (column.repeats) out.repeats = column.repeats;
@@ -845,6 +848,7 @@ export function defaultColumnInfo(column: DeskColumn, catalog: DeskFieldCatalog)
   let filterField: string | null = relationKey ?? keys[0] ?? column.id;
   if (column.filter?.includeAs) filterField = `${column.filter.includeAs}.${column.filter.includeField ?? 'name'}`;
   else if (column.filter?.field) filterField = strip(column.filter.field);
+  if (!columnFilterEnabled(column)) filterField = null;
   const filterType: DeskFieldType =
     column.type === 'number' ? 'number' : column.type === 'currency' ? 'currency' : column.type === 'date' ? 'date' : 'text';
   return { uses: keys.map((key) => ({ key })), sortField, filterField, filterType };

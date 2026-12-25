@@ -3,6 +3,7 @@
     <div ref="root" class="desk-header-filter" role="dialog" :aria-label="`Filter ${header}`" :style="style" @mousedown.stop @keydown="onKey">
       <div class="desk-header-filter-title">{{ header }}</div>
       <DeskFilterEditor ref="editor" :kind="kind" :value="value" :choices="choices" @chip="emit('apply', $event)" />
+      <p v-if="problem" class="desk-header-filter-problem" role="alert">{{ problem }}</p>
       <div class="desk-header-filter-actions">
         <button type="button" data-desk-field="header-filter-clear" @click="emit('apply', '')">Clear</button>
         <button type="button" data-desk-field="header-filter-apply" @click="apply">Apply</button>
@@ -26,6 +27,8 @@ const props = defineProps<{
   y: number;
   /** A column with fixed values picks from them instead of typing. */
   choices?: readonly { value: string; label: string }[] | undefined;
+  /** Why the text cannot filter the column, or null. The box stays open and says it. */
+  check?: ((text: string) => string | null) | undefined;
 }>();
 const emit = defineEmits<{ apply: [text: string]; close: [] }>();
 
@@ -37,8 +40,12 @@ const editor = ref<{ compose: () => string } | null>(null);
 
 const style = computed(() => ({ top: `${panelTop.value}px`, left: `${panelLeft.value}px` }));
 
+const problem = ref('');
+
 function apply(): void {
-  emit('apply', editor.value?.compose() ?? props.value);
+  const text = editor.value?.compose() ?? props.value;
+  problem.value = props.check?.(text) ?? '';
+  if (!problem.value) emit('apply', text);
 }
 
 function onKey(event: KeyboardEvent): void {

@@ -502,7 +502,7 @@ A screen of named fields is a `DeskSettingsGrid` (`grid/DeskSettingsGrid.vue`, r
 - Closed, it shows one sentence from `phrases` (for example "Showing Sales of HO branch for this year till date"). A phrase rule is `{ id, when?, text }`. Rules run in order and every rule whose `when` passes adds its text, so a rule can depend on several fields. `deskListPhrase` and `deskPeriodPhrase` write the common pieces. The closed panel draws the chosen values bold and the words around them quieter: wrap a value in `deskValue(text)` (the two helpers and `{key}` placeholders already do). `describeDeskFilter` still returns plain text for titles and exports.
 - Ctrl+F (`action-filter`) opens it on its first field. Ctrl+S applies, closes and emits `apply`, then `applied` so the page can focus its grid (`focusFirstRow()`). Escape throws away the draft and closes, from any cell, including one being edited. If a list or calendar is open, the first Escape closes only that. While open, the panel takes Ctrl+S and the cancel action from the page and gives them back on close.
 - The sheet uses `ctrl-arrows` and `enter-jump`, the same as an account or product form. Ctrl+Arrow moves one cell, and at the edge it continues to Apply or Cancel. Ctrl+Enter, and Enter leaving the last cell, land on Apply.
-- A list `DeskGrid` with `show-filter` answers Ctrl+F by moving to its filter row. A page with a panel sets `:filter-shortcut="false"` on its grid.
+- A list `DeskGrid` with `show-filter` answers Ctrl+F by moving to the filter box of the cursor's column, typed or a pick list. A page with a panel sets `:filter-shortcut="false"` on its grid.
 
 ## Filter panel in layout tabs
 
@@ -721,6 +721,22 @@ The header menu offers:
 `@sort` receives an optional second argument: `'asc'`, `'desc'`, or `'clear'`. A header click still toggles direction and sends only the column id. List pages should use `applyColumnSort` from `useDeskList.ts`.
 
 With `storageKey`, text layout is saved under `grid-text-layout:<storageKey>` (same IndexedDB prefs bag as widths and column order).
+
+## Columns that do not filter or sort
+
+One rule (`grid/listFilter.ts`, `columnFilterEnabled`) says whether a column takes a filter, and every part of the grid
+follows it, so a list never offers a box it would ignore:
+
+- A column filters unless `filterable: false`. A pick column and a column with `fields: []` filter only with `filterable: true`.
+- A column that does not has no box in the filter row, only a faint red cell. Typing on it shows `Items can't be filtered` in the
+  footer, **Filter…** in its menu is disabled, and Ctrl+F goes to the nearest column that filters.
+- A designed layout's column filters when it has a `filterField` (**Filter on** in the designer). When it shows several values,
+  the box's tooltip names the one it reads.
+- A list header with `sortable: false` says so in its tooltip.
+
+Text that cannot filter its column (`abc` in an amount, a half-typed range) is not sent: the box is outlined red and the footer
+says what to type. Number and date columns check this by themselves. `filterAs: 'number' | 'date'` names the stored type when
+the cell shows text; `filterCheck` replaces the check, and `filterCheck: null` turns it off.
 
 ## Column header filter
 

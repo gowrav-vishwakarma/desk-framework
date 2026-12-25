@@ -259,10 +259,17 @@ export interface DeskColumn<T extends Record<string, unknown> = Record<string, u
    */
   sortable?: boolean;
   /**
-   * A column with no model fields (`fields: []`, a value the row derives) takes a filter only when this is true: the page
-   * then turns its text into a where of its own (a derived filter). Other columns filter as their fields do.
+   * Whether the column takes a filter (`listFilter.ts`). A column that does not shows no filter box, and typing on it says
+   * so. A column with no model fields (`fields: []`, a value the row derives) takes one only when this is true: the page
+   * then turns its text into a where of its own (a derived filter). Other columns filter unless this is false.
    */
   filterable?: boolean;
+  /** The type the filter compares when the cell shows another (an amount shown as `2,111.00 Dr` filters as `number`). */
+  filterAs?: 'number' | 'date';
+  /** Why typed text cannot filter this column, or null. Without it a number or date column checks its own syntax; `null` checks nothing. */
+  filterCheck?: ((text: string) => string | null) | null;
+  /** The field the filter reads, shown on the box, when the column shows several values. */
+  filterOn?: string;
   /**
    * List header menu: wrap, clip, or ellipsis for cell text. Saved under `grid-text-layout:` with `storageKey`.
    */

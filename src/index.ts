@@ -262,6 +262,7 @@ export type { DeskFilterLayoutsApi, DeskFilterLayoutsOptions } from './filter/us
 export type { DeskToolbarItem } from './layout/toolbar';
 export { deskGroupNumbers } from './grid/groupNumbers';
 export { deskCellMatches, useDeskLocalFilter, type DeskLocalFilter, type DeskLocalFilterOptions } from './grid/localFilter';
+export { columnFilterEnabled, columnFilterProblem } from './grid/listFilter';
 export { useDeskColumnFilters, type DeskColumnFilters, type DeskColumnFiltersOptions } from './grid/columnFilters';
 export { default as DeskTestSetsDialog } from './automation/DeskTestSetsDialog.vue';
 export { default as DeskFileBox } from './files/DeskFileBox.vue';

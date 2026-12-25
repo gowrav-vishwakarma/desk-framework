@@ -1,3 +1,4 @@
+import { columnFilterEnabled } from '../listFilter';
 import type { DeskColumn, DeskEditorKind } from '../types';
 import type { DeskCatalogField, DeskCatalogRelation, DeskFieldCatalog, DeskFieldFormatters, DeskFieldType } from './types';
 
@@ -58,6 +59,8 @@ export function catalogFromColumns(
       seenFields.add(key);
       const field: DeskCatalogField = { key, label: index === 0 ? column.header : key, type: index === 0 ? fieldType(column.type) : 'text' };
       if (column.sortable === false) field.sortable = false;
+      if (!columnFilterEnabled(column)) field.filterable = false;
+      if (index === 0 && column.filterAs) field.filterAs = column.filterAs;
       // A currency amount knows where its row's currency lives; a number keeps its decimals.
       if (index === 0 && column.moneyFrom && field.type === 'currency') field.moneyFrom = { ...column.moneyFrom };
       if (index === 0 && column.decimals !== undefined && field.type === 'number') field.decimals = column.decimals;

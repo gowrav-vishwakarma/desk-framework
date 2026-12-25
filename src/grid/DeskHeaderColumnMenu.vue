@@ -10,7 +10,15 @@
       @keydown="onKey"
     >
       <div class="desk-header-column-menu-title">{{ header }}</div>
-      <button v-if="showFilter" type="button" class="desk-header-column-menu-item" role="menuitem" @click="emit('filter')">
+      <button
+        v-if="showFilter"
+        type="button"
+        class="desk-header-column-menu-item"
+        role="menuitem"
+        :disabled="!canFilter"
+        :title="canFilter ? '' : `${header} can't be filtered`"
+        @click="emit('filter')"
+      >
         Filter…
       </button>
       <template v-if="showSort">
@@ -67,6 +75,8 @@ const props = defineProps<{
   x: number;
   y: number;
   showFilter: boolean;
+  /** Off: Filter… shows disabled. */
+  canFilter: boolean;
   showSort: boolean;
   showTextLayout: boolean;
   sortActive: boolean;
@@ -108,7 +118,7 @@ onMounted(() => {
       panelTop.value = Math.max(4, Math.min(props.y, window.innerHeight - box.height - 4));
       panelLeft.value = Math.max(4, Math.min(props.x, window.innerWidth - box.width - 4));
     }
-    root.value?.querySelector('button')?.focus();
+    root.value?.querySelector<HTMLButtonElement>('button:not(:disabled)')?.focus();
   });
 });
 
