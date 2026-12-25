@@ -8,6 +8,8 @@ Keyboard-first UI for a Quasar app: shortcuts, focus order, dialogs, menu bar, a
 
 The framework always runs inside Quasar. `vue` (3.5.45 or later: its DOM attribute types accept `undefined` under `exactOptionalPropertyTypes`, which the framework's templates rely on) and `quasar` are peer dependencies. It also uses `vue-router`, `@tanstack/vue-virtual`, `@tanstack/vue-table`, `xlsx-js-style` and `echarts` (peers too). The testkit (`@desk/framework/testkit`) has no runtime imports: it runs in Node beside Playwright, Vitest or an MCP server without pulling them in.
 
+**Changes:** [`CHANGELOG.md`](CHANGELOG.md), append only, with what an app has to do when it updates. A change an app can see appends its line there and updates its how-to here, in the same commit.
+
 ## Reports
 
 The report studio (list, viewer, pivot over any report, designer) is `src/reports`, on the report engine of
@@ -410,6 +412,15 @@ in `data-desk-action` and carry a row id in `data-desk-field`: `<grid name>-<act
 button would have. The row's `<tr>` carries its key (`data-desk-row`, the `key` the grid's `read` / `rows` report). The
 audit checks row buttons by these ids: one without its row id, or two reachable buttons sharing one, is a finding.
 
+## Asking for a value
+
+`askDeskInput({ title, message, fields, okLabel })` asks for values on the confirm dialog (a reason, a date, a choice): it resolves the values typed, or `null` on Cancel or Escape. A required field left empty keeps the dialog open and says so. `askDeskConfirm` is the same dialog with only a question.
+
+```ts
+const typed = await askDeskInput({ title: 'Cancel invoice', message: 'Why?', fields: [{ id: 'reason', label: 'Reason', required: true }], okLabel: 'Cancel invoice' });
+if (typed) await cancel(row.id, typed.reason);
+```
+
 ## Buttons that run once
 
 Save, OK, Apply and the like take one click at a time. Use `DeskButton` for them, not a bare `<button>`.
@@ -644,6 +655,10 @@ fill handle. Key the grid on the mode, so it remounts cleanly when the user swit
 
 In an entry grid, Delete removes the cursor row (under `minRows` it clears it instead). `rowDeletable(row, index)` lets the page keep a row: return `true` to allow the delete, or the reason the row stays. The grid then neither removes nor clears the row, and the reason shows in the status line (`data-desk-grid-refusal`) until the cursor moves to another row. The page owns the rule; for example, a voucher keeps a scheme's free line, which goes with its bought line or its scheme.
 
+## A row's own look and the footer's words
+
+`rowClass(row)` adds a class to a body row and `rowStyle(row)` an inline style (a colour that is data, not a theme's). `itemCount` with `itemNoun` (`['party', 'parties']`) says what a paged report counts. A column's `commit(row, text, picked)` gets the typed text, a number editor's value as its digits, or `''` with the picked record as the third argument.
+
 ## Row selection
 
 `fit-width` on `DeskGrid` shares the panel across the columns, so the table does not scroll sideways. Text that does not fit is cut with an ellipsis.
@@ -766,6 +781,10 @@ the cell shows text; `filterCheck` replaces the check, and `filterCheck: null` t
 A report page that keeps its server's names per field passes them through `layouts.byFilterColumn(fields)`, so a column the user
 added in the designer filters as the shipped one does.
 
+### Fixed values: `filterChoices`
+
+A column whose field holds fixed values (a status, a yes / no) names them: `filterChoices: [{ value: 'open', label: 'Open' }]`. Its filter box and header filter are then a pick list, and the typed forms (`= open`, `!= open`, `in: open, paid`) match labels and values. `value` is what is stored, `label` what the cell shows. A row with no stored value belongs to the choice marked `unset: true` (an unset switch that shows as Active). The page's list code turns the text into its request: exact values, since a database enum or boolean has no text search.
+
 ## Column header filter
 
 The filter dialog writes the same text the filter row accepts, and typing in the row still works.
@@ -799,6 +818,8 @@ A list of fewer than 80 rows is drawn in full. A longer list is a window. Arrow 
 `DeskSplitDialog` (`split/DeskSplitDialog.vue`) is a sheet dialog with a `DeskGrid` in entry mode. The page passes a target quantity, `exact` or `atMost`, a `policy`, columns, `blank(remaining)`, and optional fillers. `blank` builds a fresh row with the page's defaults only: Enter on the last cell adds that row (`splitNewRow`), never a copy of the row above, so the next row starts empty and Enter on its empty leave cell moves to OK. Carrying a row's values forward (batch, dates, prices) is what a filler does, not a new row. `match` (the default) requires the rows to add up to the target, and `exact` or `atMost` applies only then. Enter stays in the grid and adds a row while the entered quantity is short of the target. When the quantities match, Enter on the last cell moves to OK. `follow` lets the rows set the quantity. The status line reads "Item quantity becomes 12 (was 10)". Enter on the last cell adds a row with an empty quantity, and Enter on that empty quantity moves to OK. Rows with no quantity are dropped. `confirm` edits the same way, then OK asks "Change item quantity from 10 to 12?" through `DeskConfirmDialog`. Enter or Yes accepts. Escape or No returns to the grid. OK stays disabled while a `match` check fails. Escape and Cancel emit `cancel` and do not write the rows. OK is the button. Whether Enter opens a lookup is that column's `opensOnEnter`, described above. Focus moves into the dialog when it opens, and closing it puts focus back on the field that opened it. Escape closes the top dialog, not one below it. `fillRemaining` puts the unassigned quantity on the last empty row, or adds one. `distributeEqually` repeats a chunk until the target is filled (10 with a chunk of 3 is 3, 3, 3, 1). A filler is `{ id, label, fill(target, rows) }`. The page decides what a filler means. `fixedRows` keeps the rows given: Enter never adds one (a page that fixes the source of each row and lets only its details be edited). An optional `beforeDone(rows)` runs on OK before `done`, for saving masters the rows name. OK reads "Saving…" meanwhile; a returned message keeps the dialog open and shows in the bar until the rows change.
 
 `DeskCodeListDialog` is the same idea for one code per row. It opens on the first code cell. Enter on a filled code adds a row. Enter on an empty code moves to OK, and so does Enter once the list already holds `max` codes. A paste of several tokens (newline, comma, or tab) is split and appended. A range is a prefix plus from, to, and a digit width. A repeated code, or more codes than `max`, blocks OK. `max` of 0 means no cap. `compactCodes(codes)` writes a list short for display: consecutive numbers with the same prefix and width read as the first code and how many follow (`SN0222+3, SN0300`). Extra columns can sit beside the code.
+
+`DeskSplitDialog` `allowEmpty`: OK with no row kept is an answer, for a page that holds the quantity elsewhere. `fixedRows`: Enter never adds a row.
 
 ## Hosting
 
