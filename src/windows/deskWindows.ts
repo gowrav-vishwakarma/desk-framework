@@ -4,6 +4,7 @@ import { askDeskConfirm } from '../form/confirm';
 import { askDeskLeave, deskWindowDirty, whenDeskLeaveAsked } from '../form/leaveGuard';
 import { trackDeskWork } from '../automation/busy';
 import { releaseReservedDeskCombo } from '../keys/combo';
+import { openDeskPageFresh } from '../page/kept';
 import { deskActiveWindowId, setDeskWindowSwitching } from './windowContext';
 
 export { deskActiveWindowId, deskWindowSwitching } from './windowContext';
@@ -335,7 +336,7 @@ export function deskWindowsActive(): boolean {
  * Open `fullPath` as a window: a menu pick. An open window from the same menu address comes back instead
  * (where it was left), except that a link with a query (`?tab=…&setting=…`, the spotlight's) moves a window still on
  * that page to it; one moved on to another page (list to form) is left as it was. With windows off, it is a plain
- * navigation. Menu picks, menu keys and Spotlight all open through here. The opening is desk work (`waitIdle` waits for it)
+ * navigation to the page as new (`openDeskPageFresh`). Menu picks, menu keys and Spotlight all open through here. The opening is desk work (`waitIdle` waits for it)
  * until the page is on screen, its code loaded on a first visit, or until the page left asks about unsaved changes.
  */
 export function openDeskWindow(fullPath: string): Promise<void> {
@@ -348,7 +349,7 @@ export function openDeskWindow(fullPath: string): Promise<void> {
 async function openWindow(fullPath: string): Promise<void> {
   if (!router) return;
   if (!deskWindowsOn.value) {
-    await router.push(fullPath);
+    await openDeskPageFresh(router, fullPath);
     return;
   }
   const resolved = router.resolve(fullPath);

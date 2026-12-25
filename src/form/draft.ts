@@ -1,5 +1,5 @@
 import { computed, getCurrentInstance, inject, onBeforeUnmount, ref, watch, type Ref } from 'vue';
-import { routeLocationKey, routerKey, type LocationQuery } from 'vue-router';
+import { routeLocationKey, routerKey, type LocationQuery, type RouteLocationNormalized } from 'vue-router';
 import { deskHost } from '../host';
 import { deskDraftStore, readDeskDraft } from '../storage/deskDrafts';
 import { deskUuid } from '../request/uuid';
@@ -95,7 +95,8 @@ export function useDeskFormDraft<T>(form: DeskDraftForm<T>, keep = true): DeskDr
   let loadedText: string | null = null;
   /** The restored draft, put on again when the page loads once more before the user touches it. */
   let restored: T | null = null;
-  let navigating = false;
+  /** The navigation under way. A newer one replaces it: the older one's end (cancelled) then changes nothing. */
+  let navigating: RouteLocationNormalized | null = null;
 
   const urlKey = computed(() => (route ? queryKey(route.query) : null));
 
@@ -251,11 +252,12 @@ export function useDeskFormDraft<T>(form: DeskDraftForm<T>, keep = true): DeskDr
   }
 
   if (router) {
-    const offBefore = router.beforeEach(() => {
-      navigating = true;
+    const offBefore = router.beforeEach((to) => {
+      navigating = to;
     });
-    const offAfter = router.afterEach(() => {
-      navigating = false;
+    const offAfter = router.afterEach((to) => {
+      if (navigating !== to) return;
+      navigating = null;
       putHeldKey();
     });
     // A reload or a closed tab does not unmount: the last change is written on the way out.

@@ -12,7 +12,7 @@ import { useDeskGridLayouts, type DeskGridLayoutsApi } from '../src/grid/layout/
 import type { DeskFieldCatalog } from '../src/grid/layout/types';
 import type { DeskColumn } from '../src/grid/types';
 import { provideDeskPageFrame } from '../src/page/pageContext';
-import { clearDeskKept, useDeskKeptRef } from '../src/page/kept';
+import { clearDeskKept, openDeskPageFresh, useDeskKeptRef } from '../src/page/kept';
 import { DESK_WINDOW_ID } from '../src/windows/windowContext';
 
 const stored = new Map<string, unknown>();
@@ -179,6 +179,64 @@ describe('a report comes back with its applied panel', () => {
     back.page.values.value = spec.defaults();
     await nextTick();
     expect(sessionStorage.length).toBe(0);
+  });
+});
+
+describe('a list whose field types load after it opens', () => {
+  const part: DeskFieldCatalog = { ...catalog, fields: catalog.fields.filter((field) => field.key !== 'amount') };
+  const opened = (key: string, own: Ref<DeskFieldCatalog>, ready: Ref<boolean>) => visit(() => {
+    const layouts = useDeskGridLayouts({ storageKey: key, catalog: own, catalogReady: ready, columns });
+    layouts.onHidden([]);
+    return layouts;
+  });
+
+  it('waits for them when it opens with filters, and only then', async () => {
+    const key = `late-${(seq += 1)}`;
+    const own = ref(part) as Ref<DeskFieldCatalog>;
+    const ready = ref(false);
+    const first = await opened(key, own, ready);
+    expect(first.page.ready.value, 'no filters: loads at once').toBe(true);
+    own.value = catalog;
+    ready.value = true;
+    first.page.onFilter({ amount: '> 1' });
+    first.leave();
+
+    own.value = part;
+    ready.value = false;
+    const back = await opened(key, own, ready);
+    expect(back.page.ready.value).toBe(false);
+    own.value = catalog;
+    ready.value = true;
+    expect(back.page.ready.value).toBe(true);
+    expect(back.page.query.value.filters).toEqual([expect.objectContaining({ field: 'amount', type: 'number', text: '> 1' })]);
+  });
+});
+
+describe('a page opened new starts clean', () => {
+  it('from a menu or tile it forgets what it kept; from a record, or when the page left says stay, it does not', async () => {
+    const key = (path: string, window = '') => `desk-kept:c1:u1|${window}|${path}|list:x`;
+    const keep = () => ['/c1/invoices', '/c1/invoices/7', '/c1/orders'].forEach((path) => sessionStorage.setItem(key(path), '1'));
+    const router = createRouter({ history: createMemoryHistory(), routes: [{ path: '/:rest(.*)*', component: { render: () => null } }] });
+    await router.push('/c1/invoices/7');
+    keep();
+    sessionStorage.setItem(key('/c1/invoices', 'w1'), '1');
+    await router.push('/c1/invoices');
+    expect(sessionStorage.getItem(key('/c1/invoices')), 'back from a record').toBe('1');
+    await openDeskPageFresh(router, '/c1/invoices');
+    expect(sessionStorage.getItem(key('/c1/invoices')), 'already on it').toBe('1');
+
+    await router.push('/c1/home');
+    let stay = true;
+    const unguard = router.beforeEach(() => !stay);
+    await openDeskPageFresh(router, '/c1/invoices?tab=open');
+    expect(router.currentRoute.value.path).toBe('/c1/home');
+    expect(sessionStorage.getItem(key('/c1/invoices')), 'stayed').toBe('1');
+    stay = false;
+    await openDeskPageFresh(router, '/c1/invoices?tab=open');
+    unguard();
+    expect(router.currentRoute.value.fullPath).toBe('/c1/invoices?tab=open');
+    expect(sessionStorage.getItem(key('/c1/invoices')), 'opened new').toBeNull();
+    expect([key('/c1/invoices/7'), key('/c1/orders'), key('/c1/invoices', 'w1')].map((k) => sessionStorage.getItem(k)), 'the others stay').toEqual(['1', '1', '1']);
   });
 });
 

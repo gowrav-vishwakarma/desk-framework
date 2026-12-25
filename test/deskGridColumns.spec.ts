@@ -132,6 +132,7 @@ describe('the columns a user arranges', () => {
     await drag(head('total').get('.desk-col-resize-handle').element, 30, null);
     expect(order()).toEqual(['pick', 'total', 'number', 'note']);
     await (await menuItem('Reset columns')).trigger('click');
+    expect(wrapper.find('.desk-grid-menu').exists(), 'the menu closes with it').toBe(false);
     expect(order()).toEqual(['pick', 'number', 'party', 'total']);
     expect((await menuItem('Reset columns')).attributes('disabled')).toBeDefined();
     wrapper.unmount();

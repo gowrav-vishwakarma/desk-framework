@@ -1,5 +1,5 @@
 import { getCurrentInstance, inject, ref, watch, type Ref } from 'vue';
-import { routeLocationKey } from 'vue-router';
+import { routeLocationKey, type RouteLocationRaw, type Router } from 'vue-router';
 import { deskHost } from '../host';
 import { DESK_WINDOW_ID } from '../windows/windowContext';
 import { inDeskPageDialog } from './pageContext';
@@ -74,6 +74,32 @@ export function useDeskKeptRef<T>(name: string, initial: T): Ref<T> {
   const value = ref(kept.read() ?? initial) as Ref<T>;
   watch(value, (next) => kept.write(next === initial ? null : next), { flush: 'sync' });
   return value;
+}
+
+/**
+ * Opens a page as new: a menu pick, a home tile. What it showed the last time is forgotten once the page left lets go (a
+ * leave question answered "stay" forgets nothing). `openDeskWindow` opens through here while windows are off; with them on
+ * a new window has nothing kept.
+ */
+export async function openDeskPageFresh(router: Router, target: RouteLocationRaw): Promise<void> {
+  const { path } = router.resolve(target);
+  const stop = router.beforeResolve((to, from) => {
+    if (to.path === path && from.path !== path) forgetPage(path);
+  });
+  try {
+    await router.push(target);
+  } finally {
+    stop();
+  }
+}
+
+/** What the page at `path` kept outside a desk window. */
+function forgetPage(path: string): void {
+  const scope = deskHost().draftScope?.() ?? null;
+  const store = storage();
+  if (!scope || !store) return;
+  const start = `${PREFIX}${scope}||${path}|`;
+  for (const key of Object.keys(store)) if (key.startsWith(start)) store.removeItem(key);
 }
 
 /** Everything kept in this browser tab gone, at logout. */

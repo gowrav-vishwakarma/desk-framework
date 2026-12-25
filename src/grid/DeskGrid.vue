@@ -1061,7 +1061,11 @@ function toggleMenu(): void {
 function chooseMenu(item: GridMenuItem): void {
   if (item.kind === 'pin') footPinned.value = !footPinned.value;
   else if (item.kind === 'option') emit('option', item.id);
-  else if (item.kind === 'reset') resetColumns();
+  else if (item.kind === 'reset') {
+    resetColumns();
+    settingsOpen.value = false;
+    focusGrid();
+  }
   else toggleColumn(item.id.slice('column:'.length));
 }
 

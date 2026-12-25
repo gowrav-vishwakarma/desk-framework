@@ -191,7 +191,7 @@ export { datePrefs } from './date/datePrefs';
 export { deskMonthNumber } from './date/deskDate';
 export { useDeskFilterLayouts } from './filter/useDeskFilterLayouts';
 export { useDeskKeptFilter, type DeskKeptFilter } from './filter/keptFilter';
-export { clearDeskKept, useDeskKept, useDeskKeptRef, type DeskKept } from './page/kept';
+export { clearDeskKept, openDeskPageFresh, useDeskKept, useDeskKeptRef, type DeskKept } from './page/kept';
 export { claimDeskKey, focusLateInitial, focusLayerInitial, isDeskNavKey, onDeskCheckboxKey } from './focus/useDeskFocus';
 export { default as DeskMark } from './form/DeskMark.vue';
 export { default as DeskSheetDialog } from './form/DeskSheetDialog.vue';

@@ -1,4 +1,4 @@
-import { computed, onMounted, reactive, ref, shallowRef, toValue, type MaybeRefOrGetter } from 'vue';
+import { computed, onMounted, reactive, ref, shallowRef, toValue, watch, type MaybeRefOrGetter } from 'vue';
 import { readDeskPref, writeDeskPref } from '../../storage/deskPrefs';
 import { useDeskKept } from '../../page/kept';
 import { applyDeskGridSort } from '../listSort';
@@ -48,6 +48,11 @@ export interface DeskGridLayoutsOptions {
   /** Same key the grid uses for its column prefs. */
   storageKey: string;
   catalog: MaybeRefOrGetter<DeskFieldCatalog>;
+  /**
+   * False while part of the catalog is still loading (the server's field types and fixed values). A list that opens with
+   * filters is not `ready` before it is in, so its first request reads them by the right type; any other list does not wait.
+   */
+  catalogReady?: MaybeRefOrGetter<boolean>;
   /** The developer's columns. They are the shipped Default layout. */
   columns: MaybeRefOrGetter<DeskColumn[]>;
   formatters?: MaybeRefOrGetter<DeskFieldFormatters>;
@@ -272,7 +277,10 @@ export function useDeskGridLayouts(options: DeskGridLayoutsOptions) {
   /** Root fields the request asks for. Actions check their condition fields against this. */
   const loadedFields = computed((): ReadonlySet<string> => new Set(query.value.selection.fields));
 
-  const ready = computed(() => prefsReady.value && hiddenReady.value);
+  const catalogReady = computed(() => toValue(options.catalogReady) ?? true);
+  /** The view the page opens with names a field the catalog may not hold yet: the first request waits for it. */
+  const needsCatalog = ref(false);
+  const ready = computed(() => prefsReady.value && hiddenReady.value && (catalogReady.value || !needsCatalog.value));
 
   const menu = computed(
     (): DeskGridLayoutMenuState => ({
@@ -300,6 +308,7 @@ export function useDeskGridLayouts(options: DeskGridLayoutsOptions) {
   function keptState(): DeskGridViewState | null {
     const found = keptView.read();
     if (found?.layout !== active.value) return null;
+    if (!catalogReady.value) return found;
     return { ...found, filters: Object.fromEntries(Object.entries(found.filters).filter(([id]) => infoById.value.get(id)?.filterField)) };
   }
 
@@ -324,6 +333,7 @@ export function useDeskGridLayouts(options: DeskGridLayoutsOptions) {
     filterValues.value = state.filters;
     sortColumn.value = state.sortColumn;
     sortDescending.value = state.sortDescending;
+    needsCatalog.value = opening && (Object.keys(state.filters).length > 0 || (state.sortColumn !== 'id' && !infoById.value.get(state.sortColumn)?.sortField));
     const view = activeLayout.value?.view;
     viewPanel.value = { panel: view?.panel ? { ...view.panel } : null, options: { ...(view?.options ?? {}) }, opening };
   }
@@ -457,6 +467,10 @@ export function useDeskGridLayouts(options: DeskGridLayoutsOptions) {
 
   // Prefs are part of the gate before the first fetch, so the first request carries the saved view.
   applyView(true);
+  // The rest of the catalog came in while the first request waited for it: the opening view is read again with it.
+  watch(catalogReady, (now) => {
+    if (now && prefsReady.value && needsCatalog.value) applyView(true);
+  }, { flush: 'sync' });
 
   onMounted(() => {
     if (rawCache.has(key)) return;

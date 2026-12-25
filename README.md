@@ -533,7 +533,9 @@ A list or report comes back as it was after a reload and after opening a record:
 - **Where:** `page/kept.ts`, this browser tab's `sessionStorage`, one small record per company and user (`draftScope`), desk window, address and part. It is read at once, so the first request carries the filters, and written when a filter is applied, not per key.
 - **Not a setting:** filter text can name a party, so it is not in `readDeskUi()` (the settings a user downloads or shares), and the host drops it at logout with `clearDeskKept()`.
 - **On its own:** `useDeskGridLayouts` (every layout list) and `useDeskFilterLayouts`. A tab picked, saved or reset replaces what was kept.
+- **Field types that load later:** pass `catalogReady` to `useDeskGridLayouts`. A list that opens with filters (kept, or a layout tab's) waits for it, so a fixed-value column is not asked with a text search; other lists do not wait.
 - **One line more:** a page with only a panel calls `useDeskKeptFilter(name).open(spec, values)` before its first load; server column filters take `useDeskColumnFilters({ keep: storageKey, onChange })`; an open tab or status is `useDeskKeptRef(name, initial)`; anything else is `useDeskKept(name)`.
+- **Opened new:** the menu, menu keys and Spotlight open through `openDeskWindow`, which forgets what the page kept. A home tile or an app's own menu calls `openDeskPageFresh(router, target)`; a plain `router.push` (back to the list from a record) keeps it.
 - **Never in a page dialog:** a dialog always opens fresh.
 
 ## Filter panel in layout tabs

@@ -186,6 +186,27 @@ describe('desk drafts: a navigation waiting on the leave question', () => {
     expect(draftKey(page)).toBeUndefined();
   });
 
+  it('a page picked while the one before still loads: "Lose changes" opens it, though the first one ends (dropped) meanwhile', async () => {
+    const page = await open('/c/1/payment/edit/7');
+    const answers: Array<(leave: boolean) => void> = [];
+    page.router.beforeEach((to, from) => (to.path === from.path ? true : new Promise<boolean>((resolve) => answers.push(resolve))));
+    page.changes.arm();
+    page.form.name = 'Rent, corrected';
+    await settle();
+    const first = page.router.push('/c/1/payment/edit/8');
+    await settle();
+    await page.changes.draft.flush();
+    const second = page.router.push('/c/1/payment/edit/9');
+    await settle();
+    answers[0]!(true);
+    await first;
+    await settle();
+    answers[1]!(true);
+    await second;
+    await settle();
+    expect(page.router.currentRoute.value.path).toBe('/c/1/payment/edit/9');
+  });
+
   it('kept editing (the navigation refused): the key goes on the page as soon as it settles', async () => {
     const page = await open('/c/1/payment/edit/7');
     let answer!: (leave: boolean) => void;
