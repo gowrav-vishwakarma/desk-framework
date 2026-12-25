@@ -49,4 +49,6 @@ Append only: oldest first, each change an app can see or use added at the end un
 - A form left twice in a row (Cancel, then a menu pick before the list came) opens the second page: "Lose changes" no longer leaves the user on the form.
 - Lists offer a filter or a sort only where it works; wrong text says why [Columns that do not filter or sort].
 - A pick-list choice can stand for rows with no value: `filterChoices: [{ value, label, unset: true }]`.
+- **Ctrl+S or a dialog's OK takes a date or month still being typed** (no Enter yet), in a form field, an item cell, a settings row and the report filter; before, a form field saved its old date. Text that is no date leaves the old value. An app's own box that holds its text until Enter uses `useOpenEditor` (`form/openEditors.ts`); open editors are written newest first.
+- An exported layout carries its row rules and row spacing.
 - Report column filters send "not equal" (`$ne`, `$notILike`, `$notBetween`). **Do:** update `@ops/framework` too: older versions ignore them.

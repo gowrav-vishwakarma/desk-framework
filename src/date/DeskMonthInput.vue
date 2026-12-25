@@ -30,6 +30,7 @@ import { computed, nextTick, onMounted, ref, watch } from 'vue';
 import { claimDeskKey, isDeskNavKey } from '../focus/useDeskFocus';
 import { placePopup } from '../menu/placePopup';
 import DeskMark from '../form/DeskMark.vue';
+import { useOpenEditor } from '../form/openEditors';
 import DeskCalendar from './DeskCalendar.vue';
 import { useDatePrefs } from './datePrefs';
 import { formatDeskMonth, parseDeskMonth, shiftMonth, splitIso, todayIso, type DeskDateParts } from './deskDate';
@@ -150,6 +151,9 @@ function finish(): boolean {
   return true;
 }
 
+// The text is this box's own until Enter or a blur: Ctrl+S or a dialog's OK, pressed while typing, writes it first.
+useOpenEditor(() => focused.value && !props.readonly, () => void finish());
+
 function onFocus(): void {
   focused.value = true;
   invalid.value = false;
@@ -176,10 +180,16 @@ function onBlur(): void {
   }
 }
 
+/** A box in a cell keeps the cell's text up to date, so the cell judges what was typed, never just its first key. */
+function tellCell(): void {
+  if (props.variant === 'grid') model.value = draft.value;
+}
+
 function onInput(event: Event): void {
   typed.value = true;
   invalid.value = false;
   draft.value = (event.target as HTMLInputElement).value;
+  tellCell();
 }
 
 const plain = (event: KeyboardEvent): boolean => !event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey;

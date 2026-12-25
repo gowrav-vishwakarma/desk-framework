@@ -378,11 +378,11 @@ import DeskGridSquare from './DeskGridSquare.vue';
 import DeskGridLayoutMenu from './layout/DeskGridLayoutMenu.vue';
 import { DESK_GRID_SPACING_PAD, type DeskGridLayoutCommand, type DeskGridLayoutMenuState, type DeskGridSpacing } from './layout/types';
 import { isDeskDialogTarget, type DeskBackDialog, type DeskCellTag, type DeskColumn, type DeskColumnTextLayout, type DeskCursor, type DeskGridApi, type DeskGridMode, type DeskGridOption, type DeskGridRow, type DeskGridSortAction, type DeskLookupConfig, type DeskNextFocus, type DeskRange, type DeskRowAction } from './types';
-import { afterBlankMove, cellOpensOnEnter, cellText, columnOptions, currencyCaption, editorText, footText, isReadonly, optionLabel, parseEditorValue, resolveColumnLookup, summaryValue, asNumber, typedCellValue, commitText } from './display';
+import { afterBlankMove, cellOpensOnEnter, cellText, columnOptions, currencyCaption, editorText, footText, isReadonly, optionLabel, isUnreadDate, parseEditorValue, resolveColumnLookup, summaryValue, asNumber, typedCellValue, commitText } from './display';
 import { typed, typingFor } from '../form/typing';
 import { isDeskBlankHit } from '../form/blank';
 import { lookupField } from '../form/lookupField';
-import { registerOpenEditor } from '../form/openEditors';
+import { useOpenEditor } from '../form/openEditors';
 import { deskEditorMode, runLookupEditor, type DeskLookupEditorMode } from '../form/lookupEditor';
 import { cellToTheLeft, resolveBackLanding, resolveCellEnter, resolveGridKey, type DeskNewRowAt, type DeskTabFlow, type GridKeyAction } from './keyboard';
 import { resolveDrawerKey, type DrawerPlace } from './drawerKey';
@@ -2205,8 +2205,9 @@ function commitEdit(advance: boolean, force = false, refocus = true): boolean {
   const column = activeColumn.value;
   const row = rowAt(cursor.value.row);
   let changed = false;
-  if (column && row) {
-    const value = parseEditorValue(column.editor ?? column.type, draft.value);
+  const kind = column?.editor ?? column?.type;
+  const value = parseEditorValue(kind, draft.value);
+  if (column && row && !isUnreadDate(kind, value)) {
     changed = value !== editStart;
     const blank = column.blank === true && (column.editor === 'select' || column.type === 'select') && (value === '' || value === null);
     writeCell(cursor.value.row, column, blank ? null : value);
@@ -3005,11 +3006,10 @@ function releaseEdit(): void {
   if (!editing.value) return;
   const column = activeColumn.value;
   const row = rowAt(cursor.value.row);
-  if (column && row && !column.lookup) writeCell(cursor.value.row, column, parseEditorValue(column.editor ?? column.type, draft.value));
   editing.value = false;
-  if (column && row && !column.lookup) {
-    const kind = column.editor ?? column.type;
-    let value = parseEditorValue(kind, draft.value);
+  const kind = column?.editor ?? column?.type;
+  let value = parseEditorValue(kind, draft.value);
+  if (column && row && !column.lookup && !isUnreadDate(kind, value)) {
     if ((kind === 'number' || kind === 'currency') && (value === null || value === '')) value = 0;
     writeCell(cursor.value.row, column, value);
   }
@@ -3653,15 +3653,9 @@ watch(
 );
 
 // While a cell is being typed in, Ctrl+S or a dialog's OK writes it first (`openEditors`).
-let releaseOpenEditor: (() => void) | null = null;
-watch(editing, (open) => {
-  releaseOpenEditor?.();
-  releaseOpenEditor = open ? registerOpenEditor(commitInPlace) : null;
-});
+useOpenEditor(editing, commitInPlace);
 
 onUnmounted(() => {
-  releaseOpenEditor?.();
-  releaseOpenEditor = null;
   padObserver?.disconnect();
   dynamicResizeObs?.disconnect();
   dynamicResizeObs = null;

@@ -159,11 +159,11 @@
 </template>
 
 <script setup lang="ts">
-import { computed, inject, nextTick, onMounted, onUnmounted, ref, watch, watchEffect } from 'vue';
+import { computed, inject, nextTick, onMounted, ref, watch, watchEffect } from 'vue';
 import { routeLocationKey, routerKey } from 'vue-router';
 import { SETTING_QUERY_KEY } from '../form/deskTabRoute';
 import DeskCurrencyInput from '../currency/DeskCurrencyInput.vue';
-import { registerOpenEditor } from '../form/openEditors';
+import { useOpenEditor } from '../form/openEditors';
 import { deskHost } from '../host';
 import { plainText } from '../automation/text';
 import { useDeskAutomationNode } from '../automation/registry';
@@ -182,7 +182,7 @@ import type { DeskBox, DeskDir } from '../focus/jump';
 import { useDeskLateInitial, useDeskLayer } from '../keys/useDeskLayer';
 import { autoDeskFieldId } from '../keys/layers';
 import { DeskHelpTip, FREE_TEXT_KINDS, isQuestionKey } from '../focus/questionKeys';
-import { parseEditorValue } from './display';
+import { isUnreadDate, parseEditorValue } from './display';
 import { formatDeskDate, formatDeskMonth, parseDeskMonth } from '../date/deskDate';
 import { datePrefs, ensureDatePrefs } from '../date/datePrefs';
 import DeskCellEditor from './editors/DeskCellEditor.vue';
@@ -429,9 +429,9 @@ function commit(setting: DeskSetting): void {
   }
   editingKey.value = null;
   if (setting.editor === 'number' || setting.editor === 'text' || setting.editor === 'date' || setting.editor === 'month') {
-    const value = parseEditorValue(setting.editor === 'date' ? 'text' : setting.editor, draft.value);
+    const value = parseEditorValue(setting.editor, draft.value);
     if (setting.editor === 'number' && typeof value === 'string') return;
-    if (setting.editor === 'month' && value !== null && parseDeskMonth(String(value)) === null) return;
+    if (isUnreadDate(setting.editor, value)) return;
     if ((value ?? '') !== (props.read(setting.key) ?? '')) changed(setting.key, value);
     return;
   }
@@ -930,15 +930,7 @@ function commitOpen(): void {
 }
 
 // While a cell is being typed in, Ctrl+S or a dialog's OK writes it first (`openEditors`).
-let releaseOpenEditor: (() => void) | null = null;
-watch(editingKey, (key) => {
-  releaseOpenEditor?.();
-  releaseOpenEditor = key ? registerOpenEditor(commitOpen) : null;
-});
-onUnmounted(() => {
-  releaseOpenEditor?.();
-  releaseOpenEditor = null;
-});
+useOpenEditor(editingKey, commitOpen);
 
 const rootEl = ref<HTMLElement | null>(null);
 
