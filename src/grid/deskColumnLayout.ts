@@ -34,7 +34,14 @@ export type DeskColumnPin = 'start' | 'end';
 
 export function columnPin(column: DeskColumn): DeskColumnPin | undefined {
   if (column.pin === 'start' || column.pin === 'end') return column.pin;
-  return undefined;
+  return column.pick ? 'start' : undefined;
+}
+
+/** The page (or the layout designer) put columns both lists have in another order. */
+export function definedOrderChanged(before: readonly string[], after: readonly string[]): boolean {
+  const kept = before.filter((id) => after.includes(id));
+  const held = new Set(kept);
+  return after.filter((id) => held.has(id)).some((id, index) => id !== kept[index]);
 }
 
 /** Middle columns are everything that is not pinned. */

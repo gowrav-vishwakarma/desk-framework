@@ -10,7 +10,7 @@
     :page-size="pageSize ?? 0"
     :storage-key="storageKey ?? ''"
     :resize-columns="resizeColumns ?? true"
-    :reorder-columns="reorderColumns ?? false"
+    :reorder-columns="reorderColumns"
     @open="emit('open', $event)"
     @edit-record="emit('edit', $event)"
     @page="emit('page', $event)"
@@ -30,7 +30,7 @@ export interface DeskDataColumn {
 }
 
 const rows = defineModel<DeskGridRow[]>('rows', { required: true });
-const props = defineProps<{
+const props = withDefaults(defineProps<{
   columns: DeskDataColumn[];
   loading?: boolean;
   page?: number;
@@ -38,8 +38,9 @@ const props = defineProps<{
   pageSize?: number;
   storageKey?: string;
   resizeColumns?: boolean;
-  reorderColumns?: boolean;
-}>();
+  /** Unset: the grid's own default. */
+  reorderColumns?: boolean | undefined;
+}>(), { reorderColumns: undefined });
 const emit = defineEmits<{ open: [DeskGridRow]; edit: [DeskGridRow]; page: [number] }>();
 
 const deskColumns = computed<DeskColumn[]>(() =>

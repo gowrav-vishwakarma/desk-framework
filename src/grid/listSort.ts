@@ -10,7 +10,10 @@ export function columnSortMenuEnabled(mode: string, column: DeskColumn | null | 
   return column.sortable !== false;
 }
 
-/** Next sort state after a header click or menu choice. Returns null when the column cannot sort. */
+/**
+ * Next sort state after a header click or menu choice. Clicks go ascending, descending, then no sort (the list's own
+ * order, `defaults`). Returns null when the column cannot sort.
+ */
 export function applyDeskGridSort(
   columnId: string,
   action: DeskGridSortAction | undefined,
@@ -24,7 +27,9 @@ export function applyDeskGridSort(
   if (action === 'asc') return { sortColumn: columnId, sortDescending: false };
   if (action === 'desc') return { sortColumn: columnId, sortDescending: true };
   if (state.sortColumn === columnId) {
-    return { sortColumn: columnId, sortDescending: !state.sortDescending };
+    if (!state.sortDescending) return { sortColumn: columnId, sortDescending: true };
+    // The list's own order already is this column descending: there is nothing to clear, so the clicks start over.
+    if (defaults.sortColumn !== columnId || !defaults.sortDescending) return { ...defaults };
   }
   return { sortColumn: columnId, sortDescending: false };
 }

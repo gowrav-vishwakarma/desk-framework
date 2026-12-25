@@ -38,7 +38,16 @@
           Clear sort
         </button>
       </template>
-      <div v-if="showSort && showTextLayout" class="desk-header-column-menu-sep" role="separator" />
+      <template v-if="canMoveLeft || canMoveRight">
+        <div v-if="showSort || showFilter" class="desk-header-column-menu-sep" role="separator" />
+        <button type="button" class="desk-header-column-menu-item" role="menuitem" :disabled="!canMoveLeft" @click="emit('move', 'left')">
+          Move left
+        </button>
+        <button type="button" class="desk-header-column-menu-item" role="menuitem" :disabled="!canMoveRight" @click="emit('move', 'right')">
+          Move right
+        </button>
+      </template>
+      <div v-if="(showSort || canMoveLeft || canMoveRight) && showTextLayout" class="desk-header-column-menu-sep" role="separator" />
       <template v-if="showTextLayout">
         <div class="desk-context-menu-label">Cell text</div>
         <button
@@ -79,6 +88,8 @@ const props = defineProps<{
   canFilter: boolean;
   showSort: boolean;
   showTextLayout: boolean;
+  canMoveLeft: boolean;
+  canMoveRight: boolean;
   sortActive: boolean;
   textLayout: DeskColumnTextLayout;
 }>();
@@ -86,6 +97,7 @@ const props = defineProps<{
 const emit = defineEmits<{
   filter: [];
   sort: [action: DeskGridSortAction];
+  move: [to: 'left' | 'right'];
   'text-layout': [layout: DeskColumnTextLayout];
   close: [];
 }>();

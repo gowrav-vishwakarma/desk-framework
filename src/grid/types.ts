@@ -296,7 +296,7 @@ export interface DeskColumn<T extends Record<string, unknown> = Record<string, u
    */
   defaultHidden?: boolean;
   /** The column filters on a field with fixed values: its header filter is a pick list of these. */
-  filterChoices?: readonly { value: string; label: string }[];
+  filterChoices?: readonly { value: string; label: string; unset?: boolean }[];
   /** Starting text layout before the user picks one. Defaults to end ellipsis. */
   defaultTextLayout?: DeskColumnTextLayout;
   /** A function is called for the row being edited, so each line can have its own list. */

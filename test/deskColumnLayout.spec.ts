@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { middleEllipsisText } from '../src/grid/cellTextLayout';
 import {
+  columnPin,
+  definedOrderChanged,
   mergeColumnWidths,
   mergeMiddleOrder,
   mergeTextLayouts,
@@ -61,6 +63,25 @@ describe('deskColumnLayout', () => {
       sortColumn: 'a',
       sortDescending: true,
     });
+  });
+
+  it('clicks on one header: ascending, descending, then no sort; the next click starts over', () => {
+    let state = { sortColumn: 'id', sortDescending: true };
+    const seen = [1, 2, 3, 4].map(() => {
+      state = applyDeskGridSort('b', undefined, cols, state) ?? state;
+      return `${state.sortColumn} ${state.sortDescending ? 'desc' : 'asc'}`;
+    });
+    expect(seen).toEqual(['b asc', 'b desc', 'id desc', 'b asc']);
+    // A list whose own order is this column descending has nothing to clear: ascending and descending in turn.
+    const own = { sortColumn: 'b', sortDescending: true };
+    expect(applyDeskGridSort('b', undefined, cols, own, own)).toEqual({ sortColumn: 'b', sortDescending: false });
+  });
+
+  it('the pick column stays first; a dragged order is stale only when the page puts the same columns in another order', () => {
+    expect(columnPin({ id: 'pick', header: 'Pick', pick: true })).toBe('start');
+    expect(definedOrderChanged(['a', 'b', 'c'], ['a', 'c', 'b'])).toBe(true);
+    expect(definedOrderChanged(['a', 'b', 'c'], ['a', 'n', 'c'])).toBe(false);
+    expect(definedOrderChanged([], ['a', 'b'])).toBe(false);
   });
 
   it('shortens long values for middle ellipsis', () => {

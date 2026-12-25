@@ -701,21 +701,6 @@
   border-bottom: 1px solid var(--desk-head-line, var(--desk-grid-line));
 }
 
-.desk-grid .systable thead th .desk-col-grip {
-  flex: 0 0 auto;
-  border: 0;
-  background: transparent;
-  color: var(--desk-muted, #6c757d);
-  cursor: grab;
-  font-size: 0.75rem;
-  line-height: 1;
-  padding: 0 2px;
-}
-
-.desk-grid .systable thead th .desk-col-grip:active {
-  cursor: grabbing;
-}
-
 .desk-grid .systable thead th .desk-col-resize-handle {
   position: absolute;
   top: 0;
@@ -728,6 +713,14 @@
 
 .desk-grid .systable thead th.desk-col-drop-before {
   box-shadow: inset 3px 0 0 var(--desk-header-focus, #0d6efd);
+}
+
+.desk-grid .systable thead th.desk-col-drop-after {
+  box-shadow: inset -3px 0 0 var(--desk-header-focus, #0d6efd);
+}
+
+.desk-grid .systable thead th.desk-col-moving {
+  opacity: 0.5;
 }
 
 body.desk-col-resizing,
@@ -1424,6 +1417,15 @@ body.desk-col-dragging {
 .desk-grid-menu-item.on,
 .desk-grid-menu-item:hover {
   background: var(--desk-hover-bg, #e9ecef);
+}
+
+.desk-grid-menu-item.is-reset {
+  border-top: 1px solid var(--desk-grid-line);
+}
+
+.desk-grid-menu-item.is-reset:disabled {
+  color: var(--desk-muted);
+  cursor: default;
 }
 
 .desk-grid-menu-check {

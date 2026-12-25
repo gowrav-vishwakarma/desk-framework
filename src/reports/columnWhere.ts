@@ -9,8 +9,8 @@ export interface ReportFilterField {
   kind: 'text' | 'number' | 'date';
 }
 
-/** Ops a report server takes (`buildColumnFilterClause`). `$ne` and `$notILike` are not among them. */
-const REPORT_OPS = new Set(['$eq', '$gt', '$gte', '$lt', '$lte', '$between', '$iLike', '$in']);
+/** Ops a report server takes (`buildColumnFilterClause`). */
+const REPORT_OPS = new Set(['$ne', '$notBetween', '$eq', '$gt', '$gte', '$lt', '$lte', '$between', '$iLike', '$in']);
 
 function escapeLike(value: string): string {
   return value.replace(/\\/g, '\\\\').replace(/%/g, '\\%').replace(/_/g, '\\_');
@@ -18,23 +18,27 @@ function escapeLike(value: string): string {
 
 /**
  * Text filter in the filter box syntax, as report conditions. Plain text contains, `= x` equals
- * (ignoring case), `^= x` starts with, `$= x` ends with, `in: a, b` is one of. Negations are not
- * something a report server takes, so they filter nothing.
+ * (ignoring case), `^= x` starts with, `$= x` ends with, `in: a, b` is one of. `!= x`, `!~ x` (does
+ * not contain) and `!in: a, b` deny: one condition per value, each of which has to hold.
  */
 function textConditions(field: string, raw: string): Rec[] {
   const text = raw.trim();
   const lower = text.toLowerCase();
-  if (lower.startsWith('!in:') || text.startsWith('!~') || text.startsWith('!=') || text.startsWith('<>')) return [];
+  const listed = (from: number): string[] => text.slice(from).split(',').map((item) => item.trim()).filter(Boolean);
+  if (lower.startsWith('!in:')) return listed(4).map((value) => ({ [field]: { $notILike: escapeLike(value) } }));
   if (lower.startsWith('in:')) {
-    const values = text.slice(3).split(',').map((item) => item.trim()).filter(Boolean);
+    const values = listed(3);
     return values.length > 0 ? [{ [field]: { $in: values } }] : [];
   }
-  const prefixed = (prefix: string, pattern: (value: string) => string): Rec[] | null => {
+  const prefixed = (prefix: string, pattern: (value: string) => string, op = '$iLike'): Rec[] | null => {
     if (!text.startsWith(prefix)) return null;
     const value = text.slice(prefix.length).trim();
-    return value ? [{ [field]: { $iLike: pattern(escapeLike(value)) } }] : [];
+    return value ? [{ [field]: { [op]: pattern(escapeLike(value)) } }] : [];
   };
   return (
+    prefixed('!~', (v) => `%${v}%`, '$notILike') ??
+    prefixed('!=', (v) => v, '$notILike') ??
+    prefixed('<>', (v) => v, '$notILike') ??
     prefixed('^=', (v) => `${v}%`) ??
     prefixed('$=', (v) => `%${v}`) ??
     prefixed('=', (v) => v) ?? [{ [field]: { $iLike: `%${escapeLike(text)}%` } }]

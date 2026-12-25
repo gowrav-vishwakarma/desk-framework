@@ -40,26 +40,18 @@
                 headerClass(header.column.id, header.isPlaceholder, groupIndex),
                 {
                   'desk-col-drop-before': isDropBefore(header.column.id),
-                  'desk-col-reorderable': headerReorderEnabled(header.isPlaceholder, header.column.id),
+                  'desk-col-drop-after': isDropLast(header.column.id),
+                  'desk-col-moving': columnDrag?.moving && columnDrag.id === header.column.id,
                 },
               ]"
               :style="colStyle(header.column.id)"
               :title="headerTitle(header)"
+              @mousedown="onHeaderDown(header, $event)"
               @click="onHeaderClick(header)"
               @contextmenu="onHeaderMenu(header, $event)"
             >
               <template v-if="!header.isPlaceholder">
                 <span class="desk-col-head">
-                  <button
-                    v-if="headerReorderEnabled(false, header.column.id)"
-                    type="button"
-                    class="desk-col-grip"
-                    title="Drag to reorder"
-                    aria-label="Drag to reorder column"
-                    @mousedown.stop="onColumnDragStart(header.column.id, $event)"
-                  >
-                    ⠿
-                  </button>
                   <span>{{ headerLabel(header) }}<span v-if="mode === 'list' && sortColumn === header.column.id">{{ sortDescending ? ' ▼' : ' ▲' }}</span></span>
                   <span v-if="columnHasDialog(header.column.id)" class="desk-col-dialog" title="Dialog">
                     <svg viewBox="0 0 12 12" aria-hidden="true">
@@ -289,9 +281,10 @@
           :key="item.id"
           type="button"
           class="desk-grid-menu-item"
-          role="menuitemcheckbox"
-          :class="{ on: menuIndex === index }"
-          :aria-checked="item.checked"
+          :role="item.kind === 'reset' ? 'menuitem' : 'menuitemcheckbox'"
+          :class="{ on: menuIndex === index, 'is-reset': item.kind === 'reset' }"
+          :aria-checked="item.kind === 'reset' ? undefined : item.checked"
+          :disabled="item.disabled"
           @mouseenter="menuIndex = index"
           @click="chooseMenu(item)"
         >
@@ -309,10 +302,13 @@
       :can-filter="columnFilterEnabled(headerMenuColumn)"
       :show-sort="headerMenuSortEnabled"
       :show-text-layout="headerMenuTextLayoutEnabled"
+      :can-move-left="stepTarget(headerMenu.id, 'left') !== undefined"
+      :can-move-right="stepTarget(headerMenu.id, 'right') !== undefined"
       :sort-active="mode === 'list' && sortColumn === headerMenu.id"
       :text-layout="columnLayout.effectiveTextLayout(headerMenu.id)"
       @filter="openHeaderFilterFromMenu"
       @sort="onHeaderMenuSort"
+      @move="onHeaderMenuMove"
       @text-layout="onHeaderMenuTextLayout"
       @close="headerMenu = null"
     />
@@ -552,8 +548,11 @@ const props = withDefaults(
     columnPicker?: boolean;
     /** Drag header edges to change column width. */
     resizeColumns?: boolean;
-    /** Drag middle column headers to reorder. Respects `DeskColumn.pin`. Off when any column has `group`. */
-    reorderColumns?: boolean;
+    /**
+     * Drag a header to move its column; the pick column and `DeskColumn.pin` ones stay. On by default for lists and
+     * reports with a `storageKey` (the order is remembered). Off when any column has `group`.
+     */
+    reorderColumns?: boolean | undefined;
     /** Extra toggles in the corner menu. The page owns the checked state. */
     options?: DeskGridOption[];
     /** When set, the status line counts these items instead of every row. */
@@ -651,7 +650,7 @@ const props = withDefaults(
     backDialog: 'select',
     columnPicker: true,
     resizeColumns: true,
-    reorderColumns: false,
+    reorderColumns: undefined,
     options: () => [],
     itemCount: null,
     itemNoun: null,
@@ -774,7 +773,9 @@ const square = reactive({
 const columnsRef = computed(() => props.columns);
 const storageKeyRef = computed(() => props.storageKey);
 const columnLayout = useDeskColumnLayout({ columns: columnsRef, storageKey: storageKeyRef });
-const reorderEnabled = computed(() => props.reorderColumns && !gridHasColumnGroups(props.columns));
+const reorderEnabled = computed(
+  () => (props.reorderColumns ?? (Boolean(props.storageKey) && (props.mode === 'list' || props.mode === 'report'))) && !displayOnly.value && !gridHasColumnGroups(props.columns),
+);
 
 const visibleColumns = computed(() =>
   columnLayout.layoutColumns.value.filter(
@@ -783,7 +784,9 @@ const visibleColumns = computed(() =>
 );
 
 const resizing = ref<{ id: string; startX: number; startWidth: number } | null>(null);
-const columnDrag = ref<{ id: string; overBefore: string | null | undefined } | null>(null);
+/** A header held down; it moves the column once the pointer leaves `COLUMN_DRAG_START` pixels, else it is a click. */
+const columnDrag = ref<{ id: string; startX: number; moving: boolean; overBefore: string | null | undefined } | null>(null);
+const COLUMN_DRAG_START = 5;
 
 function columnById(id: string): DeskColumn | undefined {
   return props.columns.find((item) => item.id === id);
@@ -818,7 +821,20 @@ function onResizeMove(event: MouseEvent): void {
   columnLayout.setWidth(state.id, state.startWidth + (event.clientX - state.startX) / uiScale.value);
 }
 
+/** The click the browser sends when a drag's button goes up is the drag's end, not a click on the header (a sort). */
+function dropClickAfterDrag(): void {
+  const drop = (event: Event): void => event.stopPropagation();
+  document.addEventListener('click', drop, { capture: true, once: true });
+  setTimeout(() => document.removeEventListener('click', drop, { capture: true }));
+}
+
 function onResizeEnd(): void {
+  if (!resizing.value) return;
+  dropClickAfterDrag();
+  stopResize();
+}
+
+function stopResize(): void {
   resizing.value = null;
   document.body.classList.remove('desk-col-resizing');
   document.removeEventListener('mousemove', onResizeMove);
@@ -844,24 +860,34 @@ function middleColumnIdsFromLayout(): string[] {
   return columnLayout.layoutColumns.value.filter((column) => canReorderColumn(column)).map((column) => column.id);
 }
 
-function onColumnDragStart(columnId: string, event: MouseEvent): void {
-  if (!headerReorderEnabled(false, columnId)) return;
-  columnDrag.value = { id: columnId, overBefore: undefined };
-  document.body.classList.add('desk-col-dragging');
+function onHeaderDown(header: { isPlaceholder: boolean; column: { id: string } }, event: MouseEvent): void {
+  if (event.button !== 0 || !headerReorderEnabled(header.isPlaceholder, header.column.id)) return;
+  columnDrag.value = { id: header.column.id, startX: event.clientX, moving: false, overBefore: undefined };
   document.addEventListener('mousemove', onColumnDragMove);
   document.addEventListener('mouseup', onColumnDragEnd);
-  event.preventDefault();
 }
 
 function onColumnDragMove(event: MouseEvent): void {
   const drag = columnDrag.value;
   if (!drag) return;
+  if (!drag.moving) {
+    if (Math.abs(event.clientX - drag.startX) < COLUMN_DRAG_START) return;
+    drag.moving = true;
+    document.body.classList.add('desk-col-dragging');
+  }
   drag.overBefore = dropTargetFromPoint(event.clientX, event.clientY);
 }
 
 function onColumnDragEnd(): void {
   const drag = columnDrag.value;
-  if (drag && drag.overBefore !== undefined) columnLayout.moveColumn(drag.id, drag.overBefore);
+  if (drag?.moving) {
+    dropClickAfterDrag();
+    if (drag.overBefore !== undefined && drag.overBefore !== drag.id) columnLayout.moveColumn(drag.id, drag.overBefore);
+  }
+  stopColumnDrag();
+}
+
+function stopColumnDrag(): void {
   columnDrag.value = null;
   document.body.classList.remove('desk-col-dragging');
   document.removeEventListener('mousemove', onColumnDragMove);
@@ -870,6 +896,24 @@ function onColumnDragEnd(): void {
 
 function isDropBefore(columnId: string): boolean {
   return columnDrag.value?.overBefore === columnId;
+}
+
+/** The dragged column would go last: the mark is after the last column that moves. */
+function isDropLast(columnId: string): boolean {
+  return columnDrag.value?.overBefore === null && visibleColumns.value.filter((column) => canReorderColumn(column)).at(-1)?.id === columnId;
+}
+
+/** The column to put `id` before for one step among the columns on screen (null: last), or undefined when it cannot move. */
+function stepTarget(id: string, to: 'left' | 'right'): string | null | undefined {
+  if (!headerReorderEnabled(false, id)) return undefined;
+  const shown = visibleColumns.value.filter((column) => canReorderColumn(column)).map((column) => column.id);
+  const at = shown.indexOf(id);
+  if (at < 0) return undefined;
+  if (to === 'left') return shown[at - 1];
+  const next = shown[at + 1];
+  if (next === undefined) return undefined;
+  const all = middleColumnIdsFromLayout();
+  return all[all.indexOf(next) + 1] ?? null;
 }
 
 // A new array, so a row added or removed in place shows at once. The table keeps its old
@@ -984,7 +1028,8 @@ interface GridMenuItem {
   id: string;
   label: string;
   checked: boolean;
-  kind: 'pin' | 'option' | 'column';
+  kind: 'pin' | 'option' | 'column' | 'reset';
+  disabled?: boolean;
 }
 
 const menuItems = computed((): GridMenuItem[] => {
@@ -998,6 +1043,7 @@ const menuItems = computed((): GridMenuItem[] => {
       if (column.locked) continue;
       items.push({ id: `column:${column.id}`, label: column.header, checked: !hidden.value.has(column.id), kind: 'column' });
     }
+    if (props.columns.length) items.push({ id: 'reset-columns', label: 'Reset columns', checked: false, kind: 'reset', disabled: !columnsChanged.value });
   }
   return items;
 });
@@ -1010,6 +1056,7 @@ function toggleMenu(): void {
 function chooseMenu(item: GridMenuItem): void {
   if (item.kind === 'pin') footPinned.value = !footPinned.value;
   else if (item.kind === 'option') emit('option', item.id);
+  else if (item.kind === 'reset') resetColumns();
   else toggleColumn(item.id.slice('column:'.length));
 }
 
@@ -1029,7 +1076,7 @@ function onMenuKey(event: KeyboardEvent): void {
   if (event.key === 'Enter' || event.key === ' ') {
     event.preventDefault();
     const item = items[menuIndex.value];
-    if (item) chooseMenu(item);
+    if (item && !item.disabled) chooseMenu(item);
     return;
   }
   if (event.key === 'Escape') {
@@ -1039,8 +1086,19 @@ function onMenuKey(event: KeyboardEvent): void {
   }
 }
 
+/** A press anywhere else closes the ≡ menu; on ≡ itself the click that follows does. */
+function closeMenuOutside(event: Event): void {
+  const node = event.target;
+  if (!(node instanceof Element) || menuEl.value?.contains(node)) return;
+  const opener = node.closest('th.column-picker');
+  if (opener && scroller.value?.contains(opener)) return;
+  settingsOpen.value = false;
+}
+
 watch(settingsOpen, (open) => {
+  document.removeEventListener('mousedown', closeMenuOutside, true);
   if (!open) return;
+  document.addEventListener('mousedown', closeMenuOutside, true);
   menuIndex.value = 0;
   void nextTick(() => menuEl.value?.focus());
 });
@@ -1332,7 +1390,7 @@ function columnDef(id: string): DeskColumn | undefined {
 function headerContextMenuEnabled(id: string): boolean {
   const column = columnDef(id);
   if (props.showFilter) return true;
-  if (columnSortMenuEnabled(props.mode, column)) return true;
+  if (columnSortMenuEnabled(props.mode, column) || headerReorderEnabled(false, id)) return true;
   return column?.textLayoutMenu === true;
 }
 
@@ -1380,6 +1438,13 @@ function onHeaderMenuSort(action: DeskGridSortAction): void {
   headerMenu.value = null;
   if (!id) return;
   emit('sort', id, action);
+}
+
+function onHeaderMenuMove(to: 'left' | 'right'): void {
+  const id = headerMenu.value?.id;
+  headerMenu.value = null;
+  const before = id === undefined ? undefined : stepTarget(id, to);
+  if (id !== undefined && before !== undefined) columnLayout.moveColumn(id, before);
 }
 
 function onHeaderMenuTextLayout(layout: DeskColumnTextLayout): void {
@@ -1477,11 +1542,24 @@ function toggleColumn(id: string): void {
   } else {
     hiddenNow.add(id);
   }
+  saveHidden(hiddenNow, shownNow);
+}
+
+function saveHidden(hiddenNow: Set<string>, shownNow: Set<string>): void {
   userHidden.value = hiddenNow;
   userShown.value = shownNow;
   if (!props.storageKey) return;
   void writeDeskPref(`grid-columns:${props.storageKey}`, [...hiddenNow]);
   void writeDeskPref(`grid-shown:${props.storageKey}`, [...shownNow]);
+}
+
+/** The user hid, showed, moved, resized or restyled a column here. */
+const columnsChanged = computed(() => userHidden.value.size > 0 || userShown.value.size > 0 || columnLayout.changed.value);
+
+/** Every column as the page (or its layout) defines it: shown or hidden, order, width and text layout. */
+function resetColumns(): void {
+  saveHidden(new Set(), new Set());
+  columnLayout.reset();
 }
 
 function rowAt(index: number): DeskGridRow | undefined {
@@ -3576,8 +3654,9 @@ onUnmounted(() => {
   dynamicResizeObs?.disconnect();
   dynamicResizeObs = null;
   if (dynamicResizeTimer) clearTimeout(dynamicResizeTimer);
-  onResizeEnd();
-  onColumnDragEnd();
+  stopResize();
+  stopColumnDrag();
+  document.removeEventListener('mousedown', closeMenuOutside, true);
 });
 
 const rootEl = ref<HTMLElement | null>(null);
@@ -4009,6 +4088,7 @@ useDeskAutomationNode({
       },
     },
     toggleColumn: { description: 'Show or hide a column', args: { col: { type: 'string' } }, run: (args) => toggleColumn(String(args.col)) },
+    resetColumns: { description: 'Every column as the page defines it: shown, order, width, text layout', args: {}, run: () => resetColumns() },
     setWidth: { description: 'Set a column width in pixels', args: { col: { type: 'string' }, px: { type: 'number' } }, run: (args) => columnLayout.setWidth(String(args.col), Number(args.px)) },
     moveColumn: {
       description: 'Move a column before another one (null: to the end)',

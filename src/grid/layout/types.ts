@@ -23,6 +23,8 @@ export interface DeskCatalogRelation {
 export interface DeskFieldOption {
   value: string;
   label: string;
+  /** The cell shows a row with no stored value as this choice, so picking it finds those rows too. */
+  unset?: boolean;
 }
 
 export interface DeskCatalogField {
