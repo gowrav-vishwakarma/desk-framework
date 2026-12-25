@@ -204,6 +204,19 @@ export function useDeskGridLayouts(options: DeskGridLayoutsOptions) {
     return out;
   });
 
+  /**
+   * What a page keeps per catalog field (a report server's own names), by the column that filters on it: a column the
+   * user added has its own id, and two columns may read one field.
+   */
+  function byFilterColumn<T>(byField: Readonly<Record<string, T>>): Record<string, T> {
+    const out: Record<string, T> = {};
+    for (const [id, info] of infoById.value) {
+      const own = info.filterField === null ? undefined : byField[info.filterField];
+      if (own !== undefined) out[id] = own;
+    }
+    return out;
+  }
+
   const sort = computed(() => {
     const info = infoById.value.get(sortColumn.value);
     if (!info?.sortField) return null;
@@ -466,6 +479,7 @@ export function useDeskGridLayouts(options: DeskGridLayoutsOptions) {
     blank,
     onSort,
     onFilter,
+    byFilterColumn,
     onHidden,
   };
 }

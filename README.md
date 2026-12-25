@@ -738,6 +738,9 @@ Text that cannot filter its column (`abc` in an amount, a half-typed range) is n
 says what to type. Number and date columns check this by themselves. `filterAs: 'number' | 'date'` names the stored type when
 the cell shows text; `filterCheck` replaces the check, and `filterCheck: null` turns it off.
 
+A report page that keeps its server's names per field passes them through `layouts.byFilterColumn(fields)`, so a column the user
+added in the designer filters as the shipped one does.
+
 ## Column header filter
 
 The filter dialog writes the same text the filter row accepts, and typing in the row still works.

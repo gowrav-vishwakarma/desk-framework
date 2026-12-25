@@ -1890,7 +1890,7 @@ function applyFilterKey(action: { seed?: string; backspace?: boolean; clear?: bo
   filterDraft.value = { id: draft.id, from: draft.from, text };
 }
 
-/** Why typing or the filter key did nothing on this column; cleared when the cursor moves. */
+/** Why typing or the filter key did nothing on this column; cleared when the cursor moves or a filter box is typed in. */
 const filterRefusal = ref('');
 
 function filterRefusalText(column: DeskColumn): string {
@@ -2008,6 +2008,7 @@ function onFilterDraftKey(event: KeyboardEvent): boolean {
 
 /** The filter row box: typing drafts, Enter applies, Escape drops the draft, leaving the box drops it. */
 function onFilterInput(id: string, event: Event): void {
+  filterRefusal.value = '';
   filterDraft.value = { id, text: (event.target as HTMLInputElement).value, from: 'row' };
 }
 
@@ -3746,6 +3747,7 @@ useDeskAutomationNode({
           ...(column.multiple === true ? { multiple: true } : {}),
           readonly: typeof column.readonly === 'function' ? 'by row' : column.readonly === true,
           pinned: column.pin ?? null,
+          ...(props.showFilter === true && !columnFilterEnabled(column) ? { filterable: false } : {}),
           width: columnLayout.effectiveWidth(column.id),
           ...(typeof column.help === 'string' && column.help ? { help: column.help } : typeof column.help === 'function' ? { help: 'by row' } : {}),
           ...(enter?.type === 'dialog' ? { dialog: enter.dialog, when: typeof enter.when === 'function' ? 'custom' : (enter.when ?? 'change') } : {}),
@@ -3916,7 +3918,12 @@ useDeskAutomationNode({
       description: 'Set a column filter text (list grids)',
       args: { col: { type: 'string' }, text: { type: 'string' } },
       run: (args) => {
-        filters[String(args.col)] = plainText(args.text);
+        const column = columnDef(String(args.col));
+        if (!column) return { ok: false, error: `no column ${String(args.col)}` };
+        const text = plainText(args.text);
+        const refused = columnFilterEnabled(column) ? columnFilterProblem(column, text) : filterRefusalText(column);
+        if (refused) return { ok: false, error: refused };
+        filters[column.id] = text;
         emit('filter', { ...filters });
         return { ok: true };
       },

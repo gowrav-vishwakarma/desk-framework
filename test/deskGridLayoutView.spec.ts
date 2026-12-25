@@ -87,6 +87,14 @@ describe('layout view state', () => {
     expect(layouts.hideActions.value).toBe(true);
   });
 
+  it('gives a page its own names by the column that filters on them, an added column included', async () => {
+    const added = { id: 'col-1', header: 'Also amount', lines: [['amount']], sortField: null, filterField: 'amount' };
+    const quiet = { id: 'col-2', header: 'Name only shown', lines: [['name']], sortField: null, filterField: null };
+    const layouts = await mountLayouts({ version: 1, active: 'open', layouts: [{ ...open, columns: [...open.columns, added, quiet] }] });
+    expect(layouts.byFilterColumn({ name: 'accountName', amount: 'total' })).toEqual({ name: 'accountName', amount: 'total', 'col-1': 'total' });
+    expect(layouts.columns.value.map((column) => [column.id, column.filterable])).toEqual([['name', true], ['status', true], ['amount', true], ['col-1', true], ['col-2', false]]);
+  });
+
   it('applies the view on select, and a user edit does not change the saved layout', async () => {
     const layouts = await mountLayouts({ version: 1, active: 'default', layouts: [open] });
     expect(layouts.query.value.filters).toEqual([]);

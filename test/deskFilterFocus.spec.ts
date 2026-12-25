@@ -107,6 +107,10 @@ describe('columns that filter and columns that do not', () => {
     }
     expect(landed).toEqual({ number: 'number', status: 'status', total: 'total', items: 'date', date: 'date' });
     expect(said).toEqual({ number: '', status: '', total: '', items: "Items can't be filtered", date: '' });
+    await at('items');
+    await key({ key: 'f', code: 'KeyF', ctrlKey: true });
+    await wrapper.get('td[data-filter="date"] input').setValue('today');
+    expect(refusal(), 'typed in the box it went to: said no more').toBe('');
   });
 
   it('a column that takes no filter has no box, and typing, its menu and its header say so without a filter or a sort', async () => {
