@@ -504,6 +504,27 @@ A screen of named fields is a `DeskSettingsGrid` (`grid/DeskSettingsGrid.vue`, r
 - The sheet uses `ctrl-arrows` and `enter-jump`, the same as an account or product form. Ctrl+Arrow moves one cell, and at the edge it continues to Apply or Cancel. Ctrl+Enter, and Enter leaving the last cell, land on Apply.
 - A list `DeskGrid` with `show-filter` answers Ctrl+F by moving to the filter box of the cursor's column, typed or a pick list. A page with a panel sets `:filter-shortcut="false"` on its grid.
 
+## What is stored on the computer, and what may be shared
+
+| Kind | Where | Shared? |
+| --- | --- | --- |
+| UI settings: layouts, column order / widths / hidden, form layouts, checklists, toggles | `DeskPrefStore` (`storage/deskPrefs.ts`), one record; `readDeskUi()` / `replaceDeskUi()` | Yes: one layout, or all of them so a person has the same look on another system |
+| Theme, font size, compact, effects, shortcuts, windows on / off | `localStorage`, because the first paint needs them | Yes, but not in `readDeskUi()` yet: a "share all my UI settings" must add them |
+| Unsent forms (`form/draft.ts`) | `DeskDraftStore` | Never: company data, gone at logout |
+| Filters, sort and page a list was left with (`page/kept.ts`) | `sessionStorage` | Never: company data, gone at logout |
+
+A new thing to store goes into one of these by one question: would the user hand it to a colleague? A setting goes through `writeDeskPref`; company data never does.
+
+## Filters kept on a reload
+
+A list or report comes back as it was after a reload and after opening a record: column filters, sort and the applied filter panel. A page opened new (a menu pick, another browser tab) starts clean, so yesterday's search never hides today's rows; a filter wanted every day is saved in a layout tab. The grid footer names the filtered columns with a **Clear** button (Escape does the same).
+
+- **Where:** `page/kept.ts`, this browser tab's `sessionStorage`, one small record per company and user (`draftScope`), desk window, address and part. It is read at once, so the first request carries the filters, and written when a filter is applied, not per key.
+- **Not a setting:** filter text can name a party, so it is not in `readDeskUi()` (the settings a user downloads or shares), and the host drops it at logout with `clearDeskKept()`.
+- **On its own:** `useDeskGridLayouts` (every layout list) and `useDeskFilterLayouts`. A tab picked, saved or reset replaces what was kept.
+- **One line more:** a page with only a panel calls `useDeskKeptFilter(name).open(spec, values)` before its first load; server column filters take `useDeskColumnFilters({ keep: storageKey, onChange })`; an open tab or status is `useDeskKeptRef(name, initial)`; anything else is `useDeskKept(name)`.
+- **Never in a page dialog:** a dialog always opens fresh.
+
 ## Filter panel in layout tabs
 
 A page with a `DeskFilterPanel` can keep its filter in grid layouts, so people save tabs such as

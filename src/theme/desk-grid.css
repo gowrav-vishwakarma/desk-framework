@@ -1166,6 +1166,30 @@ body.desk-col-dragging {
   color: var(--desk-tone-danger);
 }
 
+.desk-grid .footer .desk-grid-filtered {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.desk-grid .footer .desk-grid-filtered-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.desk-grid .footer .desk-grid-filtered button {
+  flex-shrink: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--desk-focus, #2a6df4);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
 .desk-grid .footer .desk-filter-draft {
   padding: 0 8px;
   border: 1px dashed var(--desk-focus, #2a6df4);

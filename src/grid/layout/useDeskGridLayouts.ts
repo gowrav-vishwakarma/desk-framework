@@ -1,5 +1,6 @@
 import { computed, onMounted, reactive, ref, shallowRef, toValue, type MaybeRefOrGetter } from 'vue';
 import { readDeskPref, writeDeskPref } from '../../storage/deskPrefs';
+import { useDeskKept } from '../../page/kept';
 import { applyDeskGridSort } from '../listSort';
 import type { DeskColumn, DeskGridSortAction } from '../types';
 import {
@@ -92,6 +93,11 @@ export interface DeskGridViewState {
   sortDescending: boolean;
 }
 
+/** What the user filtered and sorted on top of a layout, kept while the page's window is open (`page/kept.ts`). */
+interface KeptView extends DeskGridViewState {
+  layout: string;
+}
+
 /** The filter text and sort a layout opens with. Without a saved sort the list is newest first. */
 export function layoutViewState(layout: DeskGridLayout | null | undefined): DeskGridViewState {
   const view = layout?.view;
@@ -120,9 +126,11 @@ export function useDeskGridLayouts(options: DeskGridLayoutsOptions) {
   const filterValues = shallowRef<Record<string, string>>({});
   /**
    * The active layout's saved filter-panel values and toggles. A new object each time a view is
-   * applied (tab switch, save, reset), so the page can watch it and reload.
+   * applied (tab switch, save, reset), so the page can watch it and reload. `opening`: the page is opening, not the
+   * user picking a view, so a filter kept for this window goes before the saved one.
    */
-  const viewPanel = shallowRef<{ panel: Record<string, unknown> | null; options: Record<string, boolean> }>({ panel: null, options: {} });
+  const viewPanel = shallowRef<{ panel: Record<string, unknown> | null; options: Record<string, boolean>; opening: boolean }>({ panel: null, options: {}, opening: true });
+  const keptView = useDeskKept<KeptView>(`list:${options.storageKey}`);
 
   const catalog = computed(() => toValue(options.catalog));
   const defaultColumns = computed(() => toValue(options.columns));
@@ -288,16 +296,36 @@ export function useDeskGridLayouts(options: DeskGridLayoutsOptions) {
     await writeDeskPref(key, next);
   }
 
-  /** The active layout's saved sort and filters replace what the user had. They are starting values only. */
-  function applyView(): void {
-    const state = layoutViewState(activeLayout.value);
+  /** The view kept for this window, when it was made on the active layout; filters on columns it no longer has are dropped. */
+  function keptState(): DeskGridViewState | null {
+    const found = keptView.read();
+    if (found?.layout !== active.value) return null;
+    return { ...found, filters: Object.fromEntries(Object.entries(found.filters).filter(([id]) => infoById.value.get(id)?.filterField)) };
+  }
+
+  /** Keep what the user filtered and sorted; nothing when it is what the layout opens with. */
+  function keepView(): void {
+    const own = layoutViewState(activeLayout.value);
+    const typed = Object.fromEntries(Object.entries(filterText).filter(([, text]) => text.trim()));
+    const ids = new Set([...Object.keys(typed), ...Object.keys(own.filters)]);
+    const same = sortColumn.value === own.sortColumn && sortDescending.value === own.sortDescending && [...ids].every((id) => (typed[id] ?? '') === (own.filters[id] ?? ''));
+    keptView.write(same ? null : { layout: active.value, filters: typed, sortColumn: sortColumn.value, sortDescending: sortDescending.value });
+  }
+
+  /**
+   * The active layout's saved sort and filters replace what the user had. They are starting values only. While the page
+   * opens (`opening`), what this window kept goes before them; a view the user picks, saves or resets drops it.
+   */
+  function applyView(opening = false): void {
+    if (!opening) keptView.write(null);
+    const state = (opening ? keptState() : null) ?? layoutViewState(activeLayout.value);
     for (const id of Object.keys(filterText)) delete filterText[id];
     Object.assign(filterText, state.filters);
     filterValues.value = state.filters;
     sortColumn.value = state.sortColumn;
     sortDescending.value = state.sortDescending;
     const view = activeLayout.value?.view;
-    viewPanel.value = { panel: view?.panel ? { ...view.panel } : null, options: { ...(view?.options ?? {}) } };
+    viewPanel.value = { panel: view?.panel ? { ...view.panel } : null, options: { ...(view?.options ?? {}) }, opening };
   }
 
   /**
@@ -412,12 +440,14 @@ export function useDeskGridLayouts(options: DeskGridLayoutsOptions) {
     if (!next) return false;
     sortColumn.value = next.sortColumn;
     sortDescending.value = next.sortDescending;
+    keepView();
     return true;
   }
 
   function onFilter(values: Record<string, string>): void {
     for (const id of Object.keys(filterText)) if (!(id in values)) delete filterText[id];
     Object.assign(filterText, values);
+    keepView();
   }
 
   function onHidden(ids: string[]): void {
@@ -426,7 +456,7 @@ export function useDeskGridLayouts(options: DeskGridLayoutsOptions) {
   }
 
   // Prefs are part of the gate before the first fetch, so the first request carries the saved view.
-  applyView();
+  applyView(true);
 
   onMounted(() => {
     if (rawCache.has(key)) return;
@@ -434,7 +464,7 @@ export function useDeskGridLayouts(options: DeskGridLayoutsOptions) {
       const next = readSaved(value);
       rawCache.set(key, next);
       saved.value = next;
-      applyView();
+      applyView(true);
       prefsReady.value = true;
     });
   });

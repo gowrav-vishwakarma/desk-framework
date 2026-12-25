@@ -4,6 +4,7 @@ import { useDeskGridDesigner } from '../grid/layout/useDeskGridDesigner';
 import { useDeskGridLayouts } from '../grid/layout/useDeskGridLayouts';
 import type { DeskCatalogField } from '../grid/layout/types';
 import type { DeskColumn } from '../grid/types';
+import { useDeskKept } from '../page/kept';
 import type { DeskToggles } from '../storage/deskToggles';
 import { deskSavedFilter, freezeDeskFilter, sameDeskFilter, thawDeskFilter } from './saved';
 import type { DeskFilterSpec, DeskFilterValues } from './types';
@@ -68,6 +69,15 @@ export function useDeskFilterLayouts<V extends DeskFilterValues>(options: DeskFi
     return { panel: freezeDeskFilter(spec, applied.value), options: saved };
   }
 
+  /** The panel applied on top of the open tab, kept while the page's window is open (`page/kept.ts`). */
+  const kept = useDeskKept<{ layout: string; panel: Record<string, unknown> }>(`panel:${options.storageKey}`);
+  watch(applied, (values) => kept.write(sameDeskFilter(spec, values, savedValues.value) ? null : { layout: layouts.active.value, panel: freezeDeskFilter(spec, values) }));
+
+  function openingValues(): V {
+    const found = layouts.viewPanel.value.opening ? kept.read() : null;
+    return found?.layout === layouts.active.value ? thawDeskFilter(spec, found.panel) : savedValues.value;
+  }
+
   const designer = useDeskGridDesigner(layouts, { currentView });
   const panelFilter = deskSavedFilter(spec);
 
@@ -76,7 +86,7 @@ export function useDeskFilterLayouts<V extends DeskFilterValues>(options: DeskFi
   function openView(): void {
     if (!allReady()) return;
     if (toggles) for (const item of toggles.items) toggles.screen[item.id] = savedToggle(item.id);
-    options.onOpen(savedValues.value);
+    options.onOpen(openingValues());
   }
 
   // A tab switch, a save or Reset to saved hands over a new view object.

@@ -340,6 +340,10 @@
         <span>Page {{ page ?? 1 }} of {{ pageCount ?? 1 }}</span>
         <a :class="{ disabled: (page ?? 1) >= (pageCount ?? 1) }" @click="emit('page', (page ?? 1) + 1)">Next</a>
       </template>
+      <span v-if="filteredBy" class="desk-grid-filtered" role="status" :title="`Filtered by ${filteredBy}`">
+        <span class="desk-grid-filtered-text">Filtered by <strong>{{ filteredBy }}</strong></span>
+        <button type="button" tabindex="-1" data-desk-field="grid-clear-filters" title="Show every row again" @mousedown.prevent @click="clearFilters">Clear</button>
+      </span>
       <span v-if="filterDraft" class="desk-filter-draft" role="status">
         Filter <strong>{{ filterDraftHeader }}</strong>: “{{ filterDraft.text }}” ·
         <template v-if="filterDraft.problem">{{ filterDraft.problem }}</template>
@@ -1990,6 +1994,9 @@ function otherChoiceFilter(column: DeskColumn): boolean {
 function hasFilters(): boolean {
   return Object.values(filters).some((text) => text !== '');
 }
+
+/** The columns holding a filter, hidden ones too: the footer names them, so a short list is never a mystery. */
+const filteredBy = computed(() => props.columns.filter((column) => filters[column.id]?.trim()).map((column) => column.header || column.id).join(', '));
 
 /** Empties every filter box, one `filter` emit. */
 function clearFilters(): void {

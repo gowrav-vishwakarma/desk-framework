@@ -1,4 +1,5 @@
 import { getCurrentInstance, onUnmounted, reactive, shallowRef, type ShallowRef } from 'vue';
+import { useDeskKept } from '../page/kept';
 
 export interface DeskColumnFiltersOptions {
   /** The filter text changed and has settled. Reload page 1 with it. */
@@ -8,6 +9,8 @@ export interface DeskColumnFiltersOptions {
    * (Enter, the header filter's Apply), not on every key, so there is nothing to wait for.
    */
   delay?: number;
+  /** The list's key: its filters are kept while the page's window is open (`page/kept.ts`), and `start` opens with them. */
+  keep?: string;
 }
 
 export interface DeskColumnFilters {
@@ -32,11 +35,12 @@ export interface DeskColumnFilters {
  * the settled text. The page turns it into its request, the same way `layouts.query` filters are.
  */
 export function useDeskColumnFilters(options: DeskColumnFiltersOptions): DeskColumnFilters {
-  const filters = reactive<Record<string, string>>({});
-  const start = shallowRef<Record<string, string>>({});
+  const kept = options.keep ? useDeskKept<Record<string, string>>(`columns:${options.keep}`) : null;
+  const start = shallowRef<Record<string, string>>(kept?.read() ?? {});
+  const filters = reactive<Record<string, string>>({ ...start.value });
   const delay = options.delay ?? 0;
   let timer: ReturnType<typeof setTimeout> | null = null;
-  let sent = '{}';
+  let sent = JSON.stringify(start.value);
 
   function settled(): Record<string, string> {
     const out: Record<string, string> = {};
@@ -51,6 +55,7 @@ export function useDeskColumnFilters(options: DeskColumnFiltersOptions): DeskCol
     if (key === sent) return;
     sent = key;
     start.value = next;
+    kept?.write(key === '{}' ? null : next);
     options.onChange(next);
   }
 
@@ -67,6 +72,7 @@ export function useDeskColumnFilters(options: DeskColumnFiltersOptions): DeskCol
     for (const id of Object.keys(filters)) delete filters[id];
     sent = '{}';
     start.value = {};
+    kept?.write(null);
   }
 
   if (getCurrentInstance()) {
