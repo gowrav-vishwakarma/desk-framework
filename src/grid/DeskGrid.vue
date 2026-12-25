@@ -51,6 +51,7 @@
               @contextmenu="onHeaderMenu(header, $event)"
             >
               <template v-if="!header.isPlaceholder">
+                <span v-if="headerReorderEnabled(header.isPlaceholder, header.column.id)" class="desk-col-grip" title="Drag to move the column" aria-hidden="true" />
                 <span class="desk-col-head">
                   <span>{{ headerLabel(header) }}<span v-if="mode === 'list' && sortColumn === header.column.id">{{ sortDescending ? ' ▼' : ' ▲' }}</span></span>
                   <span v-if="columnHasDialog(header.column.id)" class="desk-col-dialog" title="Dialog">

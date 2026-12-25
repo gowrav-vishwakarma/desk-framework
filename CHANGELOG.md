@@ -43,7 +43,7 @@ Append only: oldest first, each change an app can see or use added at the end un
 
 - **Lists come back as they were** after a reload or after opening a record: column filters, sort, applied panel [Filters kept on a reload]. Layout lists and reports have it on their own; a page with only a panel adds one line (`useDeskKeptFilter`). **Do:** pass `draftScope` in `configureDesk` (nothing is kept without it) and call `clearDeskKept()` at logout.
 - The grid footer names the filtered columns, with a Clear button.
-- **Columns move by dragging the header** (or Move left / Move right in its menu); the order is saved with the list, and Reset columns puts everything back [Column resize and reorder]. On by default for `list` and `report` grids with a `storageKey`; `:reorder-columns="false"` turns it off.
+- **Columns move by dragging the header** (a grip shows on hover; or Move left / Move right in its menu); the order is saved with the list, and Reset columns puts everything back [Column resize and reorder]. On by default for `list` and `report` grids with a `storageKey`; `:reorder-columns="false"` turns it off.
 - A third header click clears the sort. Resizing a column never sorts. The ≡ menu closes on a click outside. **Do:** a page with its own sort handler uses `applyDeskGridSort` and passes `sort-column` / `sort-descending`, or its third click does nothing.
 - Lists offer a filter or a sort only where it works; wrong text says why [Columns that do not filter or sort].
 - A pick-list choice can stand for rows with no value: `filterChoices: [{ value, label, unset: true }]`.

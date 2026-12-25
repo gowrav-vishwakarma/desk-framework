@@ -711,6 +711,32 @@
   touch-action: none;
 }
 
+/* The mark that a header drags: two rows of dots in its top padding, on hover, so no header text moves or is covered. */
+.desk-grid .systable thead th .desk-col-grip {
+  position: absolute;
+  top: 1px;
+  left: 50%;
+  width: 20px;
+  height: 8px;
+  transform: translateX(-50%);
+  background: radial-gradient(circle, currentColor 1px, transparent 1.3px) center / 4px 4px;
+  opacity: 0;
+  cursor: grab;
+}
+
+.desk-grid .systable thead th:hover .desk-col-grip,
+.desk-grid .systable thead th.desk-col-moving .desk-col-grip {
+  opacity: 0.55;
+}
+
+.desk-grid .systable thead th .desk-col-grip:hover {
+  opacity: 1;
+}
+
+body.desk-col-dragging .desk-col-grip {
+  cursor: grabbing;
+}
+
 .desk-grid .systable thead th.desk-col-drop-before {
   box-shadow: inset 3px 0 0 var(--desk-header-focus, #0d6efd);
 }

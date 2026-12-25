@@ -740,7 +740,7 @@ Arrow keys move in the menu. Enter or Space toggles the highlighted row. Escape 
 
 `resizeColumns` is on by default. Drag the right edge of a header to change width. With `storageKey`, widths are saved under `grid-widths:<storageKey>`.
 
-Drag a header to move its column; a click still sorts. `reorderColumns` is on by default for `list` and `report` grids with a `storageKey`, off for the others and for a grid with column groups. The pick column and pinned columns stay in place, as do the row numbers and Actions. The header menu has Move left and Move right. The order is saved under `grid-order:<storageKey>` with the page's own order it was made on: when the page or the layout designer reorders its columns, the new order shows.
+Drag a header to move its column (a grip shows at its top on hover); a click still sorts. `reorderColumns` is on by default for `list` and `report` grids with a `storageKey`, off for the others and for a grid with column groups. The pick column and pinned columns stay in place, as do the row numbers and Actions. The header menu has Move left and Move right. The order is saved under `grid-order:<storageKey>` with the page's own order it was made on: when the page or the layout designer reorders its columns, the new order shows.
 
 `DeskColumn.pin` is `start` or `end`. Pinned columns stay at the left or right in definition order; only unpinned columns reorder. Resize still applies to pinned columns unless the grid sets `:resize-columns="false"`.
 
