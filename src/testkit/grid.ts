@@ -1,3 +1,5 @@
+import { deskUntilDialog } from './dialog';
+import { deskLimit } from './timing';
 import { expectOk } from './user';
 import type { DeskClient } from './client';
 import { DESK_ROW_MORE_ACTION, deskLocators } from './locators';
@@ -69,7 +71,7 @@ export async function deskPageSize(client: DeskClient, grid: string, size: numbe
 
 /** Wait until the grid has finished loading and is showing `expected` rows. */
 export async function deskUntilRowCount(client: DeskClient, grid: string, expected: number, timeoutMs = 20_000): Promise<void> {
-  const deadline = Date.now() + timeoutMs;
+  const deadline = Date.now() + deskLimit(timeoutMs);
   let last = -1;
   let reported: number | null = null;
   while (Date.now() < deadline) {
@@ -106,7 +108,7 @@ export async function deskCountRows(
  */
 export async function deskFindRow(client: DeskClient, grid: string, column: string, text: string, timeoutMs = 15_000): Promise<DeskShownRow> {
   expectOk(await client.act(grid, 'filter', { col: column, text }), `filter ${column} on ${grid}`);
-  const deadline = Date.now() + timeoutMs;
+  const deadline = Date.now() + deskLimit(timeoutMs);
   let last: DeskShownRow[] = [];
   while (Date.now() < deadline) {
     await client.waitIdle();
@@ -124,7 +126,7 @@ export async function deskFindRow(client: DeskClient, grid: string, column: stri
  * look for it, until the list answers without it. Throws with the rows still shown.
  */
 export async function deskExpectNoRow(client: DeskClient, grid: string, column: string, text: string, timeoutMs = 10_000): Promise<void> {
-  const deadline = Date.now() + timeoutMs;
+  const deadline = Date.now() + deskLimit(timeoutMs);
   let last: DeskShownRow[] = [];
   while (Date.now() < deadline) {
     expectOk(await client.act(grid, 'filter', { col: column, text }), `filter ${column} on ${grid}`);
@@ -166,7 +168,7 @@ export async function deskFilterColumn(page: DeskUserPage, client: DeskClient, g
   // A list answers its filter a moment later (a server page): wait until the rows on screen are the filtered ones (each
   // showing the text in that column) or the list is empty, so the caller never reads the rows of the previous filter.
   const wanted = text.trim().toLowerCase();
-  const deadline = Date.now() + 10_000;
+  const deadline = Date.now() + deskLimit(10_000);
   while (Date.now() < deadline) {
     const view = await client.read<DeskGridView>(grid).catch(() => null);
     const rows = view?.rows ?? [];
@@ -198,21 +200,21 @@ export async function deskRunRowAction(
   await client.waitIdle();
   const key = typeof row === 'string' ? await deskRowKeyShowing(page, client, grid, row, options.column) : row.key;
   const tr = page.locator(deskLocators.within(grid, deskLocators.row(key))).first();
-  await tr.waitFor({ state: 'attached', timeout: 3000 }).catch(() => {
+  await tr.waitFor({ state: 'attached', timeout: deskLimit(3000) }).catch(() => {
     throw new Error(`no row with key ${JSON.stringify(key)} on screen in ${grid}`);
   });
   const button = page.locator(deskLocators.rowActionIn(grid, action, key)).first();
-  if (await button.count()) await button.click({ timeout: 5000 });
+  if (await button.count()) await button.click({ timeout: deskLimit(5000) });
   else {
-    await page.locator(deskLocators.rowActionIn(grid, DESK_ROW_MORE_ACTION, key)).first().click({ timeout: 5000 });
-    await page.locator(deskLocators.rowMenuItem(grid, action, key)).first().click({ timeout: 5000 });
+    await page.locator(deskLocators.rowActionIn(grid, DESK_ROW_MORE_ACTION, key)).first().click({ timeout: deskLimit(5000) });
+    await page.locator(deskLocators.rowMenuItem(grid, action, key)).first().click({ timeout: deskLimit(5000) });
   }
   await client.waitIdle();
   // An action that confirms opens its dialog a moment after the click: wait for it (`isVisible` does not wait), or a
   // late dialog is left for someone else to answer and the action runs after the caller has moved on.
   const confirm = page.locator(deskLocators.field(answer === 'yes' ? 'confirm-yes' : 'confirm-no')).first();
   const asked = await confirm
-    .waitFor({ state: 'visible', timeout: 2000 })
+    .waitFor({ state: 'visible', timeout: deskLimit(2000) })
     .then(() => true)
     .catch(() => false);
   if (asked) {
@@ -240,7 +242,8 @@ export async function deskRowKeyShowing(page: DeskUserPage, client: DeskClient, 
     await deskFilterColumn(page, client, grid, column, text);
     row = find();
   }
-  for (let tries = 0; (await row.count()) === 0 && tries < 30; tries += 1) await new Promise((resolve) => setTimeout(resolve, 100));
+  const shownBy = Date.now() + deskLimit(3_000);
+  while ((await row.count()) === 0 && Date.now() < shownBy) await new Promise((resolve) => setTimeout(resolve, 100));
   if ((await row.count()) === 0) throw new Error(`no row showing ${JSON.stringify(text)} on screen in ${grid}`);
   const key = await row.evaluate((element) => element.getAttribute('data-desk-row') ?? '');
   if (!key) throw new Error(`the row showing ${JSON.stringify(text)} in ${grid} has no data-desk-row key`);
@@ -277,7 +280,7 @@ export async function deskRunRowActionDirect(
  */
 export async function deskClickCell(page: DeskUserPage, grid: string, row: number, column: string): Promise<void> {
   const cell = page.locator(deskLocators.node(grid)).first().locator(deskLocators.gridCell(row, column)).first();
-  await cell.waitFor({ state: 'visible', timeout: 5000 });
+  await cell.waitFor({ state: 'visible', timeout: deskLimit(5000) });
   const aim = () =>
     cell.evaluate((el) => {
       el.scrollIntoView({ block: 'nearest', inline: 'nearest' });
@@ -371,8 +374,8 @@ export async function deskPickInCell(
  */
 async function pickWhenAnswered(page: DeskUserPage, client: DeskClient, wanted: string, timeoutMs: number, pickKey: string, exact = false): Promise<boolean> {
   const shows = (shown: string): boolean => (exact ? showsWords(shown, wanted) : shown.includes(wanted));
-  const deadline = Date.now() + timeoutMs;
-  const answeredBy = Date.now() + Math.min(3000, timeoutMs);
+  const deadline = Date.now() + deskLimit(timeoutMs);
+  const answeredBy = Date.now() + deskLimit(Math.min(3000, timeoutMs));
   const list = page.locator(deskLocators.lookupList).first();
   for (let moves = 0; Date.now() < deadline; ) {
     const state = (await list.count())
@@ -501,14 +504,6 @@ export async function deskToolbarOffers(client: DeskClient, id: string): Promise
   return (listed.result?.buttons ?? []).some((button) => button.id === id || button.label === id);
 }
 
-async function untilDialog(client: DeskClient, timeoutMs: number): Promise<void> {
-  const deadline = Date.now() + timeoutMs;
-  while (Date.now() < deadline) {
-    if ((await client.describe('top')).kind === 'dialog') return;
-    await new Promise((resolve) => setTimeout(resolve, 100));
-  }
-}
-
 /**
  * Enter one line in an entry grid as a person does: take the blank row (the one whose `blankColumn` is empty, where
  * the grid keeps its new row), then edit each column in the order given with `deskEditCell` (typed, chosen or picked
@@ -540,7 +535,7 @@ export async function deskEnterRow(
     await deskEditCell(page, client, grid, index, column, value);
     // A column that opens a dialog after an edit (the grid says so) gets a moment for it to appear, as a person waits.
     const view = await gridColumn(client, grid, column);
-    if (view.dialog && view.when !== 'never') await untilDialog(client, 1500);
+    if (view.dialog && view.when !== 'never') await deskUntilDialog(client, 1500);
     for (let answered = 0; answered < 4; answered += 1) {
       const top = await client.describe('top');
       if (top.kind !== 'dialog' || top.path === host) break;

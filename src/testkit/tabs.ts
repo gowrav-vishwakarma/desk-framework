@@ -1,3 +1,4 @@
+import { deskLimit } from './timing';
 import type { DeskClient } from './client';
 import { deskLocators } from './locators';
 import type { DeskUserPage } from './types';
@@ -23,7 +24,7 @@ export async function deskOpenTab(page: DeskUserPage, client: DeskClient, tabs: 
   const ids = await deskTabIds(client, tabs);
   if (!ids.includes(id)) throw new Error(`${tabs} has no tab ${id}; it offers ${ids.join(', ') || 'none'}`);
   await page.locator(deskLocators.node(tabs)).first().locator(deskLocators.tab(id)).first().click();
-  const deadline = Date.now() + timeoutMs;
+  const deadline = Date.now() + deskLimit(timeoutMs);
   let active: string | undefined;
   while (Date.now() < deadline) {
     active = (await client.read<DeskTabsView>(tabs)).active;
