@@ -1,3 +1,4 @@
+import { deskLimit } from './timing';
 import type { DeskAuditFinding, DeskOutcome, DeskPage, DeskRows, DeskSetSpec } from './types';
 import type { DeskDialogView } from '../form/dialogSays';
 
@@ -85,7 +86,7 @@ export function createDeskClient(page: DeskPage): DeskClient {
         if (prepared.click) {
           let problem: string | null = null;
           try {
-            await page.locator(prepared.selector).first().click({ timeout: CLICK_TIMEOUT });
+            await page.locator(prepared.selector).first().click({ timeout: deskLimit(CLICK_TIMEOUT) });
           } catch (error) {
             problem = clickProblem(error);
           }

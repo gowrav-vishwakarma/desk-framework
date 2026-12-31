@@ -1,3 +1,4 @@
+import { deskLimit } from './timing';
 import { deskLocators } from './locators';
 import type { DeskLocator, DeskUserPage } from './types';
 
@@ -40,7 +41,7 @@ export async function deskMenuBarPick(page: DeskUserPage, bar: string, top: stri
     await flyout.waitFor({ state: 'visible' });
     if (pace) await sleep(pace);
     const button = flyout.locator(':scope > .desk-flyout-row > button').filter({ hasText: flyoutLabel(label) }).first();
-    if (!(await button.isVisible({ timeout: 2_000 }))) {
+    if (!(await button.isVisible({ timeout: deskLimit(2_000) }))) {
       throw new Error(`Menu ${[String(top), ...path.slice(0, index)].join(' › ')}: no item "${label}"`);
     }
     if (index === path.length - 1) {

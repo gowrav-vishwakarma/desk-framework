@@ -30,7 +30,8 @@ export {
   type DeskShownRow,
 } from './grid';
 export { deskLocators, deskRowActionIdIn, DESK_ROW_MORE_ACTION } from './locators';
-export { deskDialog, deskDialogReasons } from './dialog';
+export { deskAnswer, deskDialog, deskDialogReasons, deskUntilDialog } from './dialog';
+export { deskLimit, deskTimeFactor, setDeskTimeFactor } from './timing';
 export type { DeskDialogAnswer, DeskDialogAskedField, DeskDialogReason, DeskDialogView } from '../form/dialogSays';
 export { deskPickFile, type DeskFileChooser } from './files';
 export { deskMenuBarPick, type DeskMenuBarPickOptions } from './menuBar';
