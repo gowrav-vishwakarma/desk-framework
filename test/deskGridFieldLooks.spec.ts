@@ -1,5 +1,8 @@
-import { mount } from '@vue/test-utils';
-import { describe, expect, it } from 'vitest';
+import { flushPromises, mount } from '@vue/test-utils';
+import { describe, expect, it, vi } from 'vitest';
+import DeskGrid from '../src/grid/DeskGrid.vue';
+import { createDeskDriver } from '../src/automation/driver';
+import { configureDesk, deskHost } from '../src/host';
 import DeskCellBlocks from '../src/grid/DeskCellBlocks.vue';
 import { blocksText, cellBlocks, cleanLayout, cloneLayout, shippedLayout, wordsText } from '../src/grid/layout/compile';
 import type { DeskFieldCatalog } from '../src/grid/layout/types';
@@ -192,5 +195,24 @@ describe('two values: a saved layout opens with its values again', () => {
     expect(wrapper.get('details').attributes('open')).toBeUndefined();
     await wrapper.get('[data-desk-field="grid-layout-two-values-apply"]').trigger('click');
     expect(wrapper.emitted('update:rules')![1]![0]).toEqual(twoValueRules('tick-only', ['Yes']));
+  });
+});
+
+describe('what a reader sees in a cell', () => {
+  it('a dropdown cell reads its option label, as on screen; its value stays the stored one', async () => {
+    vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} });
+    const before = deskHost();
+    configureDesk({ ...before, automation: { ...before.automation, enabled: () => true } });
+    const options = [{ value: 'Y', label: 'Yes' }, { value: 'N', label: 'No' }];
+    const wrapper = mount(DeskGrid, { props: { mode: 'entry', fieldId: 'lines', rows: [{ id: 1, rcm: 'Y', note: 'Rent' }], columns: [{ id: 'rcm', header: 'RCM', editor: 'select', options }, { id: 'note', header: 'Note' }] }, attachTo: document.body });
+    await flushPromises();
+    try {
+      const read = createDeskDriver().read('grid:lines') as { rows: Array<{ cells: Record<string, { value: unknown; shown: string }> }> };
+      expect(read.rows[0]!.cells.rcm).toMatchObject({ value: 'Y', shown: 'Yes' });
+      expect(read.rows[0]!.cells.note).toMatchObject({ value: 'Rent', shown: 'Rent' });
+    } finally {
+      wrapper.unmount();
+      configureDesk(before);
+    }
   });
 });

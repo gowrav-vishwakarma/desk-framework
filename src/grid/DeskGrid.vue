@@ -3767,7 +3767,8 @@ function automationCell(row: DeskGridRow, column: DeskColumn): { value: unknown;
   const raw = column.relation ? (row[column.relation.as] as Record<string, unknown> | undefined)?.[column.relation.field] : row[column.id];
   let text: string;
   try {
-    text = cellText(column, row);
+    // What the cell shows: a dropdown cell's option label (as on screen), else its text.
+    text = optionLabel(column, row);
   } catch {
     text = '';
   }
