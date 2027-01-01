@@ -143,6 +143,7 @@ export function useDeskFormDirty<T extends object>(source: () => T, options: Des
       read: draftOptions.read ?? source,
       apply: draftOptions.apply ?? ((saved) => void Object.assign(source(), saved)),
       dirty: () => dirty.value,
+      version: () => current.value,
       takeBaseline() {
         baseline.value = current.value;
         quiet.value = false;
