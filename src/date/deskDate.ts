@@ -334,6 +334,26 @@ export function parseDeskMonth(text: string): string | null {
   return a.length <= 2 ? firstOfMonth(monthYear(b), Number(a)) : null;
 }
 
+/** The day a typed month stands for: a manufacturing month its first day, an expiry month its last. */
+export type DeskMonthDay = 'first' | 'last';
+
+/** A month (any day of it) as its first or last day. */
+export function monthDay(iso: string, day: DeskMonthDay): string {
+  const parts = splitIso(iso);
+  if (!parts) return iso;
+  return ymd(parts.y, parts.m, day === 'last' ? new Date(parts.y, parts.m, 0).getDate() : 1);
+}
+
+/**
+ * A month and its full year typed where a day is asked (`12/2026`, `dec 2026`), as that month's first or last day; null
+ * for anything else, a day and month without a year (`12/12`) among them.
+ */
+export function parseMonthAsDay(text: string, day: DeskMonthDay): string | null {
+  if (!/^\s*(\d{1,2}\s*[\s/.,-]|[a-z]+[\s/.,-]*)\s*\d{4}\s*$/i.test(text)) return null;
+  const month = parseDeskMonth(text);
+  return month === null ? null : monthDay(month, day);
+}
+
 /** Face for a stored month: `Mar 2027`. Text that is not a stored date is returned unchanged. */
 export function formatDeskMonth(iso: string): string {
   const parts = splitIso(iso);

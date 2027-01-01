@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { formatDeskDate, formatDeskMonth, maskDateDigits, parseDeskDate, parseDeskMonth } from '../src/date/deskDate';
+import { parseEditorValue } from '../src/grid/display';
 
 const today = '2026-10-12';
 const dmy = { order: 'dmy' as const, today };
@@ -126,5 +127,27 @@ describe('a month column (grid)', () => {
     expect(parseEditorValue('month', '  ')).toBeNull();
     expect(parseEditorValue('month', '13/2027')).toBe('13/2027');
     expect(headerFilterKind('month')).toBe('date');
+  });
+});
+
+describe('a typed month as a day (`monthDay`: an expiry month its last day, a manufacturing month its first)', () => {
+  it('a date cell takes a month and its year, and still a day; without `monthDay` only a day', () => {
+    for (const text of ['12/2026', '12-2026', '12 2026', 'dec 2026', 'Dec2026']) {
+      expect(parseEditorValue('date', text, 'last'), text).toBe('2026-12-31');
+      expect(parseEditorValue('date', text, 'first'), text).toBe('2026-12-01');
+    }
+    expect(parseEditorValue('date', '2/2028', 'last')).toBe('2028-02-29');
+    expect(parseEditorValue('date', '15/12/2026', 'last')).toBe('2026-12-15');
+    expect(parseEditorValue('date', '2026-12-15', 'last')).toBe('2026-12-15');
+    expect(parseEditorValue('date', '13/2026', 'last')).toBe('13/2026');
+    expect(parseEditorValue('date', '12/2026')).toBe('12/2026');
+  });
+
+  it('a month cell keeps the last day with `last`; left on the same month, the stored day stays', () => {
+    expect(parseEditorValue('month', '12/26', 'last')).toBe('2026-12-31');
+    expect(parseEditorValue('month', '12/26')).toBe('2026-12-01');
+    expect(parseEditorValue('month', 'Dec 2026', 'last', '2026-12-01')).toBe('2026-12-01');
+    expect(parseEditorValue('month', 'Jan 2027', 'last', '2026-12-01')).toBe('2027-01-31');
+    expect(parseEditorValue('month', '', 'last', '2026-12-01')).toBeNull();
   });
 });

@@ -1,6 +1,6 @@
 import type { DeskColumn, DeskGridRow, DeskLookupConfig, DeskSelectOption, DeskSummary } from './types';
 import { currencyLines, formatDeskNumber, placesFor, roundDeskDecimal } from '../currency/money';
-import { formatDeskDate, formatDeskMonth, parseDeskDate, parseDeskMonth, splitIso } from '../date/deskDate';
+import { formatDeskDate, formatDeskMonth, monthDay, parseDeskDate, parseDeskMonth, parseMonthAsDay, splitIso, type DeskMonthDay } from '../date/deskDate';
 import { dateParseOptions, datePrefs, ensureDatePrefs } from '../date/datePrefs';
 import { blocksText } from './layout/compile';
 
@@ -138,7 +138,11 @@ export function asNumber(value: unknown): number | null {
   return null;
 }
 
-export function parseEditorValue(kind: string | undefined, text: string): unknown {
+/**
+ * What was typed, as its editor keeps it. `day`: the day a typed month stands for (a column's or setting's `monthDay`);
+ * `stored`: what the cell held, kept when a month cell is left on the same month.
+ */
+export function parseEditorValue(kind: string | undefined, text: string, day?: DeskMonthDay, stored?: unknown): unknown {
   if (kind === 'number' || kind === 'currency') {
     if (text.trim() === '') return null;
     const value = Number(text);
@@ -148,12 +152,14 @@ export function parseEditorValue(kind: string | undefined, text: string): unknow
   if (kind === 'month') {
     const trimmed = text.trim();
     if (trimmed === '') return null;
-    return parseDeskMonth(trimmed) ?? trimmed;
+    const month = parseDeskMonth(trimmed);
+    if (month === null || !day) return month ?? trimmed;
+    return typeof stored === 'string' && parseDeskMonth(stored) === month ? stored : monthDay(month, day);
   }
   if (kind === 'date') {
     const trimmed = text.trim();
     if (trimmed === '') return null;
-    return parseDeskDate(trimmed, dateParseOptions()) ?? trimmed;
+    return (day && parseMonthAsDay(trimmed, day)) || (parseDeskDate(trimmed, dateParseOptions()) ?? trimmed);
   }
   return text;
 }

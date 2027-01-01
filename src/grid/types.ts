@@ -1,3 +1,4 @@
+import type { DeskMonthDay } from '../date/deskDate';
 import type { DeskPickLook } from './pick';
 import type { DeskTyping } from '../form/typing';
 import type { DeskDecimalKind, DeskMoneyFrom, DeskMoneyView } from '../currency/money';
@@ -239,6 +240,11 @@ export interface DeskColumn<T extends Record<string, unknown> = Record<string, u
    * currency cell takes numbers only); a column's own filter replaces it, `null` keeps everything typed.
    */
   typing?: DeskTyping | null;
+  /**
+   * A `date` or `month` column: the day a typed month stands for. `12/2026` is 1 Dec with `first` (a manufacturing month),
+   * 31 Dec with `last` (an expiry month). Without it a date cell takes only a day, and a month cell keeps the 1st.
+   */
+  monthDay?: DeskMonthDay;
   readonly?: boolean | ((row: T) => boolean);
   /**
    * The grid's row-pick column (one per grid, `grid/pick.ts`): shows ✓ for a picked row; Y / N / Space / a double-click pick

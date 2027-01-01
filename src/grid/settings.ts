@@ -1,3 +1,4 @@
+import type { DeskMonthDay } from '../date/deskDate';
 import type { DeskFileCellOptions } from '../files/useDeskFileCell';
 import type { DeskLookupConfig, DeskSelectOption } from './types';
 
@@ -20,6 +21,8 @@ export interface DeskSetting {
   file?: DeskFileCellOptions;
   /** A `number` shown at rest with exactly these places (1250.5 → 1250.500 at 3); what is typed and stored is untouched. */
   decimals?: number;
+  /** A `date` or `month` setting: the day a typed month stands for, `first` or `last` (a grid column's `monthDay`). */
+  monthDay?: DeskMonthDay;
   /** A readonly value is shown but the cursor never lands on it. */
   readonly?: boolean;
   hint?: string;
