@@ -416,7 +416,14 @@ function valueTitle(setting: DeskSetting): string {
 }
 
 function moveTo(cell: DeskSettingsCell | null): void {
-  if (cell) current.value = cell.key;
+  if (!cell) return;
+  current.value = cell.key;
+  void nextTick(() => showCell(cell.key));
+}
+
+/** The cursor stays on screen on a sheet longer than the page. */
+function showCell(key: string): void {
+  scroller.value?.querySelector<HTMLElement>(`[data-setting="${CSS.escape(key)}"]`)?.scrollIntoView?.({ block: 'nearest' });
 }
 
 /** Write the open editor. Nothing is sent when the value did not change or does not parse. */
@@ -786,6 +793,13 @@ function onKey(event: KeyboardEvent): void {
           event.preventDefault();
           return;
         }
+        // Space opens a choice, as Enter does (and as on any list box).
+        if (setting && !setting.readonly && (setting.editor === 'select' || setting.editor === 'check')) {
+          claimDeskKey(event);
+          event.preventDefault();
+          startEdit();
+          return;
+        }
       }
       if (event.key.length === 1) {
         const setting = current.value ? settings.value.get(current.value) : undefined;
@@ -875,7 +889,7 @@ function landOn(key: string): boolean {
   if (!cell || !scroller.value) return false;
   moveTo(cell);
   scroller.value.focus();
-  scroller.value.querySelector<HTMLElement>(`[data-setting="${CSS.escape(key)}"]`)?.scrollIntoView({ block: 'nearest' });
+  showCell(key);
   return true;
 }
 

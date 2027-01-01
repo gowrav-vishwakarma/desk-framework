@@ -233,9 +233,14 @@ const showHead = computed(() => props.lookup.columns.length > 1 || Boolean(props
 const colSpan = computed(() => props.lookup.columns.length + (props.lookup.star ? 1 : 0) + (props.multiple ? 1 : 0));
 
 /** The open list should rest on the value already in the box, not the first row. */
+/** The user deleted the value's text in a box that offers "---": leaving it so clears the value, as picking "---" does. */
+function emptied(): boolean {
+  return !props.multiple && allowsBlank.value && browsing.value && !byFocus && draft.value.trim() === '' && text.value.trim() !== '';
+}
+
 function indexOfCurrent(rows: Record<string, unknown>[]): number {
   const current = text.value.trim();
-  if (!current) return 0;
+  if (!current || emptied()) return 0;
   const index = rows.findIndex((row) => {
     if (lookupField(row, props.lookup.labelKey) === current) return true;
     return props.lookup.labelKey !== 'code' && lookupField(row, 'code') === current;
@@ -412,6 +417,11 @@ function onBlur(): void {
   blurTimer = setTimeout(() => {
     if (document.activeElement === box.value) return;
     enterWaits = false;
+    // A grid settles its own cell when focus leaves it.
+    if (props.variant !== 'grid' && emptied()) {
+      choose({ ...DESK_BLANK_HIT });
+      return;
+    }
     open.value = false;
     browsing.value = false;
     draft.value = text.value;
@@ -739,7 +749,8 @@ function onKey(event: KeyboardEvent): void {
     }
     // Rows still answering an older text are not picked from.
     const highlighted = open.value && !searchDue() ? shown.value[active.value] : undefined;
-    if (highlighted && lookupField(highlighted, props.lookup.labelKey) !== text.value) choose(highlighted);
+    if (emptied()) choose({ ...DESK_BLANK_HIT });
+    else if (highlighted && lookupField(highlighted, props.lookup.labelKey) !== text.value) choose(highlighted);
     open.value = false;
     browsing.value = false;
     if (event.shiftKey) emit('back', event.key === 'Enter' ? 'enter' : 'tab');

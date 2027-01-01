@@ -225,3 +225,49 @@ describe("a column's hint", () => {
     wrapper.unmount();
   });
 });
+
+describe('a value deleted from a box', () => {
+  const field = (blank: boolean) => {
+    box().unmount();
+    return mount(DeskLookupBox, {
+      props: { modelValue: 'Sundry Debtors', lookup: { labelKey: 'name', valueKey: 'id', columns: [{ id: 'name', header: 'Group', field: 'name' }], minChars: 0, ...(blank ? { blank: true } : {}) } },
+      attachTo: document.body,
+    });
+  };
+  const leave = {
+    // The focus goes on with Tab (the page's own work), so the box is left too.
+    Tab: async (wrapper: ReturnType<typeof field>) => {
+      await wrapper.get('input').trigger('keydown', { key: 'Tab' });
+      (wrapper.get('input').element as HTMLInputElement).blur();
+      await wrapper.get('input').trigger('blur');
+    },
+    Enter: (wrapper: ReturnType<typeof field>) => wrapper.get('input').trigger('keydown', { key: 'Enter' }),
+    click: (wrapper: ReturnType<typeof field>) => wrapper.get('input').trigger('blur'),
+  };
+  for (const [how, go] of Object.entries(leave)) {
+    it(`and left by ${how}: cleared where the list offers "---", kept where it does not`, async () => {
+      vi.useFakeTimers();
+      for (const [blank, left] of [[true, ''], [false, 'Sundry Debtors']] as const) {
+        const wrapper = field(blank);
+        await type(wrapper, '');
+        await vi.advanceTimersByTimeAsync(500);
+        await flushPromises();
+        await go(wrapper);
+        await vi.advanceTimersByTimeAsync(500);
+        await flushPromises();
+        expect([(wrapper.emitted('update:modelValue')?.at(-1) ?? ['Sundry Debtors'])[0], (wrapper.get('input').element as HTMLInputElement).value]).toEqual([left, left]);
+        wrapper.unmount();
+      }
+    });
+  }
+  it('a box only opened and passed keeps its value', async () => {
+    vi.useFakeTimers();
+    const wrapper = field(true);
+    await wrapper.get('input').trigger('keydown', { key: 'ArrowDown' });
+    await vi.advanceTimersByTimeAsync(300);
+    await leave.click(wrapper);
+    await vi.advanceTimersByTimeAsync(300);
+    expect(wrapper.emitted('update:modelValue')).toBeUndefined();
+    wrapper.unmount();
+  });
+});

@@ -59,6 +59,21 @@ describe('desk windows', () => {
     deskWindowsOn.value = true;
   });
 
+  it('a window left on a passing page (a print) goes back to its menu page when picked again; left on a form it stays there', async () => {
+    const router = makeRouter();
+    await router.push('/c1');
+    const stop = installDeskWindows(router, { ...config, passing: (path) => path.includes('/print/') });
+    await openDeskWindow('/c1/invoices');
+    await router.push('/c1/invoices/print/7');
+    await openDeskWindow('/c1/invoices');
+    expect([router.currentRoute.value.fullPath, deskWindows.value.length]).toEqual(['/c1/invoices', 1]);
+    await router.push('/c1/invoices/edit/7');
+    await openDeskWindow('/c1/items');
+    await openDeskWindow('/c1/invoices');
+    expect([router.currentRoute.value.fullPath, deskWindows.value.length]).toEqual(['/c1/invoices/edit/7', 2]);
+    stop();
+  });
+
   it('an opening is desk work (waitIdle) until its page is on screen, or until the page left asks about unsaved changes', async () => {
     // A page's code loads once (the router keeps it): one slow page per pass.
     let load: () => void = () => undefined;

@@ -69,6 +69,11 @@ export interface DeskWindowsConfig {
    * form serves both). Each value gets its own window and its own page; any other query is the same page.
    */
   pageQuery?: readonly string[];
+  /**
+   * Pages a window only passes through (a print page opened from its list): picking the menu row that opened the window
+   * goes back to that row's page in it, where any other page (a form half typed) comes back as it was left.
+   */
+  passing?: (path: string) => boolean;
   /** How many windows stay alive off screen; older ones (without unsaved changes) reload when shown. */
   maxKept?: number;
   /**
@@ -363,7 +368,7 @@ async function openWindow(fullPath: string): Promise<void> {
   if (open) {
     toFront(open);
     const relink = Object.keys(resolved.query).length > 0 && deskPageKey(open.fullPath) === origin && open.fullPath !== resolved.fullPath;
-    if (relink) await go(resolved.fullPath, open.id);
+    if (relink || (deskPageKey(open.fullPath) !== origin && config?.passing?.(pathOf(open.fullPath)))) await go(resolved.fullPath, open.id);
     else await activateDeskWindow(open.id);
     persist();
     return;

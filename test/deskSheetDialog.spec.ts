@@ -46,6 +46,36 @@ describe('sheet dialog', () => {
     wrapper.unmount();
   });
 
+  it('the cursor is scrolled into view as it moves; Space opens a choice', async () => {
+    const seen: (string | null)[] = [];
+    const proto = Element.prototype as { scrollIntoView?: unknown };
+    const before = proto.scrollIntoView;
+    proto.scrollIntoView = function (this: Element) { seen.push(this.getAttribute('data-setting')); };
+    const Harness = defineComponent({
+      components: { DeskSettingsGrid },
+      setup: () => ({
+        rows: sectionRows('f', 'Fields', [
+          { key: 'a', label: 'A', editor: 'text' },
+          { key: 'b', label: 'B', editor: 'select', options: [{ label: 'One', value: '1' }, { label: 'Two', value: '2' }] },
+        ]),
+        read: () => '1',
+      }),
+      template: `<DeskSettingsGrid :rows="rows" :read="read" />`,
+    });
+    const wrapper = mount(Harness, { attachTo: document.body });
+    await nextTick();
+    const grid = wrapper.get('.table-content');
+    await grid.trigger('keydown', { key: 'Tab' });
+    await nextTick();
+    expect(seen.at(-1)).toBe('b');
+    expect(wrapper.find('.desk-combo').exists()).toBe(false);
+    await grid.trigger('keydown', { key: ' ' });
+    await nextTick();
+    expect(wrapper.find('.desk-combo').exists()).toBe(true);
+    wrapper.unmount();
+    proto.scrollIntoView = before;
+  });
+
   it('the close button runs beforeClose and stays open when that says no', async () => {
     let asked = 0;
     const Harness = defineComponent({

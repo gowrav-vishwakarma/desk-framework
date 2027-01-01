@@ -35,7 +35,7 @@
       />
     </label>
     <Teleport to="body">
-      <div v-if="open" class="desk-currency-pop" :style="popStyle">
+      <div v-if="open" ref="pop" class="desk-currency-pop" :style="popStyle">
         <button
           v-for="(row, index) in filtered"
           :key="row.code"
@@ -108,6 +108,7 @@ const invalid = ref(false);
 const draft = ref('');
 const open = ref(false);
 const active = ref(0);
+const pop = ref<HTMLElement | null>(null);
 const rows = ref<CurrencyRow[]>([]);
 const popStyle = ref({ top: '0px', left: '0px', width: '240px' });
 /** A pick focuses the box again. That focus must not open the list a second time. */
@@ -176,6 +177,12 @@ async function showList(): Promise<void> {
   const index = filtered.value.findIndex((row) => row.code === code);
   active.value = index >= 0 ? index : 0;
   void nextTick(() => place());
+  showActive();
+}
+
+/** The highlighted row stays in view as Up and Down walk a list longer than its box. */
+function showActive(): void {
+  void nextTick(() => pop.value?.querySelector('.active')?.scrollIntoView?.({ block: 'nearest' }));
 }
 
 function choose(row: CurrencyRow): void {
@@ -257,6 +264,7 @@ function onKey(event: KeyboardEvent): void {
     if (count === 0) return;
     const delta = event.key === 'ArrowDown' ? 1 : -1;
     active.value = (active.value + delta + count) % count;
+    showActive();
     return;
   }
   if (event.key === 'Enter' && !event.ctrlKey && !event.metaKey && !event.altKey) {

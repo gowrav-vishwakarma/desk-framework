@@ -265,7 +265,8 @@ A host that wants each menu pick in its own window renders `DeskWindowHost` wher
 `DeskWindowTaskbar` in its footer. A host that does none of this works as before, one page at a time.
 
 - Windows open maximized. Moving inside a window (from a list to a form and back) stays in that window. A second pick of the same
-  menu address brings its window back where it was left. `pageQuery` (`['noteType']`) names query keys that make an address
+  menu address brings its window back where it was left; one left on a `passing(path)` page (a print page) goes back to
+  the menu row's own page. `pageQuery` (`['noteType']`) names query keys that make an address
   another page: each value has its own window and page, so one form serving two documents never shows one under the other's
   address. Any other query is the same page.
 - Windows off screen are kept alive (`KeepAlive`, at most `maxKept`; the oldest without unsaved changes reload when shown).
@@ -485,7 +486,7 @@ With `addButton` (on `DeskLookupBox` or `DeskField`), a lookup with an `editor` 
 
 ## Settings grid
 
-A screen of named fields is a `DeskSettingsGrid` (`grid/DeskSettingsGrid.vue`, rows from `grid/settings.ts`). It is not `DeskGrid`. Two settings to a row: label, value, label, value. The page builds `rows` with `sectionRows(id, title, settings)`, passes `read(key)`, and handles `change(key, value)`. The grid keeps no values. Do not add a second field layout, and do not restyle the grid for one page. A behavior every such form needs is added here once. A `number` setting with `decimals` shows exactly that many places at rest (a price at the company's rate places: 1250.5 shows 1250.500); what is typed and stored is untouched.
+A screen of named fields is a `DeskSettingsGrid` (`grid/DeskSettingsGrid.vue`, rows from `grid/settings.ts`). It is not `DeskGrid`. Two settings to a row: label, value, label, value. The page builds `rows` with `sectionRows(id, title, settings)`, passes `read(key)`, and handles `change(key, value)`. The grid keeps no values. The cursor stays in view on a sheet longer than the page, and Space opens a choice as Enter does. Do not add a second field layout, and do not restyle the grid for one page. A behavior every such form needs is added here once. A `number` setting with `decimals` shows exactly that many places at rest (a price at the company's rate places: 1250.5 shows 1250.500); what is typed and stored is untouched.
 
 `DeskSetting` is `{ key, label, editor, required?, options?, lookup?, numeric?, readonly?, hint? }`. `key` is the field id the page's validation and server field map already use. `editor` is `check` (Yes/No), `select`, `number`, `text`, `date`, `month`, `lookup`, `file`, `chips`, or `currency`. A `month` setting (or grid column `editor: 'month'`) is a month and year, as a medicine's batch dates are printed: it takes `03/2027`, `3/27`, `3 27`, `mar 27`, `March 2027`, `2027-03`, `0327`; shows and opens as `Mar 2027`; stores the 1st of the month (`2027-03-01`, `parseDeskMonth` / `formatDeskMonth` in `date/deskDate.ts`). Text that is not a month changes nothing in a settings cell; emptied, it is cleared to null. Its editor is `date/DeskMonthInput.vue` with the month calendar (`DeskCalendar pick="month"`: the twelve months of a year, ‹ › a year): F4 or Alt+Down opens it (focus does when the date preference says so), and a resting settings row's calendar mark (a button, `<key>-pick-date`) opens the editor with it shown. While it is open and nothing is typed, Left / Right move a month, Up / Down three, PageUp / PageDown a year; a typed month becomes the one shown when it opens; Enter keeps the month, Escape closes the calendar.
 
@@ -829,7 +830,7 @@ A list of fewer than 80 rows is drawn in full. A longer list is a window. Arrow 
 
 ## Lookup menu
 
-Enter pressed before the list answers the text typed waits for that answer and picks its row; Tab then picks nothing. A row of an older search is never picked.
+Enter pressed before the list answers the text typed waits for that answer and picks its row; Tab then picks nothing. A row of an older search is never picked. In a box that offers "---", deleting the text clears the value: Enter rests on "---", and Tab or leaving the box clears it too; a box without "---" shows its value again.
 
 A lookup list is drawn on the page, under the cell, using the cell's screen position. A dialog's blur would otherwise shift that list down and to the right. While that list is open, the arrow keys move through it. They do not change the grid row. A lookup can also set `fetch(query)`. When it does, that function returns the rows and the host's `searchLookup` is not called.
 
