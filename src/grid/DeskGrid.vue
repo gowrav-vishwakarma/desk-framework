@@ -671,6 +671,8 @@ const emit = defineEmits<{
   'edit-record': [row: DeskGridRow];
   'open-page': [row: DeskGridRow];
   change: [payload: { row: number; columnId: string; value: unknown; record: DeskGridRow }];
+  /** The user removed this row (Delete): the page works out again what it adds up over the rows. A kept last row is cleared and tells `change`. */
+  removed: [payload: { row: number; record: DeskGridRow }];
   page: [page: number];
   more: [];
   fit: [rows: number];
@@ -2617,6 +2619,7 @@ function deleteRow(): void {
   const next = rows.value.slice();
   next.splice(index, 1);
   rows.value = next;
+  if (target) emit('removed', { row: index, record: target });
   userEdited();
   void moveTo(Math.max(0, index - 1), cursor.value.col, false);
 }

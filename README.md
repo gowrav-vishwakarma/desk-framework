@@ -655,7 +655,7 @@ fill handle. Key the grid on the mode, so it remounts cleanly when the user swit
 
 ## Rows that stay
 
-In an entry grid, Delete removes the cursor row (under `minRows` it clears it instead). `rowDeletable(row, index)` lets the page keep a row: return `true` to allow the delete, or the reason the row stays. The grid then neither removes nor clears the row, and the reason shows in the status line (`data-desk-grid-refusal`) until the cursor moves to another row. The page owns the rule; for example, a voucher keeps a scheme's free line, which goes with its bought line or its scheme.
+In an entry grid, Delete removes the cursor row (under `minRows` it clears it instead). A removed row is told by `@removed` (`{ row, record }`), a cleared one by `@change`: a page that keeps totals or anything else worked out over the rows works it out again on both (a `computed` over the rows needs neither). `rowDeletable(row, index)` lets the page keep a row: return `true` to allow the delete, or the reason the row stays. The grid then neither removes nor clears the row, and the reason shows in the status line (`data-desk-grid-refusal`) until the cursor moves to another row. The page owns the rule; for example, a voucher keeps a scheme's free line, which goes with its bought line or its scheme.
 
 ## A row's own look and the footer's words
 

@@ -233,6 +233,21 @@ describe('desk grid Delete on an entry row', () => {
     expect(wrapper.get('[data-desk-grid-refusal]').text()).toBe('Free pen stays');
     wrapper.unmount();
   });
+
+  it('tells the page each row it removed (its totals follow), not a refused one; the last row kept is cleared and tells change', async () => {
+    const wrapper = entryGrid([{ id: 1, name: 'Pen', qty: 5 }, { id: 2, name: 'Free pen', qty: 1, kept: true }, { id: 3, name: 'Pad', qty: 2 }], 1);
+    await keyOn(wrapper, 'Delete');
+    expect(wrapper.emitted('removed')).toEqual([[{ row: 0, record: { id: 1, name: 'Pen', qty: 5 } }]]);
+    await keyOn(wrapper, 'Delete');
+    expect([names(wrapper), wrapper.emitted('removed')!.length]).toEqual([['Free pen', 'Pad'], 1]);
+    await keyOn(wrapper, 'ArrowDown');
+    await keyOn(wrapper, 'Delete');
+    expect([names(wrapper), wrapper.emitted('removed')!.length, wrapper.emitted('change')]).toEqual([['Free pen'], 2, undefined]);
+    await wrapper.setProps({ rows: [{ id: 4, name: 'Ink', qty: 3 }] });
+    await keyOn(wrapper, 'Delete');
+    expect([wrapper.emitted('removed')!.length, wrapper.emitted('change')!.length]).toEqual([2, 1]);
+    wrapper.unmount();
+  });
 });
 
 describe('desk grid open-on-focus cell while the user works elsewhere', () => {
