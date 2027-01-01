@@ -184,6 +184,7 @@ export async function deskFilterColumn(page: DeskUserPage, client: DeskClient, g
  * - `row` is the text the row shows (a person's way: with `column`, only that column's cells; when the row is not on
  *   screen the column is filtered for it first, `deskFilterColumn`), or `{ key }`, the record's key (`data-desk-row`,
  *   the `key` of `deskFindRow`), when the caller has it.
+ * Answers the words of the question it answered (its dialog's text), or null when the action asked nothing.
  * Either way the row's key is resolved once and every click goes through that row's own ids
  * (`deskLocators.rowActionIn` / `rowMenuItem`), so a list that redraws between finding and clicking never lands the
  * click on another row.
@@ -195,7 +196,7 @@ export async function deskRunRowAction(
   row: string | { key: string },
   action: string,
   options: { answer?: 'yes' | 'no'; column?: string } = {},
-): Promise<void> {
+): Promise<string | null> {
   const answer = options.answer ?? 'yes';
   await client.waitIdle();
   const key = typeof row === 'string' ? await deskRowKeyShowing(page, client, grid, row, options.column) : row.key;
@@ -217,10 +218,11 @@ export async function deskRunRowAction(
     .waitFor({ state: 'visible', timeout: deskLimit(2000) })
     .then(() => true)
     .catch(() => false);
-  if (asked) {
-    await confirm.click();
-    await client.waitIdle();
-  }
+  if (!asked) return null;
+  const words = (await confirm.evaluate((el) => (el.closest('[role="dialog"]') ?? el.closest('.q-dialog'))?.textContent ?? '')).replace(/\s+/g, ' ').trim();
+  await confirm.click();
+  await client.waitIdle();
+  return words;
 }
 
 /**
