@@ -35,12 +35,12 @@ async function settle(): Promise<void> {
 }
 
 /** Opens `url` in a fresh app, as a reload or a new visit does; the page loads its record, then resets its tracker. */
-async function open(url: string, draft?: false): Promise<Opened> {
+async function open(url: string, draft?: false | { read: (form: { name: string; amount: number }) => unknown }): Promise<Opened> {
   let made!: Omit<Opened, 'router'>;
   const Page = defineComponent({
     setup() {
       const form = reactive({ name: '', amount: 0 });
-      const changes = useDeskFormDirty(() => form, draft === false ? { draft } : {});
+      const changes = useDeskFormDirty(() => form, draft === undefined ? {} : { draft: draft && { read: () => draft.read(form) } });
       const id = String(router.currentRoute.value.params.id ?? 'new');
       void Promise.resolve().then(() => {
         if (SERVER[id]) Object.assign(form, SERVER[id]);
@@ -100,6 +100,22 @@ describe('desk drafts: a new record', () => {
     expect(reloaded.changes.dirty.value).toBe(true);
     expect(reloaded.changes.draft.restoredAt.value).not.toBeNull();
     expect(reloaded.changes.draft.pendingKey.value).toBe(sent);
+  });
+
+  it('a long form is turned into text once the typing stops, not on each change; what is kept is the last state', async () => {
+    let reads = 0;
+    const page = await open('/c/acme/payment/add', { read: (form) => ((reads += 1), { ...form }) });
+    page.changes.arm();
+    reads = 0;
+    for (const name of ['R', 'Re', 'Rent']) {
+      page.form.name = name;
+      await nextTick();
+    }
+    expect(reads).toBe(0);
+    await page.changes.draft.flush();
+    await settle();
+    expect(reads).toBe(1);
+    expect(await kept('/c/acme/payment/add', draftKey(page))).toEqual({ name: 'Rent', amount: 0 });
   });
 
   it('opening Add again without the key starts empty and drops the old add drafts', async () => {

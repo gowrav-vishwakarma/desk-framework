@@ -1,4 +1,4 @@
-import { computed, getCurrentInstance, inject, onBeforeUnmount, ref, watch, type Ref } from 'vue';
+import { computed, getCurrentInstance, inject, onBeforeUnmount, ref, toRaw, unref, watch, type Ref } from 'vue';
 import { routeLocationKey, routerKey, type LocationQuery, type RouteLocationNormalized } from 'vue-router';
 import { deskHost } from '../host';
 import { deskDraftStore, readDeskDraft } from '../storage/deskDrafts';
@@ -19,7 +19,10 @@ import { DESK_DRAFT_QUERY_KEY } from './draftQuery';
  */
 
 export interface DeskDraftOptions<T> {
-  /** The form as kept in a draft (plain JSON). Default: the tracker's source. Files (any `Blob`) are left out. */
+  /**
+   * The form as kept in a draft (plain JSON). Default: the tracker's source. Files (any `Blob`) are left out. Read when
+   * the draft is written, not on each change: a change only it shows, the source does not, waits for the next one.
+   */
   read?: () => T;
   /** Puts a restored draft on the form. Default: its top-level keys assigned onto the tracker's source. */
   apply?: (saved: T) => void | Promise<void>;
@@ -48,6 +51,8 @@ export interface DeskDraftForm<T> {
   read: () => T;
   apply: (saved: T) => void | Promise<void>;
   dirty: () => boolean;
+  /** Another value whenever the tracker's source changed. */
+  version: () => unknown;
   /** The form as it is now is the baseline, and every later change counts (a restore). */
   takeBaseline: () => void;
   /** The user typed or clicked in the form since the last `takeBaseline`. */
@@ -57,8 +62,12 @@ export interface DeskDraftForm<T> {
 /** Milliseconds a change waits before it is written, so typing writes once. */
 const WRITE_DELAY = 300;
 
-/** Files cannot be kept as JSON (they would come back as `{}`): a draft leaves them out. */
-function withoutFiles(_key: string, value: unknown): unknown {
+/**
+ * Files cannot be kept as JSON (they would come back as `{}`): a draft leaves them out. Each value is read as it is,
+ * not through Vue's tracking: several times faster on a long form.
+ */
+function withoutFiles(_key: string, tracked: unknown): unknown {
+  const value = toRaw(unref(tracked));
   return typeof Blob !== 'undefined' && value instanceof Blob ? undefined : value;
 }
 
@@ -73,8 +82,8 @@ function queryKey(query: LocationQuery): string | null {
 interface Wanted {
   /** The page's URL key, or '' before the first change. */
   key: string;
-  /** The draft as JSON text, or null to keep none. */
-  text: string | null;
+  /** The form's version to keep, or null to keep none. Its text is made when it is written: a long form is costly. */
+  version: unknown;
   submissionKey: string | null;
 }
 
@@ -97,6 +106,9 @@ export function useDeskFormDraft<T>(form: DeskDraftForm<T>, keep = true): DeskDr
   let restored: T | null = null;
   /** The navigation under way. A newer one replaces it: the older one's end (cancelled) then changes nothing. */
   let navigating: RouteLocationNormalized | null = null;
+
+  let waiting: Wanted | null = null;
+  let timer: ReturnType<typeof setTimeout> | null = null;
 
   const urlKey = computed(() => (route ? queryKey(route.query) : null));
 
@@ -143,6 +155,9 @@ export function useDeskFormDraft<T>(form: DeskDraftForm<T>, keep = true): DeskDr
     watch(
       () => route.path,
       () => {
+        // What still waits is the record left: the form holds the next one by the time it would be written.
+        if (timer) clearTimeout(timer);
+        waiting = null;
         page.value = null;
         restored = null;
         restoredAt.value = null;
@@ -152,11 +167,9 @@ export function useDeskFormDraft<T>(form: DeskDraftForm<T>, keep = true): DeskDr
 
   const wanted = computed<Wanted | null>(() => {
     if (!page.value) return null;
-    return { key: urlKey.value ?? '', text: form.dirty() ? asText(form.read()) : null, submissionKey: pendingKey.value };
+    return { key: urlKey.value ?? '', version: form.dirty() ? form.version() : null, submissionKey: pendingKey.value };
   });
 
-  let waiting: Wanted | null = null;
-  let timer: ReturnType<typeof setTimeout> | null = null;
   let writing: Promise<void> = Promise.resolve();
 
   /** A key waiting for a navigation to end: the page it belongs to and the key. */
@@ -200,13 +213,13 @@ export function useDeskFormDraft<T>(form: DeskDraftForm<T>, keep = true): DeskDr
     const store = deskDraftStore();
     const owner = page.value;
     if (!owner) return writing;
-    if (next.text === null) {
+    if (next.version === null) {
       if (!next.key) return writing;
       dropUrlKey();
       writing = writing.then(() => store.remove(`${owner}|${next.key}`));
       return writing;
     }
-    const entry = { key: `${owner}|${keyFor(next)}`, savedAt: Date.now(), value: JSON.parse(next.text) as unknown, submissionKey: next.submissionKey };
+    const entry = { key: `${owner}|${keyFor(next)}`, savedAt: Date.now(), value: JSON.parse(asText(form.read())) as unknown, submissionKey: next.submissionKey };
     writing = writing.then(() => store.write(entry));
     return writing;
   }
@@ -222,7 +235,7 @@ export function useDeskFormDraft<T>(form: DeskDraftForm<T>, keep = true): DeskDr
   watch(wanted, (next, before) => {
     if (!next) return;
     // The key arriving in the URL for a draft just written is not a change.
-    if (before && before.text === next.text && before.submissionKey === next.submissionKey && (before.key === next.key || !before.key)) return;
+    if (before && before.version === next.version && before.submissionKey === next.submissionKey && (before.key === next.key || !before.key)) return;
     waiting = next;
     if (timer) clearTimeout(timer);
     timer = setTimeout(() => void flush(), WRITE_DELAY);
