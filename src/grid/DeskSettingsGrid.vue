@@ -183,7 +183,7 @@ import { useDeskLateInitial, useDeskLayer } from '../keys/useDeskLayer';
 import { autoDeskFieldId } from '../keys/layers';
 import { DeskHelpTip, FREE_TEXT_KINDS, isQuestionKey } from '../focus/questionKeys';
 import { isUnreadDate, parseEditorValue } from './display';
-import { formatDeskDate, formatDeskMonth, parseDeskMonth } from '../date/deskDate';
+import { formatDeskDate, formatDeskMonth, monthDay, parseDeskMonth } from '../date/deskDate';
 import { datePrefs, ensureDatePrefs } from '../date/datePrefs';
 import DeskCellEditor from './editors/DeskCellEditor.vue';
 import DeskFileThumb from '../files/DeskFileThumb.vue';
@@ -429,7 +429,7 @@ function commit(setting: DeskSetting): void {
   }
   editingKey.value = null;
   if (setting.editor === 'number' || setting.editor === 'text' || setting.editor === 'date' || setting.editor === 'month') {
-    const value = parseEditorValue(setting.editor, draft.value);
+    const value = parseEditorValue(setting.editor, draft.value, setting.monthDay, props.read(setting.key));
     if (setting.editor === 'number' && typeof value === 'string') return;
     if (isUnreadDate(setting.editor, value)) return;
     if ((value ?? '') !== (props.read(setting.key) ?? '')) changed(setting.key, value);
@@ -959,7 +959,7 @@ async function setSetting(key: string, value: unknown): Promise<unknown> {
       const text = value === null || value === undefined ? '' : plainText(value).trim();
       const month = text === '' ? null : parseDeskMonth(text);
       if (text !== '' && month === null) return { ok: false, error: `${key} needs a month and year, such as 03/2027 or Mar 2027` };
-      changed(key, month);
+      changed(key, month && setting.monthDay ? monthDay(month, setting.monthDay) : month);
       return { ok: true };
     }
     case 'select': {

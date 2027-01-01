@@ -2208,7 +2208,7 @@ function commitEdit(advance: boolean, force = false, refocus = true): boolean {
   const row = rowAt(cursor.value.row);
   let changed = false;
   const kind = column?.editor ?? column?.type;
-  const value = parseEditorValue(kind, draft.value);
+  const value = parseEditorValue(kind, draft.value, column?.monthDay, column && row?.[column.id]);
   if (column && row && !isUnreadDate(kind, value)) {
     changed = value !== editStart;
     const blank = column.blank === true && (column.editor === 'select' || column.type === 'select') && (value === '' || value === null);
@@ -2736,7 +2736,7 @@ async function pasteRange(): Promise<void> {
     line.forEach((value, colOffset) => {
       const column = visibleColumns.value[cursor.value.col + colOffset];
       if (!column) return;
-      writeCell(cursor.value.row + rowOffset, column, parseEditorValue(column.type, value));
+      writeCell(cursor.value.row + rowOffset, column, parseEditorValue(column.type, value, column.monthDay));
     });
   });
 }
@@ -3011,7 +3011,7 @@ function releaseEdit(): void {
   const row = rowAt(cursor.value.row);
   editing.value = false;
   const kind = column?.editor ?? column?.type;
-  let value = parseEditorValue(kind, draft.value);
+  let value = parseEditorValue(kind, draft.value, column?.monthDay, column && row?.[column.id]);
   if (column && row && !column.lookup && !isUnreadDate(kind, value)) {
     if ((kind === 'number' || kind === 'currency') && (value === null || value === '')) value = 0;
     writeCell(cursor.value.row, column, value);
