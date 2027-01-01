@@ -1,4 +1,4 @@
-import { formatDeskNumber } from '../currency/money';
+import { formatDeskNumber, roundDeskDecimal } from '../currency/money';
 import { datePrefs } from '../date/datePrefs';
 import { formatDeskDate } from '../date/deskDate';
 import type { DeskColumn } from '../grid/types';
@@ -31,7 +31,8 @@ export function formatStudioValue(value: unknown, format: Rdl2ColumnFormat | und
     }
     case 'percent': {
       const n = Number(value);
-      return Number.isFinite(n) ? `${formatDeskNumber(n, 2)}%` : '';
+      // Always worked out (a share, a margin), never a saved figure: two places, not every digit of the division.
+      return Number.isFinite(n) ? `${formatDeskNumber(roundDeskDecimal(n, 2), 2)}%` : '';
     }
     case 'date':
     case 'datetime':

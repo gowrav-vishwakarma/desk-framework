@@ -45,6 +45,9 @@ describe('MIS report display', () => {
     expect(formatStudioValue('-1234.5', 'money', 'brackets')).toMatch(/^\(1,234\.50\)$/);
     expect(formatStudioValue('1234.5', 'money', 'brackets')).toBe('1,234.50');
     expect(formatStudioValue('-12.5', 'percent', 'brackets')).toBe('(12.50%)');
+    // A share is worked out by the query: two places, not every digit of the division.
+    expect(formatStudioValue('13.51351351', 'percent')).toBe('13.51%');
+    expect(formatStudioValue('-62.79569767', 'percent', 'brackets')).toBe('(62.80%)');
     expect(formatStudioValue('-1234.5', 'money')).toMatch(/^-1,234\.50$/);
     expect(formatStudioValue('-3', 'text' as never, 'brackets')).toBe('-3');
   });
