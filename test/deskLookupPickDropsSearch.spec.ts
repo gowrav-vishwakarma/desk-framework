@@ -14,7 +14,7 @@ const groups = [
 ];
 const asked: string[] = [];
 
-function box() {
+function box(answersIn = 0) {
   configureDesk({
     presets: {},
     presetLabels: [],
@@ -22,6 +22,7 @@ function box() {
     label: (id) => id,
     searchLookup: async (_lookup, query) => {
       asked.push(query);
+      if (answersIn) await new Promise((resolve) => setTimeout(resolve, answersIn));
       return groups.filter((g) => g.name.toLowerCase().includes(query.toLowerCase()));
     },
   });
@@ -71,10 +72,69 @@ describe('a pick drops the search typed before it', () => {
   });
 });
 
+describe('Enter pressed faster than the list answers', () => {
+  const enter = (wrapper: ReturnType<typeof box>) => wrapper.get('input').trigger('keydown', { key: 'Enter' });
+  const wait = async (ms: number) => {
+    await vi.advanceTimersByTimeAsync(ms);
+    await flushPromises();
+  };
+
+  it('picks the row of what was typed, not the one the list still showed (a cashier picked the customer before)', async () => {
+    vi.useFakeTimers();
+    const wrapper = box();
+    await type(wrapper, 'Sundry');
+    await wait(250);
+    await type(wrapper, 'Sundry Creditors');
+    await enter(wrapper);
+    await wait(500);
+    expect(wrapper.emitted('pick')).toEqual([[groups[1]]]);
+    expect(wrapper.emitted('advance')).toEqual([['enter']]);
+    expect(asked, 'searched at once, and once').toEqual(['Sundry', 'Sundry Creditors']);
+    wrapper.unmount();
+  });
+
+  it('the very first text typed too, before any list is open; Tab at that moment picks nothing of the old list', async () => {
+    vi.useFakeTimers();
+    const first = box();
+    await type(first, 'Creditors');
+    await enter(first);
+    await wait(500);
+    expect(first.emitted('pick')).toEqual([[groups[1]]]);
+    first.unmount();
+
+    const tabbed = box();
+    await type(tabbed, 'Sundry');
+    await wait(250);
+    await type(tabbed, 'Sundry Creditors');
+    await tabbed.get('input').trigger('keydown', { key: 'Tab' });
+    await wait(500);
+    expect(tabbed.emitted('pick')).toBeUndefined();
+    tabbed.unmount();
+  });
+
+  it('typed on, or left with Escape, the waiting Enter is dropped; nothing found picks nothing', async () => {
+    vi.useFakeTimers();
+    const wrapper = box(100);
+    await type(wrapper, 'Debtors');
+    await enter(wrapper);
+    await type(wrapper, 'Sundry');
+    await wait(500);
+    await type(wrapper, 'Creditors');
+    await enter(wrapper);
+    await wrapper.get('input').trigger('keydown', { key: 'Escape' });
+    await wait(500);
+    await type(wrapper, 'Nobody');
+    await enter(wrapper);
+    await wait(500);
+    expect(wrapper.emitted('pick')).toBeUndefined();
+    wrapper.unmount();
+  });
+});
+
 describe('the list says what it answers', () => {
   /*
    * `data-query` is the text the shown rows answer and `data-loading` is true while a search runs: an Enter during a
-   * search is not taken, so automation (the testkit's deskPickInCell) picks only once the list answers what was typed.
+   * search waits for its answer, and automation (the testkit's deskPickInCell) picks only once the list answers what was typed.
    */
   it('data-query follows the answered search; data-loading is true while it runs', async () => {
     vi.useFakeTimers();

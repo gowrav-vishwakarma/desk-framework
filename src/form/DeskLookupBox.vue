@@ -173,7 +173,7 @@ const draft = ref(seeded ? (props.seed ?? '') : text.value);
 const hits = ref<Record<string, unknown>[]>([]);
 const loading = ref(false);
 /** The text the shown rows answer ('' for the browse list): on the list as `data-query` with `data-loading`, so a
- * test (or any automation) picks only once the list answers what was typed; Enter during a search is not taken. */
+ * test (or any automation) picks only once the list answers what was typed; Enter before that waits (`enterWaits`). */
 const answered = ref('');
 const open = ref(false);
 const active = ref(0);
@@ -186,6 +186,12 @@ const editorMenu = computed(() => (props.lookup.editor ? lookupEditorMenu(openEd
 const ctx = useDeskContextMenu(() => mergeDeskMenus(props.lookup.menu, props.menu, editorMenu.value));
 let timer: ReturnType<typeof setTimeout> | null = null;
 let generation = 0;
+/**
+ * Enter came before the list answered the text typed (its 200 ms still running, or the search itself): the rows shown
+ * answer an older text, so nothing is picked from them; the pick is made when the answer comes. Typing on, moving or
+ * leaving drops it.
+ */
+let enterWaits = false;
 let starEpoch = 0;
 /**
  * The list is opening, or open, only because the box got focus. A value that arrives meanwhile (an
@@ -272,10 +278,12 @@ watch(text, (value) => {
 
 function schedule(query: string): void {
   if (timer) clearTimeout(timer);
+  timer = null;
   const trimmed = query.trim();
   if (trimmed.length < least()) {
     if (least() === 0) {
       timer = setTimeout(() => {
+        timer = null;
         void runSearch('');
       }, 200);
       return;
@@ -286,6 +294,7 @@ function schedule(query: string): void {
     return;
   }
   timer = setTimeout(() => {
+    timer = null;
     void runSearch(trimmed);
   }, 200);
 }
@@ -391,6 +400,7 @@ function onFocus(): void {
 
 function onType(event: Event): void {
   byFocus = false;
+  enterWaits = false;
   draft.value = (event.target as HTMLInputElement).value;
   browsing.value = true;
   schedule(draft.value);
@@ -401,6 +411,7 @@ function onBlur(): void {
   if (blurTimer) clearTimeout(blurTimer);
   blurTimer = setTimeout(() => {
     if (document.activeElement === box.value) return;
+    enterWaits = false;
     open.value = false;
     browsing.value = false;
     draft.value = text.value;
@@ -479,8 +490,24 @@ async function runSearch(query: string, prefix: readonly Record<string, unknown>
     if (ticket !== generation) return;
     hits.value = [...prefix];
   } finally {
-    if (ticket === generation) loading.value = false;
+    if (ticket === generation) {
+      loading.value = false;
+      if (enterWaits) takeWaitingEnter(query.trim());
+    }
   }
+}
+
+/** The rows shown do not answer the text in the box yet. */
+function searchDue(): boolean {
+  return timer !== null || loading.value;
+}
+
+/** The Enter that waited, now the list answers: its row is picked. Nothing found, or only "---": the list stays for the user. */
+function takeWaitingEnter(query: string): void {
+  enterWaits = false;
+  const highlighted = shown.value[active.value];
+  if (!open.value || query !== draft.value.trim() || answered.value !== query || !highlighted || isDeskBlankHit(highlighted)) return;
+  pickHighlighted(highlighted);
 }
 
 /**
@@ -488,6 +515,7 @@ async function runSearch(query: string, prefix: readonly Record<string, unknown>
  * opened the list again (over the next cell a person had already moved to, which then lost its typing).
  */
 function dropPendingSearch(): void {
+  enterWaits = false;
   if (timer) clearTimeout(timer);
   timer = null;
   generation += 1;
@@ -605,6 +633,21 @@ function finishMultiple(dir: 'next' | 'prev', via: 'tab' | 'enter'): void {
   else emit('advance', via);
 }
 
+/** Enter on a row of the open list: pick it; in a grid, and for text taken as new, move on. */
+function pickHighlighted(highlighted: Record<string, unknown>): void {
+  if (!isDeskBlankHit(highlighted) && !isDeskTypedHit(highlighted) && lookupField(highlighted, props.lookup.labelKey) === text.value) {
+    open.value = false;
+    browsing.value = false;
+    draft.value = text.value;
+    emit('advance', 'enter');
+    return;
+  }
+  const typedNew = isDeskTypedHit(highlighted);
+  choose(highlighted);
+  // In a grid, Enter on a row picks it and moves on, as a click does.
+  if (typedNew || props.variant === 'grid') emit('advance', 'enter');
+}
+
 function onKey(event: KeyboardEvent): void {
   const editorMode = deskEditorMode(event, props.lookup);
   if (editorMode) {
@@ -615,6 +658,7 @@ function onKey(event: KeyboardEvent): void {
   }
   if (isDeskNavKey(event)) return;
   claimDeskKey(event);
+  enterWaits = false;
   const combo = toCombo(keyInputOf(event));
   if (combo && deskActionsFor(combo).includes('lookup-star') && props.lookup.star && open.value && !loading.value) {
     event.preventDefault();
@@ -693,7 +737,8 @@ function onKey(event: KeyboardEvent): void {
       finishMultiple(event.shiftKey ? 'prev' : 'next', event.key === 'Enter' ? 'enter' : 'tab');
       return;
     }
-    const highlighted = open.value && !loading.value ? shown.value[active.value] : undefined;
+    // Rows still answering an older text are not picked from.
+    const highlighted = open.value && !searchDue() ? shown.value[active.value] : undefined;
     if (highlighted && lookupField(highlighted, props.lookup.labelKey) !== text.value) choose(highlighted);
     open.value = false;
     browsing.value = false;
@@ -704,14 +749,25 @@ function onKey(event: KeyboardEvent): void {
   if (event.key !== 'Enter' || event.shiftKey) return;
   event.preventDefault();
   if (props.multiple) {
+    if (timer !== null) return;
     const highlighted = open.value && !loading.value ? shown.value[active.value] : undefined;
     if (highlighted) toggle(highlighted);
     else emit('advance', 'enter');
     return;
   }
+  const typed = draft.value.trim();
+  if (searchDue() && browsing.value && !queryIsEmpty(typed) && typed !== text.value.trim()) {
+    enterWaits = true;
+    if (timer !== null) {
+      clearTimeout(timer);
+      timer = null;
+      void runSearch(typed);
+    }
+    return;
+  }
   if (open.value) {
     // An empty box is already on "---". Enter chooses it without waiting for a search.
-    if (loading.value && !(allowsBlank.value && queryIsEmpty(draft.value.trim()))) return;
+    if (loading.value && !(allowsBlank.value && queryIsEmpty(typed))) return;
     if (loading.value) {
       generation += 1;
       loading.value = false;
@@ -723,27 +779,7 @@ function onKey(event: KeyboardEvent): void {
       draft.value = text.value;
       return;
     }
-    if (isDeskBlankHit(highlighted)) {
-      choose(highlighted);
-      if (props.variant === 'grid') emit('advance', 'enter');
-      return;
-    }
-    if (isDeskTypedHit(highlighted)) {
-      choose(highlighted);
-      emit('advance', 'enter');
-      return;
-    }
-    const label = lookupField(highlighted, props.lookup.labelKey);
-    if (label === text.value) {
-      open.value = false;
-      browsing.value = false;
-      draft.value = text.value;
-      emit('advance', 'enter');
-      return;
-    }
-    choose(highlighted);
-    // In a grid, Enter on a row picks it and moves on, as a click does.
-    if (props.variant === 'grid') emit('advance', 'enter');
+    pickHighlighted(highlighted);
     return;
   }
   emit('advance', 'enter');

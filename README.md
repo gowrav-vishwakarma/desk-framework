@@ -829,6 +829,8 @@ A list of fewer than 80 rows is drawn in full. A longer list is a window. Arrow 
 
 ## Lookup menu
 
+Enter pressed before the list answers the text typed waits for that answer and picks its row; Tab then picks nothing. A row of an older search is never picked.
+
 A lookup list is drawn on the page, under the cell, using the cell's screen position. A dialog's blur would otherwise shift that list down and to the right. While that list is open, the arrow keys move through it. They do not change the grid row. A lookup can also set `fetch(query)`. When it does, that function returns the rows and the host's `searchLookup` is not called.
 
 **The box shows its model.** A pick is reported (`pick`, `update:modelValue`); a page that does not take it at once (a "Change …?" confirm still open, then Cancel, or a value refused) keeps its model, and on the next tick the box shows that model again. A pick taken later (Keep) shows through the model as usual. So the screen never shows a value the page does not hold.
