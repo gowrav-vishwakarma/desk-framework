@@ -494,6 +494,7 @@ async function runSearch(query: string, prefix: readonly Record<string, unknown>
     const onlyNew = searching && props.lookup.acceptTyped === true && hits.value.length === 0;
     if (onlyNew) active.value = allowsBlank.value ? 1 : 0;
     else if (props.multiple) active.value = Math.min(active.value, Math.max(0, shown.value.length - 1));
+    else if (searching && exactHit(typed) >= 0) active.value = exactHit(typed) + (allowsBlank.value ? 1 : 0);
     else active.value = searching && allowsBlank.value && hits.value.length > 0 ? 1 : indexOfCurrent(hits.value);
     showActive();
   } catch {
@@ -505,6 +506,12 @@ async function runSearch(query: string, prefix: readonly Record<string, unknown>
       if (enterWaits) takeWaitingEnter(query.trim());
     }
   }
+}
+
+/** The row whose label is the whole text typed: it is meant, wherever the search put it ("Item C" also finds "C9 Item A"). */
+function exactHit(typed: string): number {
+  const wanted = typed.toLowerCase();
+  return hits.value.findIndex((row) => lookupField(row, props.lookup.labelKey).trim().toLowerCase() === wanted);
 }
 
 /** The rows shown do not answer the text in the box yet. */

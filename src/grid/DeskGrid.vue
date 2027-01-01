@@ -1212,7 +1212,8 @@ function setFootCell(cell: HTMLTableCellElement, bottom: number | null): void {
   const next = `${bottom}px`;
   if (cell.style.position !== 'sticky') cell.style.position = 'sticky';
   if (cell.style.bottom !== next) cell.style.bottom = next;
-  if (cell.style.zIndex !== '4') cell.style.zIndex = '4';
+  // Over the rows passing under it, their number cells (6) and the cell cursor (8) too; under the headings (10).
+  if (cell.style.zIndex !== '9') cell.style.zIndex = '9';
 }
 
 /** The pinned totals stick now: pinned, and the grid has room for a body row above them (`footPinFits`). */

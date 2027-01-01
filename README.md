@@ -830,7 +830,7 @@ A list of fewer than 80 rows is drawn in full. A longer list is a window. Arrow 
 
 ## Lookup menu
 
-Enter pressed before the list answers the text typed waits for that answer and picks its row; Tab then picks nothing. A row of an older search is never picked. In a box that offers "---", deleting the text clears the value: Enter rests on "---", and Tab or leaving the box clears it too; a box without "---" shows its value again.
+Enter pressed before the list answers the text typed waits for that answer and picks its row; Tab then picks nothing. A row of an older search is never picked. A name typed whole rests on its own row, wherever the search put it. In a box that offers "---", deleting the text clears the value: Enter rests on "---", and Tab or leaving the box clears it too; a box without "---" shows its value again.
 
 A lookup list is drawn on the page, under the cell, using the cell's screen position. A dialog's blur would otherwise shift that list down and to the right. While that list is open, the arrow keys move through it. They do not change the grid row. A lookup can also set `fetch(query)`. When it does, that function returns the rows and the host's `searchLookup` is not called.
 

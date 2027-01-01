@@ -93,6 +93,18 @@ describe('Enter pressed faster than the list answers', () => {
     wrapper.unmount();
   });
 
+  it('a name typed whole is picked wherever the search put it ("Item C" finds "C9 Item A" first, its C too)', async () => {
+    vi.useFakeTimers();
+    const rows = [{ id: 11, name: 'C9 Item A' }, { id: 12, name: 'C9 Item C' }];
+    const wrapper = box();
+    configureDesk({ presets: {}, presetLabels: [], defaultPreset: '', label: (id) => id, searchLookup: () => Promise.resolve(rows) });
+    await type(wrapper, 'c9 item c');
+    await wait(250);
+    await enter(wrapper);
+    expect(wrapper.emitted('pick')).toEqual([[rows[1]]]);
+    wrapper.unmount();
+  });
+
   it('the very first text typed too, before any list is open; Tab at that moment picks nothing of the old list', async () => {
     vi.useFakeTimers();
     const first = box();
