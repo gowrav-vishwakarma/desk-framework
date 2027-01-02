@@ -619,6 +619,8 @@ const addTitle = computed(() => {
  * rebuilt when focus leaves, so the grid runs it and writes the row itself.
  */
 function openEditor(mode: DeskLookupEditorMode): void {
+  // A search still due would open the list again, over the editor.
+  dropPendingSearch();
   open.value = false;
   if (props.variant === 'grid') {
     emit('editor', mode, draft.value.trim());

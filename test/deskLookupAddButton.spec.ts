@@ -99,6 +99,23 @@ describe('"+" on a lookup that has an editor', () => {
     wrapper.unmount();
   });
 
+  it('a search typed just before New never opens the list over the editor: not one still due, nor one still running', async () => {
+    vi.useFakeTimers();
+    openDeskPage.mockReturnValue(new Promise(() => undefined));
+    for (const [waited, asked] of [[50, 0], [250, 1]] as const) {
+      const search = vi.fn(() => new Promise<Record<string, unknown>[]>((resolve) => setTimeout(() => resolve([{ id: 1, name: 'Acme Old' }]), 300)));
+      configureDesk({ presets: { test: { 'action-new': ['alt', 'c'] } }, presetLabels: [], defaultPreset: 'test', label: (id) => id, searchLookup: search });
+      const wrapper = box({ lookup: { ...base, editor } });
+      await typeText(wrapper, 'Acm');
+      await vi.advanceTimersByTimeAsync(waited);
+      await wrapper.get('input').trigger('keydown', { key: 'c', altKey: true });
+      await vi.advanceTimersByTimeAsync(1000);
+      expect([search.mock.calls.length, document.querySelector('.desk-suggest')]).toEqual([asked, null]);
+      wrapper.unmount();
+    }
+    vi.useRealTimers();
+  });
+
   it('in a grid cell asks the grid, as the key does', async () => {
     const wrapper = box({ lookup: { ...base, editor }, variant: 'grid', addButton: true });
     await flushPromises();
